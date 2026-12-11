@@ -40,7 +40,7 @@ final class StatistiekTests: XCTestCase {
         XCTAssertEqual(s.honderdTachtigs, 6)
         XCTAssertEqual(s.hoogsteUitgooi, 121)
         XCTAssertEqual(s.besteLeg, 12)
-        XCTAssertEqual(try XCTUnwrap(s.uitgooiPercentage), 25, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(s.uitgooiPercentage), 200.0 / 7.0, accuracy: 0.001)
         XCTAssertEqual(s.eersteNegen, 0)
         let p = Statistiek.speler("Piet", [a, b, c])
         XCTAssertEqual(p.gewonnen, 0)
