@@ -63,7 +63,7 @@ final class DartsUITests: XCTestCase {
         app.launch()
 
         app.buttons["nieuwPotje"].tap()
-        let stoppen = app.buttons["stoppenEnBeginnen"]
+        let stoppen = app.buttons["stoppenEnBeginnen"].firstMatch
         XCTAssertTrue(stoppen.waitForExistence(timeout: 5))
         stoppen.tap()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
