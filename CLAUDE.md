@@ -17,6 +17,8 @@ Ontwerp: `docs/superpowers/specs/2026-12-11-darts-design.md`. Plan: `docs/superp
 ## Bouwen en testen
 Er is geen Mac. Alles bouwt bij GitHub:
 - `ios.yml` bij elke push: Liquid Glass-controle, unit- en UI-tests in de simulator, schermafbeeldingen (artefact *Schermafbeeldingen*; bekijk ze na elke wijziging aan de schermen).
+- Kern testen op Linux: `swift test` in de hoofdmap (alleen `Kern/`, zonder SwiftUI).
+- Hele CI vanaf de branch: `bash scripts/ci.sh` (start `ios.yml`, wacht ± 13 minuten, print fouten, zet de schermafbeeldingen in `shots/`).
 - `naar-testflight.yml` met de hand: naar TestFlight (geheimen `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`). Buildnummer = runnummer.
 
 ## Opbouw
