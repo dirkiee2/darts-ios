@@ -137,7 +137,6 @@ struct OpenPotjeVraag: ViewModifier {
             Button("Stoppen en beginnen", role: .destructive, action: stoppen)
                 .accessibilityIdentifier("stoppenEnBeginnen")
             Button("Annuleer", role: .cancel) {}
-                .accessibilityIdentifier("annuleerVraag")
         } message: {
             Text("\(namen) – dat potje stoppen?")
         }

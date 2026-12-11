@@ -65,7 +65,7 @@ final class DartsUITests: XCTestCase {
         // Annuleer in de vraag: het potje blijft.
         app.buttons["nieuwPotje"].tap()
         XCTAssertTrue(app.buttons["stoppenEnBeginnen"].firstMatch.waitForExistence(timeout: 5))
-        let annuleerVraag = app.buttons["annuleerVraag"].firstMatch
+        let annuleerVraag = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Annuleer'")).firstMatch
         XCTAssertTrue(annuleerVraag.waitForExistence(timeout: 5))
         annuleerVraag.tap()
         XCTAssertTrue(app.buttons["verderSpelen"].waitForExistence(timeout: 5))
