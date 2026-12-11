@@ -35,10 +35,18 @@ struct StatistiekenScherm: View {
     }
 
     private func kiezer(_ namen: [String], naam: String) -> some View {
-        Picker("Speler", selection: Binding(get: { naam }, set: { gekozen = $0 })) {
-            ForEach(namen, id: \.self) { Text($0).tag($0) }
+        Menu {
+            Picker("Speler", selection: Binding(get: { naam }, set: { gekozen = $0 })) {
+                ForEach(namen, id: \.self) { Text($0).tag($0) }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(naam).font(.title2.bold()).lineLimit(1)
+                Image(systemName: "chevron.down").font(.footnote.weight(.bold))
+                    .foregroundStyle(Color.accentColor)
+            }
+            .foregroundStyle(.primary)
         }
-        .pickerStyle(.menu)
         .accessibilityIdentifier("statistiekSpeler")
     }
 }
@@ -48,7 +56,13 @@ private struct GrafiekKaart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Bovenkop("Gemiddelde")
+            VStack(alignment: .leading, spacing: 2) {
+                Bovenkop("Gemiddelde")
+                if cijfers.verloop.count >= 2 {
+                    Text(cijfers.verloop.count == 1 ? "Laatste potje" : "Laatste \(cijfers.verloop.count) potjes")
+                        .font(.subheadline).foregroundStyle(Color.secondary)
+                }
+            }
             if cijfers.verloop.count < 2 {
                 Text("Speel nog een potje, dan zie je hier hoe je gemiddelde verloopt.")
                     .foregroundStyle(.secondary)
@@ -62,23 +76,27 @@ private struct GrafiekKaart: View {
     private var grafiek: some View {
         Chart {
             ForEach(Array(cijfers.verloop.enumerated()), id: \.offset) { i, punt in
-                LineMark(x: .value("Potje", i), y: .value("Gemiddelde", punt.gemiddelde))
+                LineMark(x: .value("Potje", i + 1), y: .value("Gemiddelde", punt.gemiddelde))
                     .interpolationMethod(.monotone)
                     .foregroundStyle(.tint)
-                PointMark(x: .value("Potje", i), y: .value("Gemiddelde", punt.gemiddelde))
+                PointMark(x: .value("Potje", i + 1), y: .value("Gemiddelde", punt.gemiddelde))
                     .symbolSize(24)
                     .foregroundStyle(.tint)
             }
             RuleMark(y: .value("Totaal", cijfers.gemiddelde))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.secondary)
+                .annotation(position: .top, alignment: .trailing) {
+                    Text("gem. \(Opmaak.gemiddelde(cijfers.gemiddelde))")
+                        .font(.caption2).foregroundStyle(Color.secondary)
+                }
         }
         .chartXAxis(.hidden)
         .chartYScale(domain: .automatic(includesZero: false))
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { _ in
                 AxisGridLine().foregroundStyle(Color.lijn.opacity(0.4))
-                AxisValueLabel().foregroundStyle(.secondary)
+                AxisValueLabel().foregroundStyle(Color.secondary)
             }
         }
         .frame(height: 180)
@@ -92,8 +110,7 @@ private struct OverzichtKaart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Bovenkop("Overzicht").padding(.bottom, 8)
-            rij("Potjes", "\(cijfers.potjes)", eerste: true)
-            rij("Gewonnen", "\(cijfers.gewonnen)")
+            rij("Potjes", "\(cijfers.potjes) · \(cijfers.gewonnen) gewonnen", eerste: true)
             rij("Gemiddelde", Opmaak.gemiddelde(cijfers.gemiddelde))
             rij("Beste gemiddelde", Opmaak.gemiddelde(cijfers.besteGemiddelde))
             rij("Eerste 9", cijfers.eersteNegen > 0 ? Opmaak.gemiddelde(cijfers.eersteNegen) : "–")

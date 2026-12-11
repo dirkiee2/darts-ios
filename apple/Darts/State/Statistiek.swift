@@ -81,7 +81,9 @@ enum Statistiek {
         let verloop = potjes.suffix(verloopMax).compactMap { p -> (datum: Date, gemiddelde: Double)? in
             waarde(p.0.gemiddeldes, p.1).map { (p.0.datum, $0) }
         }
-        let legs = potjes.compactMap { waarde($0.0.besteLeg, $0.1) }.filter { $0 > 0 }
+        // Alleen 501: een 301-leg is korter en zou het record voorgoed misleidend maken.
+        let legs = potjes.filter { $0.0.startScore == 501 }
+            .compactMap { waarde($0.0.besteLeg, $0.1) }.filter { $0 > 0 }
         let naamTekst = potjes.last.flatMap { waarde($0.0.namen, $0.1) }?
             .trimmingCharacters(in: .whitespaces) ?? naam
 

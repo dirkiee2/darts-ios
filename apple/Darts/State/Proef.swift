@@ -71,8 +71,9 @@ enum Proef {
     /// Vijf oudere potjes van Jan (over meerdere dagen), zodat de grafiek iets laat zien.
     private static func extraPotjes(vanaf start: Int) -> [Uitslag] {
         let reeksen: [[Int]] = [
-            [60, 45, 85, 100, 60, 41, 85, 25], [100, 81, 60, 85, 60, 45, 70],
-            [140, 100, 100, 60, 41, 60], [180, 100, 140, 60, 21], [100, 140, 85, 60, 60, 56],
+            [60, 45, 41, 60, 55, 81, 45, 26, 30, 28, 30], [45, 60, 26, 41, 55, 60, 30, 45, 60, 79],
+            [85, 60, 45, 41, 60, 81, 45, 30, 54], [60, 41, 55, 45, 100, 26, 60, 45, 69],
+            [41, 60, 45, 81, 26, 60, 55, 45, 30, 26, 32],
         ]
         var lijst: [Uitslag] = []
         for (i, scores) in reeksen.enumerated() {

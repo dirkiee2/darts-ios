@@ -4,7 +4,7 @@ import XCTest
 final class StatistiekTests: XCTestCase {
     private func uitslag(_ namen: [String], dag: Double, winnaar: Int = 0, gem: [Double],
                          tachtig: [Int] = [0, 0], uit: [Int] = [0, 0], leg: [Int] = [],
-                         kansen: [Int] = [], benut: [Int] = []) -> Uitslag {
+                         kansen: [Int] = [], benut: [Int] = [], start: Int = 501) -> Uitslag {
         let n = namen.count
         let u = Uitslag(datum: Date(timeIntervalSince1970: dag * 86_400), namen: namen, winnaar: winnaar,
                         sets: Array(repeating: 0, count: n), legs: Array(repeating: 0, count: n),
@@ -12,6 +12,7 @@ final class StatistiekTests: XCTestCase {
                         honderdTachtigs: Array(tachtig.prefix(n)), hoogsteUitgooi: Array(uit.prefix(n)),
                         setsNodig: 1, legsPerSet: 1)
         u.besteLeg = leg
+        u.startScore = start
         u.uitgooiKansen = kansen
         u.uitgooiBenut = benut
         return u
@@ -32,11 +33,13 @@ final class StatistiekTests: XCTestCase {
         let b = uitslag(["Piet", "jan"], dag: 2, winnaar: 1, gem: [30, 60], tachtig: [0, 2], uit: [0, 100],
                         leg: [0, 12], kansen: [1, 3], benut: [0, 1])
         let c = uitslag(["Jan"], dag: 3, winnaar: 0, gem: [70], tachtig: [3], uit: [121])
-        let s = Statistiek.speler("Jan", [a, b, c])
-        XCTAssertEqual(s.potjes, 3)
-        XCTAssertEqual(s.gewonnen, 3)
-        XCTAssertEqual(s.gemiddelde, 60, accuracy: 0.001)
-        XCTAssertEqual(s.besteGemiddelde, 70, accuracy: 0.001)
+        // Een 301-potje met een kortere leg telt niet mee voor "Beste leg".
+        let d = uitslag(["Jan"], dag: 4, winnaar: 0, gem: [80], tachtig: [0], leg: [6], start: 301)
+        let s = Statistiek.speler("Jan", [a, b, c, d])
+        XCTAssertEqual(s.potjes, 4)
+        XCTAssertEqual(s.gewonnen, 4)
+        XCTAssertEqual(s.gemiddelde, 65, accuracy: 0.001)
+        XCTAssertEqual(s.besteGemiddelde, 80, accuracy: 0.001)
         XCTAssertEqual(s.honderdTachtigs, 6)
         XCTAssertEqual(s.hoogsteUitgooi, 121)
         XCTAssertEqual(s.besteLeg, 12)
