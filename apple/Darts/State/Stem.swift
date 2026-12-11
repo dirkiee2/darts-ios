@@ -1,0 +1,44 @@
+import AVFoundation
+
+/// Laat de iPhone-stem de score omroepen. Een nieuwe zin onderbreekt een lopende,
+/// muziek op de achtergrond gaat zachter tijdens het praten.
+@MainActor
+final class Stem: NSObject, AVSpeechSynthesizerDelegate {
+    var aan: Bool {
+        didSet { if !aan { synthesizer.stopSpeaking(at: .immediate) } }
+    }
+
+    private let synthesizer = AVSpeechSynthesizer()
+    private let stemKeuze = AVSpeechSynthesisVoice(language: "nl-NL")
+
+    init(aan: Bool) {
+        self.aan = aan
+        super.init()
+        synthesizer.delegate = self
+    }
+
+    func zeg(_ tekst: String) {
+        guard aan, !tekst.isEmpty else { return }
+        if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
+        let sessie = AVAudioSession.sharedInstance()
+        try? sessie.setCategory(.playback, mode: .default, options: [.duckOthers, .mixWithOthers])
+        try? sessie.setActive(true)
+        let zin = AVSpeechUtterance(string: tekst)
+        zin.voice = stemKeuze
+        synthesizer.speak(zin)
+    }
+
+    private func klaar() {
+        // Na stopSpeaking komt er een didCancel voor de afgebroken zin; dan praat de nieuwe al.
+        guard !synthesizer.isSpeaking else { return }
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        Task { @MainActor in self.klaar() }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        Task { @MainActor in self.klaar() }
+    }
+}

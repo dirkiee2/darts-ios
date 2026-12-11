@@ -49,6 +49,12 @@ struct Voorkeuren {
         nonmutating set { opslag.set(newValue, forKey: "darts.doubleIn") }
     }
 
+    /// De stem die de score omroept (standaard aan).
+    var stem: Bool {
+        get { opslag.object(forKey: "darts.stem") as? Bool ?? true }
+        nonmutating set { opslag.set(newValue, forKey: "darts.stem") }
+    }
+
     private func geldig(_ w: Int, anders: Int, max: Int = 5) -> Int {
         (1...max).contains(w) ? w : anders
     }

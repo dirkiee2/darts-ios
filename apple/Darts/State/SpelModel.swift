@@ -17,11 +17,17 @@ final class SpelModel {
     /// De laatste leg/set die gewonnen is (voor de korte melding).
     private(set) var melding: Gebeurtenis?
     private(set) var meldingen = 0
+    /// Of de stem de score omroept (onthouden in de voorkeuren).
+    private(set) var stemAan = true
 
     @ObservationIgnored private let opslag: UserDefaults
+    @ObservationIgnored private let stem: Stem?
 
-    init(opslag: UserDefaults = .standard) {
+    init(opslag: UserDefaults = .standard, stem: Stem? = nil) {
         self.opslag = opslag
+        self.stem = stem
+        stemAan = Voorkeuren(opslag: opslag).stem
+        stem?.aan = stemAan
         if let data = opslag.data(forKey: SpelModel.sleutel),
            let spel = try? JSONDecoder().decode(Spel.self, from: data) {
             self.spel = spel
@@ -40,6 +46,12 @@ final class SpelModel {
         vraagPijlen = nil
         melding = nil
         bewaar()
+    }
+
+    func zetStem(_ aan: Bool) {
+        stemAan = aan
+        stem?.aan = aan
+        Voorkeuren(opslag: opslag).stem = aan
     }
 
     func stop() { zet(nil) }
@@ -84,6 +96,7 @@ final class SpelModel {
             self.spel = spel
             invoer = ""
             meld(g)
+            omroep(g, score: score, voor: stand)
             bewaar()
         } catch let fout as Invoerfout {
             laatsteFout = fout
@@ -94,12 +107,14 @@ final class SpelModel {
     /// Antwoord op "met hoeveel pijlen uitgegooid?". `nil` = annuleren.
     func uitgegooid(pijlen: Int?) {
         guard let vraag = vraagPijlen, var spel else { return }
+        let stand = spel.stand
         vraagPijlen = nil
         guard let pijlen else { return }
         if let g = try? spel.gooi(vraag.score, pijlen: pijlen) {
             self.spel = spel
             invoer = ""
             meld(g)
+            omroep(g, score: vraag.score, voor: stand)
             bewaar()
         }
     }
@@ -111,6 +126,18 @@ final class SpelModel {
         invoer = ""
         melding = nil
         bewaar()
+    }
+
+    /// De stem zegt de score van deze beurt en, als het kan, wie er nu op een uitgooibare rest staat.
+    private func omroep(_ g: Gebeurtenis, score: Int, voor oud: Stand) {
+        guard let stem, stem.aan, let spel else { return }
+        let nu = spel.stand
+        let namen = spel.instellingen.spelers
+        let wie = namen[oud.aanBeurt]
+        let volgende = (naam: namen[nu.aanBeurt], rest: nu.rest[nu.aanBeurt])
+        let tekst = Omroep.naBeurt(g, score: score, naam: wie, volgende: volgende,
+                                   alleen: namen.count == 1)
+        stem.zeg(tekst)
     }
 
     private func meld(_ g: Gebeurtenis) {

@@ -21,8 +21,10 @@ struct DartsApp: App {
                 for u in Proef.uitslagen() { container.mainContext.insert(u) }
             }
         } else {
-            voorkeuren = Voorkeuren()
-            _model = State(initialValue: SpelModel())
+            let voorkeuren = Voorkeuren()
+            let stem = Stem(aan: voorkeuren.stem)
+            self.voorkeuren = voorkeuren
+            _model = State(initialValue: SpelModel(stem: stem))
             do {
                 container = try ModelContainer(for: Uitslag.self)
             } catch {

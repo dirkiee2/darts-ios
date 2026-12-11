@@ -59,6 +59,13 @@ struct SpelScherm: View {
                     .accessibilityIdentifier("stop")
             }
             ToolbarItem(placement: .topBarTrailing) {
+                Button(model.stemAan ? "Stem aan" : "Stem uit",
+                       systemImage: model.stemAan ? "speaker.wave.2.fill" : "speaker.slash.fill") {
+                    model.zetStem(!model.stemAan)
+                }
+                .accessibilityIdentifier("stem")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button("Ongedaan maken", systemImage: "arrow.uturn.backward") { model.ongedaan() }
                     .disabled(spel.beurten.isEmpty)
                     .accessibilityIdentifier("ongedaan")
