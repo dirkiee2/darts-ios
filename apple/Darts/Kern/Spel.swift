@@ -89,6 +89,12 @@ struct Spel: Codable, Equatable, Sendable {
     var stand: Stand { Spel.bereken(instellingen, beurten) }
 
     static func bereken(_ i: Instellingen, _ beurten: [Beurt]) -> Stand {
+        speel(i, beurten, voor: nil)
+    }
+
+    /// Eén replay voor `bereken` en `verloop`; `voor` krijgt per beurt de stand vóór die beurt.
+    static func speel(_ i: Instellingen, _ beurten: [Beurt],
+                      voor: ((Int, Stand) -> Void)?) -> Stand {
         let n = i.spelers.count
         var s = Stand(rest: Array(repeating: i.startScore, count: n),
                       legs: Array(repeating: 0, count: n),
@@ -97,6 +103,7 @@ struct Spel: Codable, Equatable, Sendable {
                       aanBeurt: i.beginner % max(n, 1),
                       isIn: Array(repeating: !i.doubleIn, count: n))
         for (index, b) in beurten.enumerated() {
+            voor?(index, s)
             if b.uit {
                 s.legs[b.speler] += 1
                 s.legsTotaal[b.speler] += 1
