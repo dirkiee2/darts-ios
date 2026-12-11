@@ -128,6 +128,7 @@ struct SpelScherm: View {
 
     /// 2 kolommen; bij 3 spelers twee boven en één onder.
     private func kaartenRaster(_ spel: Spel, _ stand: Stand, metSets: Bool) -> some View {
+        // De kaarten hebben een vaste hoogte, dus de tekst groeit hier niet mee (anders loopt hij over de rand).
         Grid(horizontalSpacing: 12, verticalSpacing: 12) {
             ForEach(0..<((spel.aantal + 1) / 2), id: \.self) { rij in
                 GridRow {
@@ -142,6 +143,7 @@ struct SpelScherm: View {
                 }
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.large)
     }
 
     private func invoerRegel(naam: String) -> some View {

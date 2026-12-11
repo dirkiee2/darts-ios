@@ -62,10 +62,20 @@ final class DartsUITests: XCTestCase {
         app.launchArguments = ["-dartsProef", "twee"]
         app.launch()
 
+        // Annuleer in de vraag: het potje blijft.
+        app.buttons["nieuwPotje"].tap()
+        XCTAssertTrue(app.buttons["stoppenEnBeginnen"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Annuleer"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["verderSpelen"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["start"].exists)
+
         app.buttons["nieuwPotje"].tap()
         let stoppen = app.buttons["stoppenEnBeginnen"].firstMatch
         XCTAssertTrue(stoppen.waitForExistence(timeout: 5))
         stoppen.tap()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        // Annuleer in het venster: het oude potje is er nog.
+        app.buttons["Annuleer"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["verderSpelen"].waitForExistence(timeout: 5))
     }
 }

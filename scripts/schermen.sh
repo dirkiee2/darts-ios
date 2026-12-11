@@ -38,6 +38,7 @@ shot 3-spel-twee light -dartsProef twee -dartsScherm spel
 shot 3b-spel-twee-donker dark -dartsProef twee -dartsScherm spel
 shot 3d-spel-vier light -dartsProef vier -dartsScherm spel
 shot 3e-spel-vier-donker dark -dartsProef vier -dartsScherm spel
+shot 3g-spel-vier-groot light -dartsProef vier -dartsScherm spel -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
 shot 3c-spel-alleen light -dartsProef een -dartsScherm spel
 shot 4-einde light -dartsProef einde -dartsScherm spel
 shot 4b-einde-donker dark -dartsProef einde -dartsScherm spel

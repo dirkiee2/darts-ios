@@ -60,7 +60,7 @@ struct StartScherm: View {
             .dartsAchtergrond()
             .navigationTitle("Darts")
             .openPotjeVraag(isPresented: $vraagOpenPotje, spel: model.spel) {
-                model.stop()
+                // Het oude potje blijft bewaard tot het nieuwe echt start (Annuleer in het venster houdt het).
                 toonNieuw = true
             }
             .navigationDestination(for: Uitslag.self) { UitslagDetail(uitslag: $0) }
