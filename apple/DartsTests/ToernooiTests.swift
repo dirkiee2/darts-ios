@@ -21,9 +21,9 @@ final class ToernooiTests: XCTestCase {
     }
 
     /// Speelt wedstrijd `id` echt uit via `instellingen`. `legs` = (legs winnaar, legs verliezer).
-    private func speel(_ t: inout Toernooi, _ id: Int, winnaar: Int, legs: (Int, Int)) {
+    private func speel(_ t: inout Toernooi, _ id: Int, winnaar: Int, legs: (Int, Int), beginner: Int? = nil) {
         let w = t.wedstrijden[id]
-        var spel = Spel(t.instellingen(id, beginner: w.a!))
+        var spel = Spel(t.instellingen(id, beginner: beginner ?? w.a!))
         let winIndex = winnaar == w.a ? 0 : 1
         for _ in 0..<legs.1 { leg(&spel, voor: 1 - winIndex) }
         for _ in 0..<legs.0 { leg(&spel, voor: winIndex) }
@@ -34,8 +34,9 @@ final class ToernooiTests: XCTestCase {
         t.wedstrijden.first { $0.fase == .poule && Set([$0.a!, $0.b!]) == Set([x, y]) }!.id
     }
 
-    private func speelPaar(_ t: inout Toernooi, _ x: Int, _ y: Int, winnaar: Int, legs: (Int, Int) = (2, 0)) {
-        speel(&t, pouleId(t, x, y), winnaar: winnaar, legs: legs)
+    private func speelPaar(_ t: inout Toernooi, _ x: Int, _ y: Int, winnaar: Int,
+                           legs: (Int, Int) = (2, 0), beginner: Int? = nil) {
+        speel(&t, pouleId(t, x, y), winnaar: winnaar, legs: legs, beginner: beginner)
     }
 
     /// Lagere index wint altijd met 2-0.
@@ -169,6 +170,79 @@ final class ToernooiTests: XCTestCase {
         XCTAssertEqual(volgorde(t), [3, 2, 0, 1, 4])
     }
 
+    func testVierGelijkRecursiefOnderling() {
+        // 6 spelers (0...5). 0, 1, 2 en 3 hebben elk 3 winst. Alleen onder elkaar: 0 en 1 winnen 2,
+        // 3 en 2 winnen 1. Dat splitst de vier in {0, 1} en {3, 2}; daarna beslist per paar
+        // alleen het onderlinge potje: 1 won van 0 (0 heeft het beste saldo), 3 won van 2.
+        var t = toernooi(6, na: .niets)
+        let uitslagen: [(Int, Int, Int)] = [  // winnaar, verliezer, legs verliezer
+            (1, 0, 1), (0, 3, 0), (0, 2, 0), (1, 3, 1), (2, 1, 1), (3, 2, 1),
+            (4, 0, 1), (4, 1, 1), (3, 4, 1), (2, 4, 1), (0, 5, 0), (1, 5, 1),
+            (3, 5, 1), (2, 5, 1), (5, 4, 1),
+        ]
+        for (w, v, l) in uitslagen { speelPaar(&t, w, v, winnaar: w, legs: (2, l)) }
+        let gewonnen = (0..<6).map { s in t.stand.first { $0.speler == s }!.gewonnen }
+        XCTAssertEqual(gewonnen, [3, 3, 3, 3, 2, 1])
+        let saldo0 = t.stand.first { $0.speler == 0 }!.saldo
+        let saldo1 = t.stand.first { $0.speler == 1 }!.saldo
+        XCTAssertGreaterThan(saldo0, saldo1)
+        XCTAssertEqual(volgorde(t), [1, 0, 3, 2, 4, 5])
+    }
+
+    /// Cirkel 0>1, 1>2, 2>0 en allen winnen van speler 3, zo dat saldo gelijk is (+2) en legs voor niet.
+    private func cirkelMetGelijkSaldo(beginner: [Int: Int] = [:]) -> Toernooi {
+        var t = toernooi(4, na: .niets, poule: 5)
+        let uitslagen: [(Int, Int, Int)] = [  // winnaar, verliezer, legs verliezer
+            (0, 1, 2), (1, 2, 2), (2, 0, 1), (0, 3, 0), (1, 3, 1), (2, 3, 2),
+        ]
+        for (w, v, l) in uitslagen {
+            speelPaar(&t, w, v, winnaar: w, legs: (3, l), beginner: beginner[pouleId(t, w, v)])
+        }
+        return t
+    }
+
+    func testGelijkeWinstEnSaldoDanLegsVoor() {
+        let t = cirkelMetGelijkSaldo()
+        let regels = t.stand
+        XCTAssertEqual(regels.prefix(3).map(\.gewonnen), [2, 2, 2])
+        XCTAssertEqual(Set(regels.prefix(3).map(\.saldo)), [2])
+        let voor = (0..<3).map { s in regels.first { $0.speler == s }!.legsVoor }
+        XCTAssertEqual(voor, [7, 8, 8])
+        // 0 heeft de minste legs voor: onder 1 en 2 (die staan op gemiddelde, zie de volgende test).
+        XCTAssertEqual(Set(volgorde(t).prefix(2)), [1, 2])
+        XCTAssertEqual(volgorde(t).suffix(2), [0, 3])
+    }
+
+    func testGelijkeLegsVoorDanGemiddelde() {
+        // 1 en 2 hebben gelijk saldo en gelijk aantal legs voor; alleen het gemiddelde verschilt.
+        // De beginner bepaalt hoeveel pijlen een verliezer gooit, dus het gemiddelde van 2 wordt hoger.
+        let leeg = toernooi(4, na: .niets, poule: 5)
+        let t = cirkelMetGelijkSaldo(beginner: [pouleId(leeg, 0, 1): 0, pouleId(leeg, 1, 2): 1])
+        let een = t.stand.first { $0.speler == 1 }!
+        let twee = t.stand.first { $0.speler == 2 }!
+        XCTAssertEqual(een.legsVoor, twee.legsVoor)
+        XCTAssertEqual(een.saldo, twee.saldo)
+        XCTAssertGreaterThan(twee.gemiddelde, een.gemiddelde)
+        XCTAssertEqual(volgorde(t), [2, 1, 0, 3])
+    }
+
+    func testPouleVolgordeIsEerlijk() {
+        // Na elk deel van het programma verschilt het aantal gespeelde potjes per speler hooguit 2 (bij 6 spelers is 2 haalbaar
+        // en het minimum dat voorkomt; bij 7 en 8 is het 1) en niemand is vroeg klaar.
+        for n in 6...8 {
+            var gespeeld = Array(repeating: 0, count: n)
+            for paar in Toernooi.pouleVolgorde(n) {
+                gespeeld[paar.0] += 1
+                gespeeld[paar.1] += 1
+                XCTAssertLessThanOrEqual(gespeeld.max()! - gespeeld.min()!, 2, "bij \(n) spelers")
+            }
+            let v = Toernooi.pouleVolgorde(n)
+            let laatsteKeer = (0..<n).map { s in v.lastIndex { $0.0 == s || $0.1 == s }! }
+            // Niemand is klaar terwijl de rest nog lang doorspeelt: iedereen speelt nog in de laatste 4.
+            XCTAssertGreaterThanOrEqual(laatsteKeer.min()!, v.count - 4, "bij \(n) spelers")
+        }
+    }
+
     // MARK: Knock-out
 
     func testHalveFinales1Tegen4En2Tegen3() {
@@ -225,7 +299,7 @@ final class ToernooiTests: XCTestCase {
         XCTAssertNil(t.volgende)
     }
 
-    func testOngelijkeOnbekendeWedstrijdWinnaarIsNil() {
+    func testOngespeeldeWedstrijdHeeftGeenWinnaar() {
         let t = toernooi(4)
         XCTAssertNil(t.wedstrijden[0].winnaar)
     }
@@ -242,8 +316,8 @@ final class ToernooiTests: XCTestCase {
         XCTAssertEqual(i.spelers, [t.spelers[w.a!], t.spelers[w.b!]])
         XCTAssertEqual(i.startScore, 501)
         XCTAssertEqual(t.instellingen(0, beginner: w.b!).beginner, 1)
-        XCTAssertEqual(t.instellingen(15, beginner: 0).legsPerSet, 3)
         speelPouleLaagWint(&t)
+        XCTAssertEqual(t.instellingen(15, beginner: 0).legsPerSet, 3)
         let hf = t.wedstrijden[15]
         XCTAssertEqual(t.instellingen(15, beginner: hf.b!).beginner, 1)
         XCTAssertEqual(t.instellingen(15, beginner: hf.b!).spelers, [t.spelers[hf.a!], t.spelers[hf.b!]])

@@ -13,6 +13,9 @@ struct Wedstrijd: Codable, Equatable, Identifiable, Sendable {
     /// Afgelopen potje met alle beurten; nil = nog te spelen. Speler 0 in het spel is `a`, speler 1 is `b`.
     var spel: Spel?
 
+    /// Het potje is uitgespeeld (er is een winnaar).
+    var gespeeld: Bool { winnaar != nil }
+
     /// Speler-index van de winnaar.
     var winnaar: Int? {
         guard let w = spel?.stand.winnaar else { return nil }
@@ -93,9 +96,9 @@ struct Toernooi: Codable, Equatable, Sendable {
 
     private var pouleWedstrijden: [Wedstrijd] { wedstrijden.filter { $0.fase == .poule } }
 
-    private var gespeeldePoule: [Wedstrijd] { pouleWedstrijden.filter { $0.winnaar != nil } }
+    private var gespeeldePoule: [Wedstrijd] { pouleWedstrijden.filter(\.gespeeld) }
 
-    var pouleKlaar: Bool { pouleWedstrijden.allSatisfy { $0.winnaar != nil } }
+    var pouleKlaar: Bool { pouleWedstrijden.allSatisfy(\.gespeeld) }
 
     var stand: [StandRegel] {
         let regels = (0..<spelers.count).map { standRegel($0) }
@@ -165,12 +168,13 @@ struct Toernooi: Codable, Equatable, Sendable {
     // MARK: Wedstrijden
 
     var volgende: Wedstrijd? {
-        wedstrijden.first { $0.spel == nil && $0.a != nil && $0.b != nil }
+        wedstrijden.first { !$0.gespeeld && $0.a != nil && $0.b != nil }
     }
 
     /// De instellingen voor een potje; `beginner` is de speler-index (a of b) die begint.
     func instellingen(_ id: Int, beginner: Int) -> Instellingen {
         let w = wedstrijden[id]
+        precondition(w.a != nil && w.b != nil, "instellingen: spelers van wedstrijd \(id) nog onbekend")
         let a = w.a ?? 0, b = w.b ?? 0
         let bestOf = w.fase == .poule ? pouleBestOf : knockoutBestOf
         return Instellingen(spelers: [spelers[a], spelers[b]],
@@ -179,16 +183,17 @@ struct Toernooi: Codable, Equatable, Sendable {
     }
 
     mutating func verwerk(_ id: Int, _ spel: Spel) {
-        guard wedstrijden.indices.contains(id) else { return }
+        guard wedstrijden.indices.contains(id), spel.stand.winnaar != nil,
+              wedstrijden[id].a != nil, wedstrijden[id].b != nil else { return }
         wedstrijden[id].spel = spel
         vulKnockoutIn()
     }
 
     func kanAanpassen(_ id: Int) -> Bool {
-        guard wedstrijden.indices.contains(id), wedstrijden[id].spel != nil else { return false }
+        guard wedstrijden.indices.contains(id), wedstrijden[id].gespeeld else { return false }
         switch wedstrijden[id].fase {
-        case .poule: return !wedstrijden.contains { $0.fase != .poule && $0.spel != nil }
-        case .halveFinale: return !wedstrijden.contains { $0.fase == .finale && $0.spel != nil }
+        case .poule: return !wedstrijden.contains { $0.fase != .poule && $0.gespeeld }
+        case .halveFinale: return !wedstrijden.contains { $0.fase == .finale && $0.gespeeld }
         case .finale: return true
         }
     }
@@ -217,6 +222,7 @@ struct Toernooi: Codable, Equatable, Sendable {
     private mutating func vulKnockoutIn() {
         guard naPoule != .niets, pouleKlaar else { return }
         let top = stand.map(\.speler)
+        guard top.count >= aantalDoor else { return }
         let eerste = pouleWedstrijden.count
         if naPoule == .finale {
             zet(eerste, top[0], top[1])
@@ -253,15 +259,18 @@ private struct PouleZoeker {
     var gekozen: [(Int, Int)] = []
     private var over: [(Int, Int)] = []
     private var laatst: [Int]
+    /// Aantal potjes dat elke speler al gespeeld heeft.
+    private var gesp: [Int]
 
     init(aantal: Int, rust: Int) {
         self.aantal = aantal
         self.rust = rust
         laatst = Array(repeating: -1, count: aantal)
-        for a in 0..<aantal { for b in (a + 1)..<max(aantal, a + 1) { over.append((a, b)) } }
+        gesp = Array(repeating: 0, count: aantal)
+        for a in 0..<aantal { for b in (a + 1)..<aantal { over.append((a, b)) } }
     }
 
-    /// Paren van wie het langst niet gespeeld heeft eerst, dan laagste index.
+    /// Paren van spelers met de minste potjes eerst, dan wie het langst wacht, dan laagste index.
     private func kandidaten() -> [(Int, Int)] {
         let toegestaan = over.filter { !magNiet($0) }
         return toegestaan.sorted { x, y in
@@ -286,7 +295,8 @@ private struct PouleZoeker {
     }
 
     private func sleutel(_ p: (Int, Int)) -> [Int] {
-        [min(laatst[p.0], laatst[p.1]), laatst[p.0] + laatst[p.1]]
+        [max(gesp[p.0], gesp[p.1]), gesp[p.0] + gesp[p.1],
+         min(laatst[p.0], laatst[p.1]), laatst[p.0] + laatst[p.1]]
     }
 
     mutating func zoek() -> Bool {
@@ -303,18 +313,21 @@ private struct PouleZoeker {
         over.removeAll { $0 == paar }
         laatst[paar.0] = gekozen.count
         laatst[paar.1] = gekozen.count
+        gesp[paar.0] += 1
+        gesp[paar.1] += 1
         gekozen.append(paar)
     }
 
     private mutating func terugzetten(_ paar: (Int, Int)) {
         gekozen.removeLast()
-        let n = gekozen.count
-        laatst[paar.0] = laatstGespeeld(paar.0, tot: n)
-        laatst[paar.1] = laatstGespeeld(paar.1, tot: n)
+        laatst[paar.0] = laatstGespeeld(paar.0)
+        laatst[paar.1] = laatstGespeeld(paar.1)
+        gesp[paar.0] -= 1
+        gesp[paar.1] -= 1
         over.append(paar)
     }
 
-    private func laatstGespeeld(_ speler: Int, tot n: Int) -> Int {
+    private func laatstGespeeld(_ speler: Int) -> Int {
         gekozen.lastIndex { $0.0 == speler || $0.1 == speler } ?? -1
     }
 }
