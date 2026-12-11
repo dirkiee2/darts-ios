@@ -79,8 +79,7 @@ struct StartScherm: View {
                 }
             }
             .sheet(item: $eindToernooi) { t in
-                ToernooiEindeScherm(toernooi: t) { rondAf(t) }
-                    .interactiveDismissDisabled()
+                ToernooiEindeScherm(toernooi: t, klaar: { rondAf(t) }, terug: { eindToernooi = nil })
             }
             .sheet(isPresented: $toonNieuw, onDismiss: {
                 if startNaVenster {
@@ -110,6 +109,8 @@ struct StartScherm: View {
 
     /// "Klaar" op het eindscherm: de uitslag bewaren en het toernooi sluiten.
     private func rondAf(_ t: Toernooi) {
+        // Een tweede tik tijdens het wegschuiven mag niets meer doen.
+        guard toernooiModel.toernooi?.id == t.id else { return }
         if let u = ToernooiUitslag.van(t) {
             context.insert(u)
             try? context.save()
@@ -120,7 +121,7 @@ struct StartScherm: View {
     }
 
     private var laatsteUitslagen: some View {
-        let items = UitslagItem.lijst(uitslagen, toernooien)
+        let items = UitslagItem.lijst(uitslagen, toernooien, lopend: toernooiModel.toernooi?.id)
         return VStack(alignment: .leading, spacing: 16) {
             if items.isEmpty {
                 Text("Je uitslagen komen hier te staan.")
@@ -148,7 +149,7 @@ struct StartScherm: View {
         }
     }
 
-    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|nieuw|uitslagen|statistieken|toernooi|toernooinieuw`.
+    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|nieuw|uitslagen|statistieken|toernooi|toernooinieuw|toernooieinde`.
     private func opstartScherm() {
         switch UserDefaults.standard.string(forKey: "dartsScherm") {
         case "spel": toonSpel = model.spel != nil
@@ -157,10 +158,9 @@ struct StartScherm: View {
         case "statistieken": toonStatistieken = true
         case "toernooi": toonToernooi = toernooiModel.toernooi != nil
         case "toernooinieuw": toonNieuwToernooi = true
+        case "toernooieinde": eindToernooi = toernooiModel.toernooi
         default: break
         }
-        // Een toernooi dat uitgespeeld is maar nog niet afgesloten (bijvoorbeeld na het sluiten van de app).
-        if let t = toernooiModel.toernooi, t.klaar { eindToernooi = t }
     }
 }
 

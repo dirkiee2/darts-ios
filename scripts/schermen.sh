@@ -26,7 +26,7 @@ shot() {
   xcrun simctl ui "$DEVICE" appearance "$mode" || true
   xcrun simctl terminate "$DEVICE" "$BUNDLE" 2>/dev/null || true
   xcrun simctl launch "$DEVICE" "$BUNDLE" "$@"
-  sleep 5
+  sleep "${SLAAP:-5}"
   xcrun simctl io "$DEVICE" screenshot "$OUT/$name.png"
   echo "Schermafbeelding: $name ($mode)"
 }
@@ -48,9 +48,13 @@ shot 6-statistieken light -dartsProef twee -dartsScherm statistieken
 shot 6b-statistieken-donker dark -dartsProef twee -dartsScherm statistieken
 shot 6c-statistieken-groot light -dartsProef twee -dartsScherm statistieken -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
 shot 6d-statistieken-leeg light -dartsProef leeg -dartsScherm statistieken
-shot 7-toernooi-nieuw light -dartsProef toernooi -dartsScherm toernooinieuw
+# Eerst een wegwerpopname, zodat een melding van de simulator weg is voor de echte opname.
+shot wegwerp light -dartsProef leeg
+rm -f "$OUT/wegwerp.png"
+SLAAP=9 shot 7-toernooi-nieuw light -dartsProef toernooi -dartsScherm toernooinieuw
 shot 7b-toernooi light -dartsProef toernooi -dartsScherm toernooi
 shot 7c-toernooi-donker dark -dartsProef toernooi -dartsScherm toernooi
-shot 7d-toernooi-einde light -dartsProef toernooiklaar
+shot 7d-toernooi-einde light -dartsProef toernooiklaar -dartsScherm toernooieinde
 shot 7e-toernooi-groot light -dartsProef toernooi -dartsScherm toernooi -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
+shot 7f-toernooi-ax light -dartsProef toernooi -dartsScherm toernooi -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
 shot 1c-start-toernooi light -dartsProef toernooi

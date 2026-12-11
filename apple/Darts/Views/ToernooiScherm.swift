@@ -98,7 +98,7 @@ struct ToernooiScherm: View {
 
     private func programma(_ t: Toernooi) -> some View {
         let poule = t.wedstrijden.filter { $0.fase == .poule }
-        let kanAanpassen = poule.contains { t.kanAanpassen($0.id) }
+        let kanAanpassen = t.wedstrijden.contains { t.kanAanpassen($0.id) }
         return VStack(alignment: .leading, spacing: 8) {
             Bovenkop("Programma").padding(.top, 8)
             rijen(t, poule)
@@ -132,8 +132,10 @@ struct ToernooiScherm: View {
 
     @ViewBuilder
     private func rij(_ t: Toernooi, _ w: Wedstrijd) -> some View {
+        let bezig = !w.gespeeld && model.bezig && model.toernooiWedstrijd == w.id
         let regel = WedstrijdRij(kop: ToernooiTekst.kop(w), titel: ToernooiTekst.namen(t, w),
-                                 uitslag: ToernooiTekst.uitslag(w), klaarOmTeSpelen: w.a != nil && w.b != nil)
+                                 uitslag: ToernooiTekst.uitslag(w), klaarOmTeSpelen: w.a != nil && w.b != nil,
+                                 bezig: bezig)
         if w.gespeeld {
             regel
                 .contextMenu {
@@ -398,11 +400,17 @@ private struct WedstrijdRij: View {
     let titel: String
     let uitslag: String?
     let klaarOmTeSpelen: Bool
+    var bezig: Bool = false
+
+    private var symbool: String {
+        if uitslag != nil { return "checkmark.circle.fill" }
+        return bezig ? "pause.circle.fill" : "circle"
+    }
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: uitslag == nil ? "circle" : "checkmark.circle.fill")
-                .foregroundStyle(uitslag == nil ? HierarchicalShapeStyle.tertiary : HierarchicalShapeStyle.secondary)
+            Image(systemName: symbool)
+                .foregroundStyle(bezig ? Color.accentColor : (uitslag == nil ? Color(UIColor.tertiaryLabel) : Color(UIColor.secondaryLabel)))
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
                 if let kop { Text(kop).font(.caption).foregroundStyle(.secondary) }
@@ -414,6 +422,8 @@ private struct WedstrijdRij: View {
             Spacer(minLength: 8)
             if let uitslag {
                 Text(uitslag).monospacedDigit().foregroundStyle(.secondary)
+            } else if bezig {
+                Text("Bezig").font(.subheadline.weight(.medium)).foregroundStyle(Color.accentColor)
             } else if klaarOmTeSpelen {
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }

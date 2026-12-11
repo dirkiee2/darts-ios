@@ -131,12 +131,59 @@ final class DartsUITests: XCTestCase {
         // De finale is best of 3 (poule + 2): de eerste die twee legs wint. Wie begint wint steeds een leg.
         speelToernooiPotje(app, legs: 3)
 
-        let winnaar = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "wint het toernooi!")).firstMatch
+        let winnaar = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " wint het toernooi!")).firstMatch
         XCTAssertTrue(winnaar.waitForExistence(timeout: 10))
+        let naam = winnaar.label.replacingOccurrences(of: " wint het toernooi!", with: "")
+        XCTAssertTrue(["Jan", "Piet", "Klaas", "Mark"].contains(naam), "Onverwachte winnaar: \(naam)")
         app.buttons["toernooiKlaar"].firstMatch.tap()
 
         XCTAssertTrue(app.buttons["nieuwPotje"].waitForExistence(timeout: 5))
-        let regel = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Toernooi ·")).firstMatch
+        let regel = app.staticTexts["Toernooi · \(naam) wint · 4 spelers"].firstMatch
         XCTAssertTrue(regel.waitForExistence(timeout: 5))
+        // De 7 toernooipotjes staan niet los in de lijst.
+        let losse = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", " – "))
+        XCTAssertEqual(losse.count, 0)
+    }
+
+    /// Een toernooipotje starten terwijl er een gewoon potje openstaat: eerst de vraag, dan het toernooipotje.
+    @MainActor
+    func testToernooiMetOpenPotje() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "toernooi"]
+        app.launch()
+
+        app.buttons["nieuwPotje"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        app.buttons["start"].tap()
+        XCTAssertTrue(app.buttons["toetsOK"].waitForExistence(timeout: 5))
+        toets(app, "60")
+        app.buttons["stop"].tap()
+        let later = app.buttons["Later verder"].firstMatch
+        XCTAssertTrue(later.waitForExistence(timeout: 5))
+        later.tap()
+
+        let tegel = app.buttons["tegelToernooi"].firstMatch
+        XCTAssertTrue(tegel.waitForExistence(timeout: 5))
+        tegel.tap()
+        let volgende = app.buttons["toernooiVolgende"].firstMatch
+        XCTAssertTrue(volgende.waitForExistence(timeout: 5))
+        volgende.tap()
+        app.buttons["toernooiBeginner0"].firstMatch.tap()
+        let stoppen = app.buttons["stoppenEnBeginnen"].firstMatch
+        XCTAssertTrue(stoppen.waitForExistence(timeout: 5))
+        stoppen.tap()
+        XCTAssertTrue(app.buttons["toetsOK"].waitForExistence(timeout: 5))
+
+        // Het toernooipotje is nu het open potje, niet het gewone potje.
+        app.buttons["stop"].tap()
+        let later2 = app.buttons["Later verder"].firstMatch
+        XCTAssertTrue(later2.waitForExistence(timeout: 5))
+        later2.tap()
+        XCTAssertTrue(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        let verder = app.buttons["verderSpelen"].firstMatch
+        XCTAssertTrue(verder.waitForExistence(timeout: 5))
+        XCTAssertTrue(verder.label.contains("Klaas"), "Open potje: \(verder.label)")
+        XCTAssertFalse(verder.label.contains("Speler 1"))
     }
 }

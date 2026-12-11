@@ -78,7 +78,7 @@ struct NieuwToernooiScherm: View {
             Text("Spelers")
         } footer: {
             Text(dubbel ? "Elke speler heeft een eigen naam nodig."
-                        : "Van 3 tot 8 spelers. Veeg een naam naar links om hem te verwijderen.")
+                        : "Van 3 tot 8 spelers. Lege regels doen niet mee; veeg een naam naar links om hem te verwijderen.")
         }
     }
 
@@ -111,7 +111,7 @@ struct NieuwToernooiScherm: View {
             Picker("Na de poule", selection: naPouleKeuze) {
                 Text("Alleen de poule").tag(NaPoule.niets)
                 Text("Finale (top 2)").tag(NaPoule.finale)
-                if deelnemers.count >= 5 {
+                if max(deelnemers.count, ingevuld.count) >= 5 {
                     Text("Halve finales (top 4)").tag(NaPoule.halveFinales)
                 }
             }
@@ -191,14 +191,16 @@ struct NieuwToernooiScherm: View {
         return Set(gevuld).count != gevuld.count
     }
 
+    /// Alleen de ingevulde namen tellen; lege regels worden genegeerd.
+    private var ingevuld: [String] { namen.filter { !$0.isEmpty } }
+
     private var geldig: Bool {
-        let n = deelnemers.count
-        return n >= NieuwToernooiScherm.minSpelers && n <= NieuwToernooiScherm.maxSpelers
-            && !namen.contains("") && !dubbel
+        let n = ingevuld.count
+        return n >= NieuwToernooiScherm.minSpelers && n <= NieuwToernooiScherm.maxSpelers && !dubbel
     }
 
     private var pouleUitleg: String {
-        let n = deelnemers.count
+        let n = max(ingevuld.count, NieuwToernooiScherm.minSpelers)
         let potjes = n * (n - 1) / 2
         let nodig = (pouleBestOf + 1) / 2
         let legs = nodig == 1 ? "1 leg" : "\(nodig) legs"
@@ -217,8 +219,8 @@ struct NieuwToernooiScherm: View {
 
     private func begin() {
         guard geldig else { return }
-        voorkeuren.onthoud(namen)
-        start(Toernooi(spelers: namen, startScore: startScore, pouleBestOf: pouleBestOf,
+        voorkeuren.onthoud(ingevuld)
+        start(Toernooi(spelers: ingevuld, startScore: startScore, pouleBestOf: pouleBestOf,
                        naPoule: naPoule, knockoutBestOf: knockoutBestOf))
         dismiss()
     }

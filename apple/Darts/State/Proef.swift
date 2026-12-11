@@ -14,7 +14,7 @@ enum Proef {
         let legs = UserDefaults.standard.integer(forKey: "dartsLegs")
         if legs > 0 { d.set(legs, forKey: "darts.legsPerSet") }
         if modus?.hasPrefix("toernooi") == true {
-            Voorkeuren(opslag: d).onthoud(["Jan", "Piet", "Klaas", "Mark", "Kees", "Wim"])
+            Voorkeuren(opslag: d).onthoud(["Jan", "Piet", "Klaas", "Mark", "Kees", "Bartholomeus"])
         }
         return d
     }
@@ -92,7 +92,7 @@ enum Proef {
 
     // MARK: Toernooi
 
-    static let toernooiSpelers = ["Jan", "Piet", "Klaas", "Mark", "Kees", "Wim"]
+    static let toernooiSpelers = ["Jan", "Piet", "Klaas", "Mark", "Kees", "Bartholomeus"]
 
     /// `toernooi`: 6 spelers, 9 van de 15 poulepotjes gespeeld. `toernooiklaar`: een uitgespeeld toernooi.
     static func toernooi(_ modus: String) -> Toernooi? {
@@ -132,7 +132,7 @@ enum Proef {
             let leg = stand.legsTotaal.reduce(0, +)
             let legWinnaar = leg < verliezerLegs ? 1 - winnaar : winnaar
             let score = stand.aanBeurt == legWinnaar
-                ? winnendeScore(rest: stand.rest[legWinnaar], voorkeur: [180, 140, 120, 100][(id + beurt) % 4])
+                ? winnendeScore(rest: stand.rest[legWinnaar], voorkeur: voorkeurScore(id, beurt))
                 : [41, 45, 60, 26, 55][(id + beurt) % 5]
             _ = try? spel.gooi(score)
             beurt += 1
@@ -140,10 +140,16 @@ enum Proef {
         t.verwerk(id, spel)
     }
 
+    /// Meestal een gewone beurt; een 180 komt maar af en toe voor.
+    private static func voorkeurScore(_ id: Int, _ beurt: Int) -> Int {
+        if (id * 5 + beurt) % 37 == 0 { return 180 }
+        return [140, 100, 120, 81, 85][(id + beurt) % 5]
+    }
+
     /// Een score die de speler dichter bij de uitgooi brengt of hem laat uitgooien.
     private static func winnendeScore(rest: Int, voorkeur: Int) -> Int {
         if rest <= 170, Uitgooi.kanUitgooien(rest) { return rest }
-        for c in [voorkeur, 180, 140, 100, 60, 45, 41, 26] where c < rest && Spel.mogelijk(c) {
+        for c in [voorkeur, 140, 100, 120, 81, 60, 45, 41, 26] where c < rest && Spel.mogelijk(c) {
             let over = rest - c
             if over > 170 || Uitgooi.kanUitgooien(over) { return c }
         }

@@ -1,21 +1,34 @@
 import SwiftUI
 
-extension Toernooi: Identifiable {}
-
 /// Na de finale: de winnaar, de eindstand en een paar cijfers.
 struct ToernooiEindeScherm: View {
     let toernooi: Toernooi
     let klaar: () -> Void
+    /// Sluit dit scherm; het toernooi blijft staan, zodat een uitslag nog aangepast kan worden.
+    let terug: () -> Void
 
     @State private var getoond = false
 
     var body: some View {
         let volgorde = ToernooiUitslag.van(toernooi)?.volgorde ?? toernooi.stand.map(\.speler)
+        NavigationStack {
+            inhoud(volgorde)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Terug naar het toernooi", action: terug)
+                            .accessibilityIdentifier("toernooiTerug")
+                    }
+                }
+        }
+    }
+
+    private func inhoud(_ volgorde: [Int]) -> some View {
         ScrollView {
             VStack(spacing: 20) {
                 Image(systemName: "trophy.fill")
                     .font(.system(size: 64))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color(UIColor.systemYellow))
                     .symbolEffect(.bounce, options: .nonRepeating, value: getoond)
                     .padding(.top, 24)
                 Text("\(winnaar(volgorde)) wint het toernooi!")
@@ -27,17 +40,21 @@ struct ToernooiEindeScherm: View {
                     .foregroundStyle(.secondary)
                 EindstandKaart(namen: toernooi.spelers, volgorde: volgorde)
                 HoogtepuntenKaart(punten: Hoogtepunten(toernooi))
-                Button(action: klaar) {
-                    Text("Klaar").font(.headline).frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-                .accessibilityIdentifier("toernooiKlaar")
             }
             .padding()
         }
         .dartsAchtergrond()
+        .safeAreaInset(edge: .bottom) {
+            Button(action: klaar) {
+                Text("Klaar").font(.headline).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            .accessibilityIdentifier("toernooiKlaar")
+        }
         .onAppear { getoond = true }
         .sensoryFeedback(.success, trigger: getoond)
     }

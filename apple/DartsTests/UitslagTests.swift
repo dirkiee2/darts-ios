@@ -35,4 +35,25 @@ final class UitslagTests: XCTestCase {
         XCTAssertEqual(Opmaak.besteLeg(9), "9 pijlen")
         XCTAssertEqual(Opmaak.besteLeg(0), "–")
     }
+
+    func testLijstVerbergtAlleenPotjesVanBekendeToernooien() throws {
+        func potje(_ dag: Double, toernooi: UUID?) -> Uitslag {
+            let u = Uitslag(datum: Date(timeIntervalSince1970: dag), namen: ["Jan", "Piet"], winnaar: 0,
+                            sets: [1, 0], legs: [1, 0], gemiddeldes: [50, 40], hoogste: [100, 60],
+                            honderdTachtigs: [0, 0], hoogsteUitgooi: [81, 0], setsNodig: 1, legsPerSet: 1)
+            u.toernooiID = toernooi
+            return u
+        }
+        let bewaard = UUID(), lopend = UUID(), gestopt = UUID()
+        let klaar = try XCTUnwrap(Proef.toernooi("toernooiklaar"))
+        let uitslag = try XCTUnwrap(ToernooiUitslag.van(klaar, datum: Date(timeIntervalSince1970: 500)))
+        uitslag.id = bewaard
+        let rijen = [potje(100, toernooi: nil), potje(200, toernooi: bewaard),
+                     potje(300, toernooi: lopend), potje(400, toernooi: gestopt)]
+        let lijst = UitslagItem.lijst(rijen, [uitslag], lopend: lopend)
+        // Gewoon potje, toernooiregel en het potje van het gestopte toernooi; de rest hoort bij een toernooi.
+        XCTAssertEqual(lijst.map { $0.datum.timeIntervalSince1970 }, [500, 400, 100])
+        // Zonder lopend toernooi staat ook het potje van dat toernooi gewoon in de lijst.
+        XCTAssertEqual(UitslagItem.lijst(rijen, [uitslag]).count, 4)
+    }
 }

@@ -20,9 +20,15 @@ enum UitslagItem: Hashable, Identifiable {
         }
     }
 
-    /// Alles op datum, nieuwste eerst. Potjes van een toernooi staan niet apart: ze horen bij de toernooiregel.
-    static func lijst(_ uitslagen: [Uitslag], _ toernooien: [ToernooiUitslag]) -> [UitslagItem] {
-        let potjes = uitslagen.filter { $0.toernooiID == nil }.map { UitslagItem.potje($0) }
+    /// Alles op datum, nieuwste eerst. Potjes van een bewaard of lopend toernooi staan niet apart: ze horen
+    /// bij de toernooiregel. Potjes van een gestopt toernooi blijven als gewone potjes in de lijst.
+    static func lijst(_ uitslagen: [Uitslag], _ toernooien: [ToernooiUitslag], lopend: UUID? = nil) -> [UitslagItem] {
+        var verborgen = Set(toernooien.map(\.id))
+        if let lopend { verborgen.insert(lopend) }
+        let potjes = uitslagen.filter { u in
+            guard let id = u.toernooiID else { return true }
+            return !verborgen.contains(id)
+        }.map { UitslagItem.potje($0) }
         let avonden = toernooien.map { UitslagItem.toernooi($0) }
         return (potjes + avonden).sorted { $0.datum > $1.datum }
     }
@@ -30,11 +36,13 @@ enum UitslagItem: Hashable, Identifiable {
 
 struct UitslagenScherm: View {
     @Environment(\.modelContext) private var context
+    @Environment(ToernooiModel.self) private var toernooiModel
     @Query(sort: \Uitslag.datum, order: .reverse) private var uitslagen: [Uitslag]
     @Query(sort: \ToernooiUitslag.datum, order: .reverse) private var toernooien: [ToernooiUitslag]
+    @State private var teVerwijderen: ToernooiUitslag?
 
     var body: some View {
-        let items = UitslagItem.lijst(uitslagen, toernooien)
+        let items = UitslagItem.lijst(uitslagen, toernooien, lopend: toernooiModel.toernooi?.id)
         List {
             ForEach(items) { item in
                 NavigationLink(value: item) { UitslagItemRij(item: item) }
@@ -48,6 +56,14 @@ struct UitslagenScherm: View {
             }
         }
         .navigationTitle("Uitslagen")
+        .confirmationDialog("Toernooi en alle potjes verwijderen?", isPresented: Binding(
+            get: { teVerwijderen != nil }, set: { if !$0 { teVerwijderen = nil } }
+        ), titleVisibility: .visible, presenting: teVerwijderen) { t in
+            Button("Verwijderen", role: .destructive) { verwijderToernooi(t) }
+            Button("Annuleer", role: .cancel) {}
+        } message: { _ in
+            Text("Ze tellen daarna ook niet meer mee in je statistieken.")
+        }
     }
 
     /// Een toernooi neemt zijn potjes mee, anders blijven ze onzichtbaar in de statistieken staan.
@@ -57,10 +73,15 @@ struct UitslagenScherm: View {
             case .potje(let u):
                 context.delete(u)
             case .toernooi(let t):
-                for u in uitslagen where u.toernooiID == t.id { context.delete(u) }
-                context.delete(t)
+                teVerwijderen = t
             }
         }
+        try? context.save()
+    }
+
+    private func verwijderToernooi(_ t: ToernooiUitslag) {
+        for u in uitslagen where u.toernooiID == t.id { context.delete(u) }
+        context.delete(t)
         try? context.save()
     }
 }

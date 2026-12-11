@@ -33,7 +33,7 @@ struct StandRegel: Equatable, Sendable {
     var saldo: Int { legsVoor - legsTegen }
 }
 
-struct Toernooi: Codable, Equatable, Sendable {
+struct Toernooi: Codable, Equatable, Identifiable, Sendable {
     let id: UUID
     let spelers: [String]
     let startScore: Int
