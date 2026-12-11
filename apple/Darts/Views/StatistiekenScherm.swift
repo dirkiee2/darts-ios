@@ -86,7 +86,7 @@ private struct GrafiekKaart: View {
             RuleMark(y: .value("Totaal", cijfers.gemiddelde))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                 .foregroundStyle(Color.secondary)
-                .annotation(position: .top, alignment: .trailing) {
+                .annotation(position: .top, alignment: .leading) {
                     Text("gem. \(Opmaak.gemiddelde(cijfers.gemiddelde))")
                         .font(.caption2).foregroundStyle(Color.secondary)
                 }
