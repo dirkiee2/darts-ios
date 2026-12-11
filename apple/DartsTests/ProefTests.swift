@@ -20,4 +20,16 @@ final class ProefTests: XCTestCase {
         XCTAssertEqual(vier?.aantal, 4)
         XCTAssertEqual(vier?.stand.aanBeurt, 2)
     }
+
+    func testToernooiVoorbeelden() {
+        let bezig = Proef.toernooi("toernooi")!
+        XCTAssertEqual(bezig.spelers.count, 6)
+        XCTAssertEqual(bezig.wedstrijden.filter { $0.fase == .poule && $0.gespeeld }.count, 9)
+        XCTAssertFalse(bezig.klaar)
+        XCTAssertNotNil(bezig.volgende)
+        let klaar = Proef.toernooi("toernooiklaar")!
+        XCTAssertTrue(klaar.klaar)
+        XCTAssertEqual(ToernooiUitslag.van(klaar)?.volgorde.count, 6)
+        XCTAssertNil(Proef.toernooi("leeg"))
+    }
 }

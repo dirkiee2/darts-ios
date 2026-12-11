@@ -71,4 +71,72 @@ final class DartsUITests: XCTestCase {
         app.buttons["annuleerNieuw"].tap()
         XCTAssertTrue(app.buttons["verderSpelen"].waitForExistence(timeout: 5))
     }
+
+    // MARK: Toernooi
+
+    /// Typt een naam in een leeg tekstveld van het venster "Nieuw toernooi".
+    private func vulNaam(_ app: XCUIApplication, _ i: Int, _ naam: String) {
+        let veld = app.textFields["toernooiNaam\(i)"].firstMatch
+        XCTAssertTrue(veld.waitForExistence(timeout: 5))
+        veld.tap()
+        veld.typeText(naam + "\n")
+    }
+
+    /// Eén leg waarin de eerste gooier wint: 180, 0, 180, 0, 141.
+    private func speelLeg(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["toetsOK"].waitForExistence(timeout: 5))
+        toets(app, "180")
+        app.buttons["toetsOK"].tap()
+        toets(app, "180")
+        app.buttons["toetsOK"].tap()
+        toets(app, "141")
+    }
+
+    /// Start het volgende potje (eerste naam begint), speelt `legs` legs en gaat terug naar het toernooi.
+    private func speelToernooiPotje(_ app: XCUIApplication, legs: Int) {
+        let volgende = app.buttons["toernooiVolgende"].firstMatch
+        XCTAssertTrue(volgende.waitForExistence(timeout: 10))
+        volgende.tap()
+        let wie = app.buttons["toernooiBeginner0"].firstMatch
+        XCTAssertTrue(wie.waitForExistence(timeout: 5))
+        wie.tap()
+        for leg in 0..<legs {
+            speelLeg(app)
+            if leg < legs - 1 { XCTAssertTrue(app.buttons["toetsOK"].waitForExistence(timeout: 5)) }
+        }
+        let terug = app.buttons["terugNaarToernooi"].firstMatch
+        XCTAssertTrue(terug.waitForExistence(timeout: 10))
+        terug.tap()
+    }
+
+    /// Een heel toernooi met 4 spelers: 6 poulepotjes (best of 1), de finale (best of 3), eindscherm en uitslag.
+    @MainActor
+    func testToernooiVierSpelers() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "leeg", "-dartsLegs", "1"]
+        app.launch()
+
+        let tegel = app.buttons["tegelToernooi"].firstMatch
+        XCTAssertTrue(tegel.waitForExistence(timeout: 5))
+        tegel.tap()
+
+        for (i, naam) in ["Jan", "Piet", "Klaas", "Mark"].enumerated() { vulNaam(app, i, naam) }
+        let bestOf1 = app.buttons["Best of 1"].firstMatch
+        if !bestOf1.isHittable { app.swipeUp() }
+        XCTAssertTrue(bestOf1.waitForExistence(timeout: 5))
+        bestOf1.tap()
+        app.buttons["toernooiStart"].firstMatch.tap()
+
+        for _ in 0..<6 { speelToernooiPotje(app, legs: 1) }
+        // De finale is best of 3 (poule + 2): de eerste die twee legs wint. Wie begint wint steeds een leg.
+        speelToernooiPotje(app, legs: 3)
+
+        let winnaar = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "wint het toernooi!")).firstMatch
+        XCTAssertTrue(winnaar.waitForExistence(timeout: 10))
+        app.buttons["toernooiKlaar"].firstMatch.tap()
+
+        XCTAssertTrue(app.buttons["nieuwPotje"].waitForExistence(timeout: 5))
+        let regel = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Toernooi ·")).firstMatch
+        XCTAssertTrue(regel.waitForExistence(timeout: 5))
+    }
 }

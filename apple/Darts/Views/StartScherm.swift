@@ -3,7 +3,10 @@ import SwiftData
 
 struct StartScherm: View {
     @Environment(SpelModel.self) private var model
+    @Environment(ToernooiModel.self) private var toernooiModel
+    @Environment(\.modelContext) private var context
     @Query(sort: \Uitslag.datum, order: .reverse) private var uitslagen: [Uitslag]
+    @Query(sort: \ToernooiUitslag.datum, order: .reverse) private var toernooien: [ToernooiUitslag]
     let voorkeuren: Voorkeuren
 
     @State private var toonNieuw = false
@@ -12,6 +15,10 @@ struct StartScherm: View {
     @State private var toonSpel = false
     @State private var toonUitslagen = false
     @State private var toonStatistieken = false
+    @State private var toonToernooi = false
+    @State private var toonNieuwToernooi = false
+    @State private var toernooiNaVenster = false
+    @State private var eindToernooi: Toernooi?
 
     var body: some View {
         NavigationStack {
@@ -19,6 +26,11 @@ struct StartScherm: View {
                 VStack(alignment: .leading, spacing: 16) {
                     if let spel = model.spel {
                         VerderKaart(spel: spel) { toonSpel = true }
+                    }
+                    if let t = toernooiModel.toernooi {
+                        VerderToernooiKaart(toernooi: t) {
+                            if t.klaar { eindToernooi = t } else { openToernooi() }
+                        }
                     }
                     Button {
                         if model.bezig { vraagOpenPotje = true } else { toonNieuw = true }
@@ -33,33 +45,13 @@ struct StartScherm: View {
                     .accessibilityIdentifier("nieuwPotje")
 
                     StartTegels(tegels: [
+                        StartTegel(titel: "Toernooi", symbool: "trophy",
+                                   id: "tegelToernooi") { openToernooi() },
                         StartTegel(titel: "Statistieken", symbool: "chart.line.uptrend.xyaxis",
                                    id: "tegelStatistieken") { toonStatistieken = true },
                     ])
 
-                    if uitslagen.isEmpty {
-                        Text("Je uitslagen komen hier te staan.")
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 24)
-                    } else {
-                        HStack(alignment: .firstTextBaseline) {
-                            Bovenkop("Laatste uitslagen")
-                            Spacer()
-                            Button("Alles") { toonUitslagen = true }
-                        }
-                        .padding(.top, 8)
-                        VStack(spacing: 0) {
-                            ForEach(Array(uitslagen.prefix(5).enumerated()), id: \.element.id) { i, u in
-                                if i > 0 { Divider().padding(.leading, 16) }
-                                NavigationLink(value: u) {
-                                    UitslagRij(uitslag: u).padding(.horizontal, 16).padding(.vertical, 12)
-                                }
-                                .buttonStyle(DrukStijl())
-                            }
-                        }
-                        .background(Color.kaart, in: RoundedRectangle(cornerRadius: KaartHoek.buiten, style: .continuous))
-                    }
+                    laatsteUitslagen
                 }
                 .padding()
             }
@@ -69,9 +61,27 @@ struct StartScherm: View {
                 // Het oude potje blijft bewaard tot het nieuwe echt start (Annuleer in het venster houdt het).
                 toonNieuw = true
             }
-            .navigationDestination(for: Uitslag.self) { UitslagDetail(uitslag: $0) }
+            .navigationDestination(for: UitslagItem.self) { UitslagBestemming(item: $0) }
             .navigationDestination(isPresented: $toonUitslagen) { UitslagenScherm() }
             .navigationDestination(isPresented: $toonStatistieken) { StatistiekenScherm() }
+            .navigationDestination(isPresented: $toonToernooi) {
+                ToernooiScherm(openSpel: { toonSpel = true }, toonEinde: { eindToernooi = toernooiModel.toernooi })
+            }
+            .sheet(isPresented: $toonNieuwToernooi, onDismiss: {
+                if toernooiNaVenster {
+                    toernooiNaVenster = false
+                    toonToernooi = true
+                }
+            }) {
+                NieuwToernooiScherm(voorkeuren: voorkeuren) { t in
+                    toernooiModel.begin(t)
+                    toernooiNaVenster = true
+                }
+            }
+            .sheet(item: $eindToernooi) { t in
+                ToernooiEindeScherm(toernooi: t) { rondAf(t) }
+                    .interactiveDismissDisabled()
+            }
             .sheet(isPresented: $toonNieuw, onDismiss: {
                 if startNaVenster {
                     startNaVenster = false
@@ -83,22 +93,74 @@ struct StartScherm: View {
                     startNaVenster = true
                 }
             }
-            .fullScreenCover(isPresented: $toonSpel) {
+            .fullScreenCover(isPresented: $toonSpel, onDismiss: {
+                // Was dit de laatste wedstrijd van het toernooi? Dan meteen de eindstand.
+                if let t = toernooiModel.toernooi, t.klaar { eindToernooi = t }
+            }) {
                 SpelScherm()
             }
             .task { opstartScherm() }
         }
     }
 
-    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|nieuw|uitslagen|statistieken`.
+    /// Het toernooi dat loopt, of het venster om er een te beginnen.
+    private func openToernooi() {
+        if toernooiModel.toernooi != nil { toonToernooi = true } else { toonNieuwToernooi = true }
+    }
+
+    /// "Klaar" op het eindscherm: de uitslag bewaren en het toernooi sluiten.
+    private func rondAf(_ t: Toernooi) {
+        if let u = ToernooiUitslag.van(t) {
+            context.insert(u)
+            try? context.save()
+        }
+        eindToernooi = nil
+        toonToernooi = false
+        toernooiModel.stop()
+    }
+
+    private var laatsteUitslagen: some View {
+        let items = UitslagItem.lijst(uitslagen, toernooien)
+        return VStack(alignment: .leading, spacing: 16) {
+            if items.isEmpty {
+                Text("Je uitslagen komen hier te staan.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 24)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Bovenkop("Laatste uitslagen")
+                    Spacer()
+                    Button("Alles") { toonUitslagen = true }
+                }
+                .padding(.top, 8)
+                VStack(spacing: 0) {
+                    ForEach(Array(items.prefix(5).enumerated()), id: \.element.id) { i, item in
+                        if i > 0 { Divider().padding(.leading, 16) }
+                        NavigationLink(value: item) {
+                            UitslagItemRij(item: item).padding(.horizontal, 16).padding(.vertical, 12)
+                        }
+                        .buttonStyle(DrukStijl())
+                    }
+                }
+                .background(Color.kaart, in: RoundedRectangle(cornerRadius: KaartHoek.buiten, style: .continuous))
+            }
+        }
+    }
+
+    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|nieuw|uitslagen|statistieken|toernooi|toernooinieuw`.
     private func opstartScherm() {
         switch UserDefaults.standard.string(forKey: "dartsScherm") {
         case "spel": toonSpel = model.spel != nil
         case "nieuw": toonNieuw = true
         case "uitslagen": toonUitslagen = true
         case "statistieken": toonStatistieken = true
+        case "toernooi": toonToernooi = toernooiModel.toernooi != nil
+        case "toernooinieuw": toonNieuwToernooi = true
         default: break
         }
+        // Een toernooi dat uitgespeeld is maar nog niet afgesloten (bijvoorbeeld na het sluiten van de app).
+        if let t = toernooiModel.toernooi, t.klaar { eindToernooi = t }
     }
 }
 
@@ -131,6 +193,44 @@ struct VerderKaart: View {
         .buttonStyle(DrukStijl())
         .tint(.primary)
         .accessibilityIdentifier("verderSpelen")
+    }
+}
+
+/// Kaart onder "Verder spelen" als er een toernooi loopt.
+struct VerderToernooiKaart: View {
+    let toernooi: Toernooi
+    let actie: () -> Void
+
+    var body: some View {
+        Button(action: actie) {
+            HStack(spacing: 12) {
+                Image(systemName: "trophy").font(.title2).foregroundStyle(Color.accentColor)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Toernooi verder spelen").font(.headline)
+                    Text(ondertitel).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    Text(voortgang).font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+            }
+            .kaartStijl()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(DrukStijl())
+        .tint(.primary)
+        .accessibilityIdentifier("verderToernooi")
+    }
+
+    private var ondertitel: String {
+        if toernooi.klaar { return "Afgelopen – bekijk de eindstand" }
+        guard let w = toernooi.volgende else { return "" }
+        return "Volgende: " + ToernooiTekst.namen(toernooi, w)
+    }
+
+    private var voortgang: String {
+        let poule = toernooi.wedstrijden.filter { $0.fase == .poule }
+        let gespeeld = poule.filter(\.gespeeld).count
+        return "\(gespeeld) van \(poule.count) poulepotjes gespeeld"
     }
 }
 

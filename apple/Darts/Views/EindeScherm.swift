@@ -3,9 +3,12 @@ import SwiftUI
 /// Na het laatste pijltje: winnaar, stand en cijfers, en verder met een revanche of klaar.
 struct EindeScherm: View {
     let spel: Spel
+    /// Een potje uit het toernooi: één knop terug naar het toernooi in plaats van Revanche en Klaar.
+    var toernooi: Bool = false
     let revanche: () -> Void
     let klaar: () -> Void
     let terug: () -> Void
+    var naarToernooi: () -> Void = {}
 
     var body: some View {
         let stand = spel.stand
@@ -30,20 +33,7 @@ struct EindeScherm: View {
                 }
                 CijferKaart(namen: namen, rijen: CijferRij.rijen(spel: spel))
 
-                VStack(spacing: 12) {
-                    Button(action: revanche) {
-                        Text("Revanche").font(.headline).frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("revanche")
-                    Button(action: klaar) {
-                        Text("Klaar").font(.headline).frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("klaar")
-                }
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
+                knoppen
 
                 Button("Laatste beurt terugdraaien", action: terug)
                     .font(.footnote)
@@ -51,6 +41,33 @@ struct EindeScherm: View {
             .padding()
         }
         .dartsAchtergrond()
+    }
+
+    @ViewBuilder private var knoppen: some View {
+        if toernooi {
+            Button(action: naarToernooi) {
+                Text("Terug naar het toernooi").font(.headline).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .accessibilityIdentifier("terugNaarToernooi")
+        } else {
+            VStack(spacing: 12) {
+                Button(action: revanche) {
+                    Text("Revanche").font(.headline).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("revanche")
+                Button(action: klaar) {
+                    Text("Klaar").font(.headline).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("klaar")
+            }
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+        }
     }
 
     private func standTekst(_ stand: Stand) -> String {

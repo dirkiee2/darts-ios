@@ -1,27 +1,113 @@
 import SwiftUI
 import SwiftData
 
+/// Een regel in de lijst met uitslagen: een gewoon potje of een heel toernooi.
+enum UitslagItem: Hashable, Identifiable {
+    case potje(Uitslag)
+    case toernooi(ToernooiUitslag)
+
+    var id: PersistentIdentifier {
+        switch self {
+        case .potje(let u): return u.persistentModelID
+        case .toernooi(let t): return t.persistentModelID
+        }
+    }
+
+    var datum: Date {
+        switch self {
+        case .potje(let u): return u.datum
+        case .toernooi(let t): return t.datum
+        }
+    }
+
+    /// Alles op datum, nieuwste eerst. Potjes van een toernooi staan niet apart: ze horen bij de toernooiregel.
+    static func lijst(_ uitslagen: [Uitslag], _ toernooien: [ToernooiUitslag]) -> [UitslagItem] {
+        let potjes = uitslagen.filter { $0.toernooiID == nil }.map { UitslagItem.potje($0) }
+        let avonden = toernooien.map { UitslagItem.toernooi($0) }
+        return (potjes + avonden).sorted { $0.datum > $1.datum }
+    }
+}
+
 struct UitslagenScherm: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Uitslag.datum, order: .reverse) private var uitslagen: [Uitslag]
+    @Query(sort: \ToernooiUitslag.datum, order: .reverse) private var toernooien: [ToernooiUitslag]
 
     var body: some View {
+        let items = UitslagItem.lijst(uitslagen, toernooien)
         List {
-            ForEach(uitslagen) { u in
-                NavigationLink(value: u) { UitslagRij(uitslag: u) }
+            ForEach(items) { item in
+                NavigationLink(value: item) { UitslagItemRij(item: item) }
             }
-            .onDelete { rijen in
-                for i in rijen { context.delete(uitslagen[i]) }
-                try? context.save()
-            }
+            .onDelete { verwijder(items, $0) }
         }
         .overlay {
-            if uitslagen.isEmpty {
+            if items.isEmpty {
                 ContentUnavailableView("Nog geen uitslagen", systemImage: "target",
                                        description: Text("Speel een potje uit, dan staat het hier."))
             }
         }
         .navigationTitle("Uitslagen")
+    }
+
+    /// Een toernooi neemt zijn potjes mee, anders blijven ze onzichtbaar in de statistieken staan.
+    private func verwijder(_ items: [UitslagItem], _ rijen: IndexSet) {
+        for i in rijen {
+            switch items[i] {
+            case .potje(let u):
+                context.delete(u)
+            case .toernooi(let t):
+                for u in uitslagen where u.toernooiID == t.id { context.delete(u) }
+                context.delete(t)
+            }
+        }
+        try? context.save()
+    }
+}
+
+struct UitslagItemRij: View {
+    let item: UitslagItem
+
+    var body: some View {
+        switch item {
+        case .potje(let u): UitslagRij(uitslag: u)
+        case .toernooi(let t): ToernooiRij(toernooi: t)
+        }
+    }
+}
+
+/// Waar een regel uit de lijst naartoe leidt.
+struct UitslagBestemming: View {
+    let item: UitslagItem
+
+    var body: some View {
+        switch item {
+        case .potje(let u): UitslagDetail(uitslag: u)
+        case .toernooi(let t): ToernooiDetail(toernooi: t)
+        }
+    }
+}
+
+/// "Toernooi · Jan wint · 6 spelers", met een bekertje.
+struct ToernooiRij: View {
+    let toernooi: ToernooiUitslag
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(titel).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                Text(toernooi.datum.formatted(date: .abbreviated, time: .shortened))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName: "trophy.fill").foregroundStyle(Color.accentColor)
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var titel: String {
+        "Toernooi · \(toernooi.winnaarNaam) wint · \(toernooi.namen.count) spelers"
     }
 }
 
@@ -75,5 +161,84 @@ struct UitslagDetail: View {
         let start = uitslag.doubleIn ? "\(uitslag.startScore) met double-in" : "\(uitslag.startScore)"
         if uitslag.setsNodig > 1 { return "\(start) · \(uitslag.setsNodig) sets om te winnen, \(uitslag.legsPerSet) legs per set" }
         return "\(start) · \(uitslag.legsPerSet) legs om te winnen"
+    }
+}
+
+extension ToernooiUitslag {
+    var winnaarNaam: String {
+        guard let eerste = volgorde.first, namen.indices.contains(eerste) else { return "" }
+        return namen[eerste]
+    }
+}
+
+/// Eindstand en alle potjes van een afgelopen toernooi.
+struct ToernooiDetail: View {
+    let toernooi: ToernooiUitslag
+    @Query private var uitslagen: [Uitslag]
+
+    var body: some View {
+        let potjes = uitslagen.filter { $0.toernooiID == toernooi.id }
+            .sorted { ($0.toernooiWedstrijd ?? 0) < ($1.toernooiWedstrijd ?? 0) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("\(toernooi.winnaarNaam) wint het toernooi")
+                    .font(.title3.weight(.semibold))
+                EindstandKaart(namen: toernooi.namen, volgorde: toernooi.volgorde)
+                if !potjes.isEmpty { potjesKaart(potjes) }
+                Text(spelvorm).font(.footnote).foregroundStyle(.secondary)
+            }
+            .padding()
+        }
+        .dartsAchtergrond()
+        .navigationTitle(toernooi.datum.formatted(date: .abbreviated, time: .omitted))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func potjesKaart(_ potjes: [Uitslag]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Bovenkop("Potjes").padding(.top, 8)
+            VStack(spacing: 0) {
+                ForEach(Array(potjes.enumerated()), id: \.element.id) { i, u in
+                    if i > 0 { Divider().padding(.leading, 16) }
+                    NavigationLink(value: UitslagItem.potje(u)) { potjeRij(u) }
+                        .buttonStyle(DrukStijl())
+                }
+            }
+            .background(Color.kaart, in: RoundedRectangle(cornerRadius: KaartHoek.buiten, style: .continuous))
+        }
+    }
+
+    private func potjeRij(_ u: Uitslag) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(u.namen.joined(separator: " – ")).foregroundStyle(.primary).lineLimit(1)
+                Text(fase(u.toernooiWedstrijd ?? 0)).font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            Text(u.standTekst).monospacedDigit().fontWeight(.semibold).foregroundStyle(.secondary)
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+    }
+
+    private func fase(_ id: Int) -> String {
+        let knockout = toernooi.naPoule == NaPoule.finale.rawValue ? 1
+            : (toernooi.naPoule == NaPoule.halveFinales.rawValue ? 3 : 0)
+        let poule = toernooi.aantalWedstrijden - knockout
+        if toernooi.aantalWedstrijden == 0 || id < poule { return "Poule" }
+        if knockout == 3 && id < poule + 2 { return "Halve finale" }
+        return "Finale"
+    }
+
+    private var spelvorm: String {
+        var delen = ["\(toernooi.startScore)", "poule best of \(toernooi.pouleBestOf)"]
+        if toernooi.naPoule == NaPoule.finale.rawValue {
+            delen.append("finale best of \(toernooi.knockoutBestOf)")
+        } else if toernooi.naPoule == NaPoule.halveFinales.rawValue {
+            delen.append("halve finales en finale best of \(toernooi.knockoutBestOf)")
+        }
+        return delen.joined(separator: " · ")
     }
 }

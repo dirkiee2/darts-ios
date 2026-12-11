@@ -48,3 +48,9 @@ shot 6-statistieken light -dartsProef twee -dartsScherm statistieken
 shot 6b-statistieken-donker dark -dartsProef twee -dartsScherm statistieken
 shot 6c-statistieken-groot light -dartsProef twee -dartsScherm statistieken -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
 shot 6d-statistieken-leeg light -dartsProef leeg -dartsScherm statistieken
+shot 7-toernooi-nieuw light -dartsProef toernooi -dartsScherm toernooinieuw
+shot 7b-toernooi light -dartsProef toernooi -dartsScherm toernooi
+shot 7c-toernooi-donker dark -dartsProef toernooi -dartsScherm toernooi
+shot 7d-toernooi-einde light -dartsProef toernooiklaar
+shot 7e-toernooi-groot light -dartsProef toernooi -dartsScherm toernooi -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
+shot 1c-start-toernooi light -dartsProef toernooi

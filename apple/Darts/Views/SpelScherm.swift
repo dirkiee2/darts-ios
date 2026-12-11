@@ -5,6 +5,7 @@ import UIKit
 /// Schermvullend tijdens een potje: spelers naast elkaar, daaronder het cijferblok.
 struct SpelScherm: View {
     @Environment(SpelModel.self) private var model
+    @Environment(ToernooiModel.self) private var toernooiModel
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
@@ -76,7 +77,9 @@ struct SpelScherm: View {
             Button("Potje beëindigen", role: .destructive) { model.stop() }
             Button("Annuleer", role: .cancel) {}
         } message: {
-            Text("Bij later verder kun je het potje op het beginscherm weer oppakken.")
+            Text(model.toernooiWedstrijd == nil
+                 ? "Bij later verder kun je het potje op het beginscherm weer oppakken."
+                 : "Beëindigen: het potje staat daarna weer klaar in het toernooi en begint opnieuw.")
         }
         .confirmationDialog("Met hoeveel pijlen uitgegooid?", isPresented: $vraagPijlen, titleVisibility: .visible) {
             ForEach(Array((model.vraagPijlen?.minst ?? 1)...3), id: \.self) { n in
@@ -97,9 +100,11 @@ struct SpelScherm: View {
         }
         .sheet(isPresented: Binding(get: { stand.winnaar != nil }, set: { _ in })) {
             EindeScherm(spel: spel,
+                        toernooi: model.toernooiWedstrijd != nil,
                         revanche: { bewaarUitslag(spel); model.revanche() },
                         klaar: { bewaarUitslag(spel); model.stop() },
-                        terug: { model.ongedaan() })
+                        terug: { model.ongedaan() },
+                        naarToernooi: { terugNaarToernooi(spel) })
                 .interactiveDismissDisabled()
         }
         .overlay(alignment: .top) {
@@ -211,6 +216,18 @@ struct SpelScherm: View {
             try? await Task.sleep(for: .seconds(2))
             if foutTekst == tekst { foutTekst = nil }
         }
+    }
+
+    /// Bewaart het potje bij het toernooi en gaat terug naar het toernooischerm.
+    private func terugNaarToernooi(_ spel: Spel) {
+        if let id = model.toernooiWedstrijd, let t = toernooiModel.toernooi {
+            if let u = Uitslag.van(spel, toernooi: t.id, wedstrijd: id) {
+                context.insert(u)
+                try? context.save()
+            }
+            toernooiModel.verwerk(id, spel)
+        }
+        model.stop()
     }
 
     private func bewaarUitslag(_ spel: Spel) {

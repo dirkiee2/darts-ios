@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// Voorbeeldgegevens voor tests en schermafbeeldingen: `-dartsProef leeg|twee|een|vier|einde|eindevier`.
+/// Voorbeeldgegevens voor tests en schermafbeeldingen: `-dartsProef leeg|twee|een|vier|einde|eindevier|toernooi|toernooiklaar`.
 /// Gebruikt een eigen opslag, zodat echte gegevens nooit geraakt worden.
 enum Proef {
     static var modus: String? { UserDefaults.standard.string(forKey: "dartsProef") }
@@ -13,6 +13,9 @@ enum Proef {
         d.removePersistentDomain(forName: naam)
         let legs = UserDefaults.standard.integer(forKey: "dartsLegs")
         if legs > 0 { d.set(legs, forKey: "darts.legsPerSet") }
+        if modus?.hasPrefix("toernooi") == true {
+            Voorkeuren(opslag: d).onthoud(["Jan", "Piet", "Klaas", "Mark", "Kees", "Wim"])
+        }
         return d
     }
 
@@ -85,5 +88,65 @@ enum Proef {
             }
         }
         return lijst
+    }
+
+    // MARK: Toernooi
+
+    static let toernooiSpelers = ["Jan", "Piet", "Klaas", "Mark", "Kees", "Wim"]
+
+    /// `toernooi`: 6 spelers, 9 van de 15 poulepotjes gespeeld. `toernooiklaar`: een uitgespeeld toernooi.
+    static func toernooi(_ modus: String) -> Toernooi? {
+        guard modus == "toernooi" || modus == "toernooiklaar" else { return nil }
+        var t = nieuwToernooi()
+        let aantalPoule = t.wedstrijden.filter { $0.fase == .poule }.count
+        let tePlaatsen = modus == "toernooi" ? 9 : aantalPoule
+        for id in 0..<tePlaatsen { speelWedstrijd(&t, id) }
+        if modus == "toernooiklaar" {
+            for id in aantalPoule..<t.wedstrijden.count { speelWedstrijd(&t, id) }
+        }
+        return t
+    }
+
+    private static func nieuwToernooi() -> Toernooi {
+        Toernooi(spelers: toernooiSpelers, startScore: 501, pouleBestOf: 3,
+                 naPoule: .halveFinales, knockoutBestOf: 5)
+    }
+
+    /// Een afgelopen toernooi voor in de lijst met uitslagen.
+    static func toernooiUitslag(datum: Date) -> ToernooiUitslag? {
+        guard let t = toernooi("toernooiklaar") else { return nil }
+        return ToernooiUitslag.van(t, datum: datum)
+    }
+
+    /// Speelt één wedstrijd uit met echte beurten. Wie hoger op de lijst staat wint meestal; elke vierde wedstrijd is een verrassing.
+    private static func speelWedstrijd(_ t: inout Toernooi, _ id: Int) {
+        guard let a = t.wedstrijden[id].a, let b = t.wedstrijden[id].b else { return }
+        let verrassing = id % 4 == 3
+        let winnaar = (a < b) != verrassing ? 0 : 1
+        var spel = Spel(t.instellingen(id, beginner: a))
+        let nodig = spel.instellingen.legsPerSet
+        let verliezerLegs = id % 2 == 0 ? 0 : nodig - 1
+        var beurt = 0
+        while spel.stand.winnaar == nil && beurt < 200 {
+            let stand = spel.stand
+            let leg = stand.legsTotaal.reduce(0, +)
+            let legWinnaar = leg < verliezerLegs ? 1 - winnaar : winnaar
+            let score = stand.aanBeurt == legWinnaar
+                ? winnendeScore(rest: stand.rest[legWinnaar], voorkeur: [180, 140, 120, 100][(id + beurt) % 4])
+                : [41, 45, 60, 26, 55][(id + beurt) % 5]
+            _ = try? spel.gooi(score)
+            beurt += 1
+        }
+        t.verwerk(id, spel)
+    }
+
+    /// Een score die de speler dichter bij de uitgooi brengt of hem laat uitgooien.
+    private static func winnendeScore(rest: Int, voorkeur: Int) -> Int {
+        if rest <= 170, Uitgooi.kanUitgooien(rest) { return rest }
+        for c in [voorkeur, 180, 140, 100, 60, 45, 41, 26] where c < rest && Spel.mogelijk(c) {
+            let over = rest - c
+            if over > 170 || Uitgooi.kanUitgooien(over) { return c }
+        }
+        return 26
     }
 }

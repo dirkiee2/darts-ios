@@ -13,7 +13,9 @@ struct DartsApp: App {
             let opslag = Proef.opslag()
             voorkeuren = Voorkeuren(opslag: opslag)
             let model = SpelModel(opslag: opslag)
-            _toernooiModel = State(initialValue: ToernooiModel(opslag: opslag))
+            let toernooiModel = ToernooiModel(opslag: opslag)
+            if let t = Proef.toernooi(modus) { toernooiModel.begin(t) }
+            _toernooiModel = State(initialValue: toernooiModel)
             model.zet(Proef.spel(modus))
             _model = State(initialValue: model)
             // swiftlint:disable:next force_try
@@ -21,6 +23,9 @@ struct DartsApp: App {
                                             configurations: ModelConfiguration(isStoredInMemoryOnly: true))
             if modus != "leeg" {
                 for u in Proef.uitslagen() { container.mainContext.insert(u) }
+                if modus == "twee", let t = Proef.toernooiUitslag(datum: Date(timeIntervalSince1970: 1_796_000_000 - 43_200)) {
+                    container.mainContext.insert(t)
+                }
             }
         } else {
             let voorkeuren = Voorkeuren()
