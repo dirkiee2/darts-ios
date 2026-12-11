@@ -18,6 +18,7 @@ struct StartTegels: View {
                     VStack(spacing: 8) {
                         Image(systemName: tegel.symbool)
                             .font(.title2)
+                            .frame(height: 30)
                             .foregroundStyle(Color.accentColor)
                         Text(tegel.titel)
                             .font(.subheadline.weight(.medium))
