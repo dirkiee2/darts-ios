@@ -5,8 +5,11 @@ import Observation
 @MainActor @Observable
 final class SpelModel {
     static let sleutel = "darts.lopend"
+    static let toernooiSleutel = "darts.lopend.toernooiWedstrijd"
 
     private(set) var spel: Spel?
+    /// Nummer van de toernooiwedstrijd die nu open staat; nil = een gewoon potje.
+    private(set) var toernooiWedstrijd: Int?
     /// Wat er nu op het cijferblok is ingetikt.
     private(set) var invoer = ""
     /// Wacht op het antwoord "met hoeveel pijlen uitgegooid?" (score en het minste aantal pijlen).
@@ -31,17 +34,21 @@ final class SpelModel {
         if let data = opslag.data(forKey: SpelModel.sleutel),
            let spel = try? JSONDecoder().decode(Spel.self, from: data) {
             self.spel = spel
+            if opslag.object(forKey: SpelModel.toernooiSleutel) != nil {
+                toernooiWedstrijd = opslag.integer(forKey: SpelModel.toernooiSleutel)
+            }
         }
     }
 
     var bezig: Bool { spel != nil }
 
-    func start(_ instellingen: Instellingen) {
-        zet(Spel(instellingen))
+    func start(_ instellingen: Instellingen, toernooiWedstrijd: Int? = nil) {
+        zet(Spel(instellingen), toernooiWedstrijd: toernooiWedstrijd)
     }
 
-    func zet(_ nieuw: Spel?) {
+    func zet(_ nieuw: Spel?, toernooiWedstrijd: Int? = nil) {
         spel = nieuw
+        self.toernooiWedstrijd = nieuw == nil ? nil : toernooiWedstrijd
         invoer = ""
         vraagPijlen = nil
         melding = nil
@@ -155,6 +162,11 @@ final class SpelModel {
             opslag.set(data, forKey: SpelModel.sleutel)
         } else {
             opslag.removeObject(forKey: SpelModel.sleutel)
+        }
+        if spel != nil, let toernooiWedstrijd {
+            opslag.set(toernooiWedstrijd, forKey: SpelModel.toernooiSleutel)
+        } else {
+            opslag.removeObject(forKey: SpelModel.toernooiSleutel)
         }
     }
 }

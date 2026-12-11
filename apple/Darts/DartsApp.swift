@@ -4,6 +4,7 @@ import SwiftData
 @main
 struct DartsApp: App {
     @State private var model: SpelModel
+    @State private var toernooiModel: ToernooiModel
     private let voorkeuren: Voorkeuren
     private let container: ModelContainer
 
@@ -12,10 +13,11 @@ struct DartsApp: App {
             let opslag = Proef.opslag()
             voorkeuren = Voorkeuren(opslag: opslag)
             let model = SpelModel(opslag: opslag)
+            _toernooiModel = State(initialValue: ToernooiModel(opslag: opslag))
             model.zet(Proef.spel(modus))
             _model = State(initialValue: model)
             // swiftlint:disable:next force_try
-            container = try! ModelContainer(for: Uitslag.self,
+            container = try! ModelContainer(for: Uitslag.self, ToernooiUitslag.self,
                                             configurations: ModelConfiguration(isStoredInMemoryOnly: true))
             if modus != "leeg" {
                 for u in Proef.uitslagen() { container.mainContext.insert(u) }
@@ -25,12 +27,13 @@ struct DartsApp: App {
             let stem = Stem(aan: voorkeuren.stem)
             self.voorkeuren = voorkeuren
             _model = State(initialValue: SpelModel(stem: stem))
+            _toernooiModel = State(initialValue: ToernooiModel())
             do {
-                container = try ModelContainer(for: Uitslag.self)
+                container = try ModelContainer(for: Uitslag.self, ToernooiUitslag.self)
             } catch {
                 // Kan de opslag niet openen: liever zonder bewaren spelen dan niet starten.
                 // swiftlint:disable:next force_try
-                container = try! ModelContainer(for: Uitslag.self,
+                container = try! ModelContainer(for: Uitslag.self, ToernooiUitslag.self,
                                                 configurations: ModelConfiguration(isStoredInMemoryOnly: true))
             }
         }
@@ -40,6 +43,7 @@ struct DartsApp: App {
         WindowGroup {
             StartScherm(voorkeuren: voorkeuren)
                 .environment(model)
+                .environment(toernooiModel)
         }
         .modelContainer(container)
     }

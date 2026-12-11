@@ -25,6 +25,9 @@ final class Uitslag {
     var besteLeg: [Int] = [] // 0 = geen gewonnen leg
     var uitgooiKansen: [Int] = []
     var uitgooiBenut: [Int] = []
+    // Hoort dit potje bij een toernooi? Oude uitslagen hebben dit niet (nil).
+    var toernooiID: UUID? = nil
+    var toernooiWedstrijd: Int? = nil
 
     init(datum: Date, namen: [String], winnaar: Int, sets: [Int], legs: [Int], gemiddeldes: [Double],
          hoogste: [Int], honderdTachtigs: [Int], hoogsteUitgooi: [Int], setsNodig: Int, legsPerSet: Int,
@@ -45,7 +48,8 @@ final class Uitslag {
     }
 
     /// Uitslag van een gewonnen potje; `nil` als het nog niet klaar is.
-    static func van(_ spel: Spel, datum: Date = .now) -> Uitslag? {
+    static func van(_ spel: Spel, toernooi: UUID? = nil, wedstrijd: Int? = nil,
+                    datum: Date = .now) -> Uitslag? {
         let stand = spel.stand
         guard let winnaar = stand.winnaar else { return nil }
         let r = 0..<spel.aantal
@@ -64,6 +68,8 @@ final class Uitslag {
         let kansen = r.map { spel.uitgooiKansen($0) }
         u.uitgooiKansen = kansen.map(\.kansen)
         u.uitgooiBenut = kansen.map(\.benut)
+        u.toernooiID = toernooi
+        u.toernooiWedstrijd = wedstrijd
         return u
     }
 
