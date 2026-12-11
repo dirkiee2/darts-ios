@@ -9,6 +9,6 @@ let package = Package(
         .target(name: "Darts", path: "apple/Darts/Kern"),
         .testTarget(name: "DartsKernTests", dependencies: ["Darts"], path: "apple/DartsTests",
                     exclude: ["ProefTests.swift", "SpelModelTests.swift", "StatistiekTests.swift", "UitslagTests.swift"],
-                    sources: ["SpelTests.swift", "UitgooiTests.swift", "SpelCijfersTests.swift", "OmroepTests.swift"]),
+                    sources: ["SpelTests.swift", "UitgooiTests.swift", "SpelCijfersTests.swift", "OmroepTests.swift", "ToernooiTests.swift"]),
     ]
 )
