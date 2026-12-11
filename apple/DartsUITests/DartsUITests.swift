@@ -54,4 +54,18 @@ final class DartsUITests: XCTestCase {
         app.buttons["ongedaan"].tap()
         XCTAssertTrue(app.buttons["toetsOK"].exists)
     }
+
+    /// Bij een open potje vraagt "Nieuw potje" eerst of dat potje gestopt mag worden.
+    @MainActor
+    func testNieuwPotjeVraagtBijOpenPotje() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "twee"]
+        app.launch()
+
+        app.buttons["nieuwPotje"].tap()
+        let stoppen = app.buttons["stoppenEnBeginnen"]
+        XCTAssertTrue(stoppen.waitForExistence(timeout: 5))
+        stoppen.tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+    }
 }

@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// Voorbeeldgegevens voor tests en schermafbeeldingen: `-dartsProef leeg|twee|een|einde`.
+/// Voorbeeldgegevens voor tests en schermafbeeldingen: `-dartsProef leeg|twee|een|vier|einde`.
 /// Gebruikt een eigen opslag, zodat echte gegevens nooit geraakt worden.
 enum Proef {
     static var modus: String? { UserDefaults.standard.string(forKey: "dartsProef") }
@@ -27,6 +27,10 @@ enum Proef {
             var s = Spel(Instellingen(spelers: ["Jan"], legsPerSet: 3, sets: 1))
             speel(&s, [100, 85, 140, 60])
             return s
+        case "vier":
+            var s = Spel(Instellingen(spelers: ["Jan", "Bartholomeus", "Klaas", "Mark"], legsPerSet: 3, sets: 1, beginner: 0))
+            speel(&s, [100, 60, 180, 45, 85, 140, 140, 81, 60, 41, 141, 100, 100, 85]) // Klaas gooit
+            return s
         case "einde":
             var s = Spel(Instellingen(spelers: ["Jan", "Piet"], legsPerSet: 1, sets: 1))
             speel(&s, [180, 100, 180, 60, 141])
@@ -49,7 +53,9 @@ enum Proef {
         for _ in 0..<3 { speel(&b, [140, 60, 140, 100, 180, 85, 41]) } // wie begint wint: Piet 2-1
         var c = Spel(Instellingen(spelers: ["Jan"], legsPerSet: 1, sets: 1))
         speel(&c, [140, 100, 85, 96, 80])
-        for (i, s) in [a, b, c].enumerated() {
+        var d = Spel(Instellingen(spelers: ["Jan", "Bartholomeus", "Klaas", "Mark"], legsPerSet: 1, sets: 1, startScore: 301))
+        speel(&d, [180, 100, 60, 45, 121])
+        for (i, s) in [a, b, c, d].enumerated() {
             if let u = Uitslag.van(s, datum: Date(timeIntervalSince1970: 1_796_000_000 - Double(i) * 86_400)) {
                 lijst.append(u)
             }

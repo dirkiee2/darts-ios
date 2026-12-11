@@ -15,9 +15,13 @@ final class Uitslag {
     var hoogsteUitgooi: [Int]
     var setsNodig: Int
     var legsPerSet: Int
+    // Standaardwaarden, zodat uitslagen van vóór 301/701 en double-in gewoon blijven laden.
+    var startScore: Int = 501
+    var doubleIn: Bool = false
 
     init(datum: Date, namen: [String], winnaar: Int, sets: [Int], legs: [Int], gemiddeldes: [Double],
-         hoogste: [Int], honderdTachtigs: [Int], hoogsteUitgooi: [Int], setsNodig: Int, legsPerSet: Int) {
+         hoogste: [Int], honderdTachtigs: [Int], hoogsteUitgooi: [Int], setsNodig: Int, legsPerSet: Int,
+         startScore: Int = 501, doubleIn: Bool = false) {
         self.datum = datum
         self.namen = namen
         self.winnaar = winnaar
@@ -29,6 +33,8 @@ final class Uitslag {
         self.hoogsteUitgooi = hoogsteUitgooi
         self.setsNodig = setsNodig
         self.legsPerSet = legsPerSet
+        self.startScore = startScore
+        self.doubleIn = doubleIn
     }
 
     /// Uitslag van een gewonnen potje; `nil` als het nog niet klaar is.
@@ -42,7 +48,8 @@ final class Uitslag {
                   hoogste: r.map { spel.hoogste($0) },
                   honderdTachtigs: r.map { spel.honderdTachtigs($0) },
                   hoogsteUitgooi: r.map { spel.hoogsteUitgooi($0) },
-                  setsNodig: spel.instellingen.sets, legsPerSet: spel.instellingen.legsPerSet)
+                  setsNodig: spel.instellingen.sets, legsPerSet: spel.instellingen.legsPerSet,
+                  startScore: spel.instellingen.startScore, doubleIn: spel.instellingen.doubleIn)
     }
 
     /// "2–1" in sets, of in legs als er alleen legs gespeeld zijn.

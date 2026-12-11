@@ -32,15 +32,13 @@ struct SpelScherm: View {
         let stand = spel.stand
         let metSets = spel.instellingen.sets > 1
         return VStack(spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                ForEach(0..<spel.aantal, id: \.self) { i in
-                    SpelerKaart(naam: spel.instellingen.spelers[i],
-                                rest: stand.rest[i],
-                                standTekst: Opmaak.legsEnSets(legs: stand.legs[i], sets: stand.sets[i], metSets: metSets),
-                                gemiddelde: spel.gemiddelde(i),
-                                laatste: spel.laatste(i),
-                                aanBeurt: i == stand.aanBeurt && stand.winnaar == nil,
-                                smal: spel.aantal > 1)
+            if spel.aantal > 2 {
+                kaartenRaster(spel, stand, metSets: metSets)
+            } else {
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(0..<spel.aantal, id: \.self) { i in
+                        kaart(spel, stand, i, metSets: metSets, compact: false)
+                    }
                 }
             }
             invoerRegel(naam: spel.instellingen.spelers[stand.aanBeurt])
@@ -115,6 +113,37 @@ struct SpelScherm: View {
         .onChange(of: model.fouten) { _, _ in toonFout() }
     }
 
+    /// Eén kaart; bij 3 of 4 spelers kleiner (compact).
+    private func kaart(_ spel: Spel, _ stand: Stand, _ i: Int, metSets: Bool, compact: Bool) -> SpelerKaart {
+        SpelerKaart(naam: spel.instellingen.spelers[i],
+                    rest: stand.rest[i],
+                    standTekst: Opmaak.legsEnSets(legs: stand.legs[i], sets: stand.sets[i], metSets: metSets),
+                    gemiddelde: spel.gemiddelde(i),
+                    laatste: spel.laatste(i),
+                    aanBeurt: i == stand.aanBeurt && stand.winnaar == nil,
+                    smal: spel.aantal > 1,
+                    isIn: i < stand.isIn.count ? stand.isIn[i] : true,
+                    compact: compact)
+    }
+
+    /// 2 kolommen; bij 3 spelers twee boven en één onder.
+    private func kaartenRaster(_ spel: Spel, _ stand: Stand, metSets: Bool) -> some View {
+        Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+            ForEach(0..<((spel.aantal + 1) / 2), id: \.self) { rij in
+                GridRow {
+                    ForEach(0..<2, id: \.self) { kol in
+                        let i = rij * 2 + kol
+                        if i < spel.aantal {
+                            kaart(spel, stand, i, metSets: metSets, compact: true)
+                        } else {
+                            Color.clear
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private func invoerRegel(naam: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text("\(naam) gooit")
@@ -137,8 +166,11 @@ struct SpelScherm: View {
     private func titel(_ spel: Spel, _ stand: Stand) -> String {
         if stand.winnaar != nil { return "Afgelopen" }
         let leg = stand.legs.reduce(0, +) + 1
-        if spel.instellingen.sets > 1 { return "Set \(stand.setNummer + 1) · Leg \(leg)" }
-        return "Leg \(stand.legNummer + 1)"
+        let i = spel.instellingen
+        let vorm = i.doubleIn ? "\(i.startScore) double-in" : "\(i.startScore)"
+        let voorop = (i.startScore != 501 || i.doubleIn) ? "\(vorm) · " : ""
+        if i.sets > 1 { return "\(voorop)Set \(stand.setNummer + 1) · Leg \(leg)" }
+        return "\(voorop)Leg \(stand.legNummer + 1)"
     }
 
     private func toonMelding(_ spel: Spel) {
@@ -189,39 +221,38 @@ struct SpelerKaart: View {
     let laatste: Beurt?
     let aanBeurt: Bool
     let smal: Bool
+    var isIn: Bool = true
+    /// Kleinere kaart voor 3 of 4 spelers.
+    var compact: Bool = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: compact ? 2 : 6) {
             HStack(spacing: 6) {
                 Circle()
                     .fill(aanBeurt ? Color.accentColor : Color.clear)
                     .frame(width: 8, height: 8)
                 Text(naam).font(.headline).lineLimit(1)
             }
-            Text(standTekst).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+            Text(standTekst)
+                .font(compact ? .footnote : .subheadline)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Text("\(rest)")
-                .font(.system(size: smal ? 64 : 88, weight: .bold, design: .rounded))
+                .font(.system(size: restGrootte, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .contentTransition(.numericText(value: Double(rest)))
                 .animation(.snappy, value: rest)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            HStack {
-                Text("gem. \(Opmaak.gemiddelde(gemiddelde))")
-                Spacer(minLength: 4)
-                if let laatste {
-                    Text(laatste.bust ? "bust" : "vorige \(laatste.score)")
-                }
-            }
-            .font(.footnote)
-            .monospacedDigit()
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            tip
+            gemiddeldeRegel
+            if !compact || aanBeurt { tip }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(compact ? 12 : 16)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(height: compact ? 164 : nil, alignment: .top)
         .background(Color.kaart, in: RoundedRectangle(cornerRadius: KaartHoek.buiten, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: KaartHoek.buiten, style: .continuous)
@@ -231,19 +262,39 @@ struct SpelerKaart: View {
         .accessibilityAddTraits(aanBeurt ? .isSelected : [])
     }
 
+    private var restGrootte: CGFloat {
+        if compact { return 48 }
+        return smal ? 64 : 88
+    }
+
+    private var gemiddeldeRegel: some View {
+        HStack {
+            Text("gem. \(Opmaak.gemiddelde(gemiddelde))")
+            Spacer(minLength: 4)
+            if let laatste, !compact {
+                Text(laatste.bust ? "bust" : "vorige \(laatste.score)")
+            }
+        }
+        .font(.footnote)
+        .monospacedDigit()
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+    }
+
     @ViewBuilder private var tip: some View {
-        let route = Uitgooi.route(rest)
-        Text(route?.joined(separator: " ") ?? "–")
-            .font(.callout.weight(.semibold))
+        let route = isIn ? Uitgooi.route(rest) : nil
+        let tekst = isIn ? (route?.joined(separator: " ") ?? "–") : "Nog niet in"
+        Text(tekst)
+            .font(compact ? .footnote.weight(.semibold) : .callout.weight(.semibold))
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 10)
-            .padding(.vertical, 4)
+            .padding(.vertical, compact ? 3 : 4)
             .background(Color.accentColor.opacity(0.15), in: Capsule())
             .foregroundStyle(Color.accentColor)
-            .opacity(route == nil ? 0 : 1)
-            .accessibilityLabel(route == nil ? "" : "Uitgooi: \(route!.joined(separator: ", "))")
+            .opacity(isIn && route == nil ? 0 : 1)
+            .accessibilityLabel(isIn ? (route == nil ? "" : "Uitgooi: \(route!.joined(separator: ", "))") : "Nog niet in")
     }
 }
 

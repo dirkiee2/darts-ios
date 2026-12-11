@@ -11,13 +11,17 @@ struct NieuwPotjeScherm: View {
     @State private var legs: Int
     @State private var sets: Int
     @State private var beginner = 0
+    @State private var startScore: Int
+    @State private var doubleIn: Bool
 
     init(voorkeuren: Voorkeuren, start: @escaping (Instellingen) -> Void) {
         self.voorkeuren = voorkeuren
         self.start = start
         let bekend = voorkeuren.namen
         _aantal = State(initialValue: voorkeuren.aantalSpelers)
-        _namen = State(initialValue: [bekend.first ?? "Speler 1", bekend.dropFirst().first ?? "Speler 2"])
+        _namen = State(initialValue: (0..<4).map { i in i < bekend.count ? bekend[i] : "Speler \(i + 1)" })
+        _startScore = State(initialValue: voorkeuren.startScore)
+        _doubleIn = State(initialValue: voorkeuren.doubleIn)
         _legs = State(initialValue: voorkeuren.legsPerSet)
         _sets = State(initialValue: voorkeuren.sets)
     }
@@ -25,10 +29,17 @@ struct NieuwPotjeScherm: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Spel") {
+                    Picker("Startscore", selection: $startScore) {
+                        ForEach([301, 501, 701], id: \.self) { Text("\($0)").tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("startScore")
+                }
+
                 Section("Spelers") {
                     Picker("Aantal spelers", selection: $aantal) {
-                        Text("Alleen").tag(1)
-                        Text("Met z'n tweeën").tag(2)
+                        ForEach(1...4, id: \.self) { Text("\($0)").tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("aantalSpelers")
@@ -65,15 +76,31 @@ struct NieuwPotjeScherm: View {
                     Text(uitleg)
                 }
 
-                if aantal == 2 {
+                Section {
+                    Toggle("Double-in", isOn: $doubleIn)
+                        .accessibilityIdentifier("doubleIn")
+                } footer: {
+                    Text("Aan: je punten tellen pas nadat je een dubbel hebt gegooid.")
+                }
+
+                if aantal > 1 {
                     Section("Wie begint") {
-                        Picker("Wie begint", selection: $beginner) {
-                            Text(naam(0)).tag(0)
-                            Text(naam(1)).tag(1)
+                        if aantal == 2 {
+                            Picker("Wie begint", selection: $beginner) {
+                                ForEach(0..<2, id: \.self) { Text(naam($0)).tag($0) }
+                            }
+                            .pickerStyle(.segmented)
+                        } else {
+                            Picker("Wie begint", selection: $beginner) {
+                                ForEach(0..<aantal, id: \.self) { Text(naam($0)).tag($0) }
+                            }
+                            .pickerStyle(.menu)
                         }
-                        .pickerStyle(.segmented)
                     }
                 }
+            }
+            .onChange(of: aantal) { _, nieuw in
+                if beginner >= nieuw { beginner = 0 }
             }
             .navigationTitle("Nieuw potje")
             .navigationBarTitleDisplayMode(.inline)
@@ -91,10 +118,13 @@ struct NieuwPotjeScherm: View {
 
     private var uitleg: String {
         let legTekst = legs == 1 ? "1 leg" : "\(legs) legs"
+        let regel = doubleIn
+            ? "Iedere leg begint op \(startScore). Je begint op een dubbel en gooit uit op een dubbel."
+            : "Iedere leg begint op \(startScore) en je gooit uit op een dubbel."
         if sets > 1 {
-            return "Wie het eerst \(sets) sets wint, wint het potje. Een set win je met \(legTekst). Iedere leg begint op 501 en je gooit uit op een dubbel."
+            return "Wie het eerst \(sets) sets wint, wint het potje. Een set win je met \(legTekst). \(regel)"
         }
-        return "Wie het eerst \(legTekst) wint, wint het potje. Iedere leg begint op 501 en je gooit uit op een dubbel."
+        return "Wie het eerst \(legTekst) wint, wint het potje. \(regel)"
     }
 
     private func naam(_ i: Int) -> String {
@@ -108,7 +138,10 @@ struct NieuwPotjeScherm: View {
         voorkeuren.legsPerSet = legs
         voorkeuren.sets = sets
         voorkeuren.aantalSpelers = aantal
-        start(Instellingen(spelers: spelers, legsPerSet: legs, sets: sets, beginner: aantal == 2 ? beginner : 0))
+        voorkeuren.startScore = startScore
+        voorkeuren.doubleIn = doubleIn
+        start(Instellingen(spelers: spelers, legsPerSet: legs, sets: sets, beginner: aantal > 1 ? beginner : 0,
+                           startScore: startScore, doubleIn: doubleIn))
         dismiss()
     }
 }

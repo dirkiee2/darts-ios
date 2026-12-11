@@ -46,6 +46,7 @@ struct UitslagRij: View {
 
     private var titel: String {
         if uitslag.namen.count == 1 { return "\(uitslag.namen[0]) alleen" }
+        if uitslag.namen.count > 2 { return "\(uitslag.namen[uitslag.winnaar]) wint · \(uitslag.namen.count) spelers" }
         return uitslag.namen.joined(separator: " – ")
     }
 }
@@ -73,7 +74,8 @@ struct UitslagDetail: View {
     }
 
     private var spelvorm: String {
-        if uitslag.setsNodig > 1 { return "501 · \(uitslag.setsNodig) sets om te winnen, \(uitslag.legsPerSet) legs per set" }
-        return "501 · \(uitslag.legsPerSet) legs om te winnen"
+        let start = uitslag.doubleIn ? "\(uitslag.startScore) met double-in" : "\(uitslag.startScore)"
+        if uitslag.setsNodig > 1 { return "\(start) · \(uitslag.setsNodig) sets om te winnen, \(uitslag.legsPerSet) legs per set" }
+        return "\(start) · \(uitslag.legsPerSet) legs om te winnen"
     }
 }

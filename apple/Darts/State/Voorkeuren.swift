@@ -31,8 +31,22 @@ struct Voorkeuren {
     }
 
     var aantalSpelers: Int {
-        get { geldig(opslag.integer(forKey: "darts.aantalSpelers"), anders: 2, max: 2) }
+        get { geldig(opslag.integer(forKey: "darts.aantalSpelers"), anders: 2, max: 4) }
         nonmutating set { opslag.set(newValue, forKey: "darts.aantalSpelers") }
+    }
+
+    /// 301, 501 of 701.
+    var startScore: Int {
+        get {
+            let w = opslag.integer(forKey: "darts.startScore")
+            return [301, 501, 701].contains(w) ? w : 501
+        }
+        nonmutating set { opslag.set(newValue, forKey: "darts.startScore") }
+    }
+
+    var doubleIn: Bool {
+        get { opslag.bool(forKey: "darts.doubleIn") }
+        nonmutating set { opslag.set(newValue, forKey: "darts.doubleIn") }
     }
 
     private func geldig(_ w: Int, anders: Int, max: Int = 5) -> Int {

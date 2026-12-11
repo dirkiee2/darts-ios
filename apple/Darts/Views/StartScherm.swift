@@ -7,6 +7,7 @@ struct StartScherm: View {
     let voorkeuren: Voorkeuren
 
     @State private var toonNieuw = false
+    @State private var vraagOpenPotje = false
     @State private var startNaVenster = false
     @State private var toonSpel = false
     @State private var toonUitslagen = false
@@ -19,7 +20,7 @@ struct StartScherm: View {
                         VerderKaart(spel: spel) { toonSpel = true }
                     }
                     Button {
-                        toonNieuw = true
+                        if model.bezig { vraagOpenPotje = true } else { toonNieuw = true }
                     } label: {
                         Label("Nieuw potje", systemImage: "plus")
                             .font(.headline)
@@ -58,6 +59,10 @@ struct StartScherm: View {
             }
             .dartsAchtergrond()
             .navigationTitle("Darts")
+            .openPotjeVraag(isPresented: $vraagOpenPotje, spel: model.spel) {
+                model.stop()
+                toonNieuw = true
+            }
             .navigationDestination(for: Uitslag.self) { UitslagDetail(uitslag: $0) }
             .navigationDestination(isPresented: $toonUitslagen) { UitslagenScherm() }
             .sheet(isPresented: $toonNieuw, onDismiss: {
@@ -118,5 +123,34 @@ struct VerderKaart: View {
         .buttonStyle(DrukStijl())
         .tint(.primary)
         .accessibilityIdentifier("verderSpelen")
+    }
+}
+
+/// "Er staat nog een potje open": vraagt of dat potje gestopt mag worden voordat er een nieuw begint.
+struct OpenPotjeVraag: ViewModifier {
+    @Binding var isPresented: Bool
+    let spel: Spel?
+    let stoppen: () -> Void
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog("Er staat nog een potje open", isPresented: $isPresented, titleVisibility: .visible) {
+            Button("Stoppen en beginnen", role: .destructive, action: stoppen)
+                .accessibilityIdentifier("stoppenEnBeginnen")
+            Button("Annuleer", role: .cancel) {}
+        } message: {
+            Text("\(namen) – dat potje stoppen?")
+        }
+    }
+
+    private var namen: String {
+        let lijst = spel?.instellingen.spelers ?? []
+        guard let laatste = lijst.last, lijst.count > 1 else { return lijst.first ?? "Het potje" }
+        return lijst.dropLast().joined(separator: ", ") + " en " + laatste
+    }
+}
+
+extension View {
+    func openPotjeVraag(isPresented: Binding<Bool>, spel: Spel?, stoppen: @escaping () -> Void) -> some View {
+        modifier(OpenPotjeVraag(isPresented: isPresented, spel: spel, stoppen: stoppen))
     }
 }

@@ -82,12 +82,14 @@ struct CijferKaart: View {
     let rijen: [CijferRij]
 
     var body: some View {
-        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
+        let smal = namen.count > 2
+        Grid(alignment: .leading, horizontalSpacing: smal ? 8 : 12, verticalSpacing: 10) {
             if namen.count > 1 {
                 GridRow {
                     Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
                     ForEach(namen.indices, id: \.self) { i in
                         Text(namen[i]).font(.subheadline.weight(.semibold)).lineLimit(1)
+                            .minimumScaleFactor(0.7)
                             .gridColumnAlignment(.trailing)
                     }
                 }
@@ -96,6 +98,8 @@ struct CijferKaart: View {
             ForEach(rijen) { rij in
                 GridRow {
                     Text(rij.label).foregroundStyle(.secondary)
+                        .font(smal ? .subheadline : .body)
+                        .lineLimit(1).minimumScaleFactor(0.8)
                     ForEach(rij.waarden.indices, id: \.self) { i in
                         Text(rij.waarden[i]).monospacedDigit().fontWeight(.semibold)
                             .gridColumnAlignment(.trailing)
