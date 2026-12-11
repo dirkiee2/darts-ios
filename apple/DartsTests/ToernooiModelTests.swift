@@ -26,18 +26,20 @@ final class ToernooiModelTests: XCTestCase {
         }
     }
 
-    /// Speelt wedstrijd `id` uit; de speler met de laagste index wint met alle legs.
-    private func speelUit(_ model: ToernooiModel, _ id: Int) {
+    /// Speelt wedstrijd `id` uit. Standaard wint de speler met de laagste index met alle legs;
+    /// `wint` kiest anders de winnende speler-index.
+    private func speelUit(_ model: ToernooiModel, _ id: Int,
+                          wint: (Int, Int) -> Int = { min($0, $1) }) {
         guard let t = model.toernooi, let w = t.wedstrijden.first(where: { $0.id == id }),
               let a = w.a, let b = w.b else { return }
         var spel = Spel(t.instellingen(id, beginner: a))
-        let wint = a < b ? 0 : 1
-        for _ in 0..<spel.instellingen.legsPerSet { leg(&spel, voor: wint) }
+        let kant = wint(a, b) == a ? 0 : 1
+        for _ in 0..<spel.instellingen.legsPerSet { leg(&spel, voor: kant) }
         model.verwerk(id, spel)
     }
 
-    private func speelAlles(_ model: ToernooiModel) {
-        while let w = model.toernooi?.volgende { speelUit(model, w.id) }
+    private func speelAlles(_ model: ToernooiModel, wint: (Int, Int) -> Int = { min($0, $1) }) {
+        while let w = model.toernooi?.volgende { speelUit(model, w.id, wint: wint) }
     }
 
     func testToernooiBewaardEnTeruggeladen() {
@@ -119,9 +121,25 @@ final class ToernooiModelTests: XCTestCase {
         // Plaatsen 3 en 4: de verliezers van de halve finales, dan de rest van de poulestand.
         let halve = t.wedstrijden.filter { $0.fase == .halveFinale }
         let verliezers = halve.compactMap { $0.winnaar == $0.a ? $0.b : $0.a }
-        XCTAssertEqual(Set(u.volgorde[2...3]), Set(verliezers))
+        XCTAssertEqual(Array(u.volgorde[2...3]), t.stand.map(\.speler).filter { verliezers.contains($0) })
         let rest = t.stand.map(\.speler).filter { !u.volgorde[0...3].contains($0) }
         XCTAssertEqual(Array(u.volgorde[4...]), rest)
+    }
+
+    func testToernooiUitslagHalveFinalesExacteVolgorde() {
+        let model = ToernooiModel(opslag: opslag)
+        model.begin(nieuw(6))
+        // Poule: laagste index wint. Halve finales: 3 wint van 0, 2 wint van 1. Finale: 2 wint van 3.
+        speelAlles(model) { a, b in
+            switch Set([a, b]) {
+            case [0, 3]: return 3
+            case [1, 2]: return 2
+            case [2, 3]: return 2
+            default: return min(a, b)
+            }
+        }
+        let u = ToernooiUitslag.van(model.toernooi!)
+        XCTAssertEqual(u?.volgorde, [2, 3, 0, 1, 4, 5])
     }
 
     func testToernooiUitslagFinaleEnNiets() {
@@ -129,13 +147,23 @@ final class ToernooiModelTests: XCTestCase {
         m1.begin(nieuw(4, na: .finale))
         speelAlles(m1)
         let u1 = ToernooiUitslag.van(m1.toernooi!)!
-        XCTAssertEqual(u1.volgorde.count, 4)
-        XCTAssertEqual(u1.volgorde[0], m1.toernooi!.winnaar)
+        XCTAssertEqual(u1.volgorde, [0, 1, 2, 3])
         let m2 = ToernooiModel(opslag: UserDefaults(suiteName: "darts.tests.\(UUID().uuidString)")!)
         m2.begin(nieuw(3, na: .niets))
         speelAlles(m2)
         let u2 = ToernooiUitslag.van(m2.toernooi!)!
         XCTAssertEqual(u2.volgorde, m2.toernooi!.stand.map(\.speler))
+    }
+
+    func testToernooiUitslagFinaleWinnaarNietBovenaanPoule() {
+        let model = ToernooiModel(opslag: opslag)
+        model.begin(nieuw(3, na: .finale))
+        // Poule: laagste index wint (stand 0, 1, 2). Finale: 1 wint van 0.
+        speelAlles(model) { a, b in
+            let finale = model.toernooi?.pouleKlaar == true
+            return finale && Set([a, b]) == [0, 1] ? 1 : min(a, b)
+        }
+        XCTAssertEqual(ToernooiUitslag.van(model.toernooi!)?.volgorde, [1, 0, 2])
     }
 
     func testUitslagKoppelingStandaardNil() {
