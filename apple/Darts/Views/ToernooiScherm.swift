@@ -315,6 +315,8 @@ struct StandKaart: View {
                     if i + 1 == toernooi.aantalDoor && i + 1 < stand.count { doorLijn }
                 }
             }
+            // Vijf kolommen: bij de grootste tekstgroottes blijft de stand leesbaar door de tekst te begrenzen.
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
         .kaartStijl()
         .accessibilityIdentifier("toernooiStand")
@@ -330,6 +332,8 @@ struct StandKaart: View {
         }
         .font(.caption.weight(.medium))
         .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
     }
 
     private var doorLijn: some View {

@@ -53,6 +53,7 @@ struct ToernooiEindeScherm: View {
             .controlSize(.large)
             .padding(.horizontal)
             .padding(.vertical, 8)
+            .background(Color(UIColor.systemGroupedBackground))
             .accessibilityIdentifier("toernooiKlaar")
         }
         .onAppear { getoond = true }
