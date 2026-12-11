@@ -13,6 +13,13 @@ final class SpelCijfersTests: XCTestCase {
         XCTAssertEqual(een().eersteNegen(0), 0)
     }
 
+    func testEersteNegenMetUitgooiPijlen() throws {
+        var s = Spel(Instellingen(spelers: ["A"], legsPerSet: 1, sets: 1, startScore: 301))
+        try s.gooi(100); try s.gooi(100); try s.gooi(101, pijlen: 2)
+        XCTAssertEqual(s.eersteNegen(0), 112.875, accuracy: 0.0001)
+        XCTAssertEqual(s.eersteNegen(0), s.gemiddelde(0), accuracy: 0.0001)
+    }
+
     func testEersteNegenPerLeg() throws {
         var s = een(legs: 5)
         for x in [180, 180, 141] { try s.gooi(x) } // leg 1 uit: 180,180,141

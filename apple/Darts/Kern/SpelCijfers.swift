@@ -18,16 +18,16 @@ extension Spel {
         let v = Spel.verloop(instellingen, beurten)
         var perLeg: [Int: Int] = [:]
         var punten = 0
-        var aantalBeurten = 0
+        var pijlen = 0
         for (b, toestand) in zip(beurten, v) where b.speler == s {
             let gedaan = perLeg[toestand.leg, default: 0]
             guard gedaan < 3 else { continue }
             perLeg[toestand.leg] = gedaan + 1
             punten += b.score
-            aantalBeurten += 1
+            pijlen += b.pijlen
         }
-        guard aantalBeurten > 0 else { return 0 }
-        return Double(punten) / Double(aantalBeurten)  // 3 pijlen per beurt: punten / (3 * beurten) * 3
+        guard pijlen > 0 else { return 0 }
+        return Double(punten) / Double(pijlen) * 3
     }
 
     /// Aantal beurten van deze speler met een score in `bereik`.
