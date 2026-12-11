@@ -59,6 +59,12 @@ enum Opmaak {
         pijlen > 0 ? "\(pijlen) pijlen" : "–"
     }
 
+    /// "38%" voor smalle kolommen; "–" zonder kansen.
+    static func uitgooiKort(kansen: Int, benut: Int) -> String {
+        guard kansen > 0 else { return "–" }
+        return "\((benut * 200 + kansen) / (2 * kansen))%"
+    }
+
     /// "3 van 8 (38%)", half omhoog afgerond; "–" zonder kansen.
     static func uitgooi(kansen: Int, benut: Int) -> String {
         guard kansen > 0 else { return "–" }
@@ -75,6 +81,9 @@ enum Opmaak {
 struct CijferRij: Identifiable {
     let label: String
     let waarden: [String]
+    /// Kortere tekst voor 3–4 spelers, waar de kolommen smal zijn.
+    var kortLabel: String? = nil
+    var kortWaarden: [String]? = nil
     var id: String { label }
 
     static func rijen(uitslag u: Uitslag) -> [CijferRij] {
@@ -113,17 +122,21 @@ struct CijferRij: Identifiable {
             guard i < kansen.count, i < benut.count else { return "–" }
             return Opmaak.uitgooi(kansen: kansen[i], benut: benut[i])
         }
+        let kort = (0..<n).map { i -> String in
+            guard i < kansen.count, i < benut.count else { return "–" }
+            return Opmaak.uitgooiKort(kansen: kansen[i], benut: benut[i])
+        }
         return [
             CijferRij(label: "Gemiddelde", waarden: per(gemiddeldes, n, Opmaak.gemiddelde)),
             CijferRij(label: "Eerste 9", waarden: per(eerste, n, Opmaak.gemiddelde)),
-            CijferRij(label: "Legs gewonnen", waarden: per(legs, n, getal)),
+            CijferRij(label: "Legs gewonnen", waarden: per(legs, n, getal), kortLabel: "Legs"),
             CijferRij(label: "100+", waarden: per(honderd, n, getal)),
             CijferRij(label: "140+", waarden: per(veertig, n, getal)),
             CijferRij(label: "180's", waarden: per(tachtig, n, getal)),
-            CijferRij(label: "Hoogste beurt", waarden: per(hoogste, n, getal)),
-            CijferRij(label: "Hoogste uitgooi", waarden: per(uit, n) { $0 == 0 ? "–" : String($0) }),
+            CijferRij(label: "Hoogste beurt", waarden: per(hoogste, n, getal), kortLabel: "Top beurt"),
+            CijferRij(label: "Hoogste uitgooi", waarden: per(uit, n) { $0 == 0 ? "–" : String($0) }, kortLabel: "Top uitgooi"),
             CijferRij(label: "Beste leg", waarden: per(beste, n, Opmaak.besteLeg)),
-            CijferRij(label: "Uitgooi", waarden: uitgooi),
+            CijferRij(label: "Uitgooi", waarden: uitgooi, kortWaarden: kort),
         ]
     }
 }
@@ -149,11 +162,12 @@ struct CijferKaart: View {
             }
             ForEach(rijen) { rij in
                 GridRow {
-                    Text(rij.label).foregroundStyle(.secondary)
+                    Text(smal ? (rij.kortLabel ?? rij.label) : rij.label).foregroundStyle(.secondary)
                         .font(smal ? .subheadline : .body)
                         .lineLimit(1).minimumScaleFactor(0.8)
-                    ForEach(rij.waarden.indices, id: \.self) { i in
-                        Text(rij.waarden[i]).monospacedDigit().fontWeight(.semibold)
+                    let waarden = smal ? (rij.kortWaarden ?? rij.waarden) : rij.waarden
+                    ForEach(waarden.indices, id: \.self) { i in
+                        Text(waarden[i]).monospacedDigit().fontWeight(.semibold)
                             .gridColumnAlignment(.trailing)
                     }
                 }
