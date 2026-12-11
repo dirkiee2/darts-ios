@@ -10,6 +10,27 @@ struct Instellingen: Codable, Equatable, Sendable {
     /// Wie de eerste leg begint.
     var beginner: Int = 0
     var startScore: Int = 501
+    /// Eerst een dubbel gooien voordat er punten tellen.
+    var doubleIn: Bool = false
+    /// Niveau 1...10; als gezet is speler 1 de dartbot.
+    var dartbot: Int? = nil
+}
+
+extension Instellingen {
+    private enum CodingKeys: String, CodingKey {
+        case spelers, legsPerSet, sets, beginner, startScore, doubleIn, dartbot
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        spelers = try c.decode([String].self, forKey: .spelers)
+        legsPerSet = try c.decodeIfPresent(Int.self, forKey: .legsPerSet) ?? 3
+        sets = try c.decodeIfPresent(Int.self, forKey: .sets) ?? 1
+        beginner = try c.decodeIfPresent(Int.self, forKey: .beginner) ?? 0
+        startScore = try c.decodeIfPresent(Int.self, forKey: .startScore) ?? 501
+        doubleIn = try c.decodeIfPresent(Bool.self, forKey: .doubleIn) ?? false
+        dartbot = try c.decodeIfPresent(Int.self, forKey: .dartbot)
+    }
 }
 
 /// Eén beurt van drie pijlen.
@@ -49,6 +70,8 @@ struct Stand: Equatable, Sendable {
     var aanBeurt: Int
     var winnaar: Int?
     var legStart = 0
+    /// Per speler: staat hij "in" (zonder double-in altijd waar; reset per leg).
+    var isIn: [Bool] = []
 }
 
 /// Een potje 501. De beurten zijn de bron; al het andere wordt eruit uitgerekend,
@@ -71,7 +94,8 @@ struct Spel: Codable, Equatable, Sendable {
                       legs: Array(repeating: 0, count: n),
                       legsTotaal: Array(repeating: 0, count: n),
                       sets: Array(repeating: 0, count: n),
-                      aanBeurt: i.beginner % max(n, 1))
+                      aanBeurt: i.beginner % max(n, 1),
+                      isIn: Array(repeating: !i.doubleIn, count: n))
         for (index, b) in beurten.enumerated() {
             if b.uit {
                 s.legs[b.speler] += 1
@@ -84,10 +108,12 @@ struct Spel: Codable, Equatable, Sendable {
                     if s.sets[b.speler] >= i.sets { s.winnaar = b.speler }
                 }
                 s.rest = Array(repeating: i.startScore, count: n)
+                s.isIn = Array(repeating: !i.doubleIn, count: n)
                 s.aanBeurt = (i.beginner + s.legNummer) % n
                 s.legStart = index + 1
             } else {
                 s.rest[b.speler] -= b.score
+                if b.score > 0 { s.isIn[b.speler] = true }
                 s.aanBeurt = (b.speler + 1) % n
             }
         }
@@ -125,6 +151,15 @@ struct Spel: Codable, Equatable, Sendable {
         }
         beurten.append(Beurt(speler: wie, score: score, bust: false, pijlen: 3, uit: false))
         return .beurt
+    }
+
+    /// Legt een bust vast voor wie aan de beurt is (0 punten, 3 pijlen).
+    @discardableResult
+    mutating func gooiBust() throws -> Gebeurtenis {
+        let s = stand
+        guard s.winnaar == nil else { throw Invoerfout.potjeIsKlaar }
+        beurten.append(Beurt(speler: s.aanBeurt, score: 0, bust: true, pijlen: 3, uit: false))
+        return .bust
     }
 
     mutating func ongedaan() {

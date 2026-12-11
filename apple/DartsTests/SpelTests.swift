@@ -142,4 +142,61 @@ final class SpelTests: XCTestCase {
         let terug = try JSONDecoder().decode(Spel.self, from: JSONEncoder().encode(spel))
         XCTAssertEqual(terug, spel)
     }
+
+    func testOudeJsonZonderNieuweVelden() throws {
+        let json = """
+        {"instellingen":{"spelers":["A","B"],"legsPerSet":3,"sets":1,"beginner":0,"startScore":501},"beurten":[{"speler":0,"score":60,"bust":false,"pijlen":3,"uit":false}]}
+        """
+        let spel = try JSONDecoder().decode(Spel.self, from: Data(json.utf8))
+        XCTAssertEqual(spel.stand.rest, [441, 501])
+        XCTAssertFalse(spel.instellingen.doubleIn)
+        XCTAssertNil(spel.instellingen.dartbot)
+    }
+
+    func testStartScore301en701() {
+        XCTAssertEqual(Spel(Instellingen(spelers: ["A"], startScore: 301)).stand.rest, [301])
+        XCTAssertEqual(Spel(Instellingen(spelers: ["A"], startScore: 701)).stand.rest, [701])
+    }
+
+    func testDoubleInNulTotIn() throws {
+        var spel = Spel(Instellingen(spelers: ["A"], doubleIn: true))
+        XCTAssertEqual(try spel.gooi(0), .beurt)
+        XCTAssertEqual(spel.stand.isIn, [false])
+        XCTAssertEqual(spel.stand.rest, [501])
+        try spel.gooi(40)
+        XCTAssertEqual(spel.stand.isIn, [true])
+        XCTAssertEqual(spel.stand.rest, [461])
+    }
+
+    func testDoubleInResetPerLeg() throws {
+        var spel = Spel(Instellingen(spelers: ["A", "B"], legsPerSet: 2, doubleIn: true))
+        _ = try legVoorAanBeurt(&spel)
+        XCTAssertEqual(spel.stand.legs, [1, 0])
+        XCTAssertEqual(spel.stand.isIn, [false, false])
+    }
+
+    func testZonderDoubleInIedereenIn() {
+        XCTAssertEqual(twee().stand.isIn, [true, true])
+    }
+
+    func testVierSpelersBeurtvolgorde() throws {
+        var spel = Spel(Instellingen(spelers: ["A", "B", "C", "D"], legsPerSet: 2, beginner: 2))
+        var volgorde: [Int] = []
+        for _ in 0..<5 {
+            volgorde.append(spel.stand.aanBeurt)
+            try spel.gooi(0)
+        }
+        XCTAssertEqual(volgorde, [2, 3, 0, 1, 2])
+        var vers = Spel(Instellingen(spelers: ["A", "B", "C", "D"], legsPerSet: 2, beginner: 2))
+        _ = try legVoorAanBeurt(&vers)
+        XCTAssertEqual(vers.stand.aanBeurt, 3)
+    }
+
+    func testGooiBust() throws {
+        var spel = Spel(Instellingen(spelers: ["A"], legsPerSet: 1, startScore: 32))
+        XCTAssertEqual(try spel.gooiBust(), .bust)
+        XCTAssertEqual(spel.stand.rest, [32])
+        XCTAssertEqual(spel.beurten.last?.bust, true)
+        XCTAssertEqual(spel.beurten.last?.pijlen, 3)
+    }
 }
