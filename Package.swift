@@ -1,0 +1,13 @@
+// swift-tools-version:6.0
+// Alleen om de rekenkern (apple/Darts/Kern) zonder Mac te testen: `swift test`.
+// De app zelf bouwt met XcodeGen (apple/project.yml).
+import PackageDescription
+
+let package = Package(
+    name: "DartsKern",
+    targets: [
+        .target(name: "Darts", path: "apple/Darts/Kern"),
+        .testTarget(name: "DartsKernTests", dependencies: ["Darts"], path: "apple/DartsTests",
+                    sources: ["SpelTests.swift", "UitgooiTests.swift"]),
+    ]
+)

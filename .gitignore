@@ -21,3 +21,6 @@ GoogleService-Info.plist
 .DS_Store
 __pycache__/
 *.pyc
+
+# Swift Package Manager (alleen voor de kern-tests op Linux)
+.build/
