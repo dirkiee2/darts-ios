@@ -1,0 +1,101 @@
+import Foundation
+
+/// Cijfers van één speler over alle bewaarde potjes.
+struct SpelerStatistiek {
+    var naam: String
+    var potjes: Int
+    var gewonnen: Int
+    /// Gemiddelde van de potjesgemiddeldes.
+    var gemiddelde: Double
+    var besteGemiddelde: Double
+    var eersteNegen: Double
+    var uitgooiPercentage: Double?
+    var honderdTachtigs: Int
+    var hoogsteUitgooi: Int
+    var besteLeg: Int?
+    /// Laatste 30 potjes, oud naar nieuw.
+    var verloop: [(datum: Date, gemiddelde: Double)]
+}
+
+enum Statistiek {
+    /// Hoeveel potjes in de grafiek.
+    static let verloopMax = 30
+
+    /// Hoofdletters en spaties aan het eind tellen niet.
+    static func sleutel(_ naam: String) -> String {
+        naam.trimmingCharacters(in: .whitespaces).lowercased()
+    }
+
+    /// Telt deze speler in dit potje mee? Nu altijd; later valt de dartbot hier af.
+    static func telt(_ u: Uitslag, _ i: Int) -> Bool { true }
+
+    /// Alle namen, de spelling van de nieuwste uitslag, meeste potjes eerst.
+    static func namen(_ uitslagen: [Uitslag]) -> [String] {
+        var aantal: [String: Int] = [:]
+        var nieuwste: [String: (datum: Date, naam: String)] = [:]
+        for u in uitslagen {
+            for (i, naam) in u.namen.enumerated() where telt(u, i) {
+                let k = sleutel(naam)
+                guard !k.isEmpty else { continue }
+                aantal[k, default: 0] += 1
+                if nieuwste[k].map({ u.datum >= $0.datum }) ?? true {
+                    nieuwste[k] = (u.datum, naam.trimmingCharacters(in: .whitespaces))
+                }
+            }
+        }
+        return aantal.keys
+            .sorted { (aantal[$0]!, $1) > (aantal[$1]!, $0) }
+            .compactMap { nieuwste[$0]?.naam }
+    }
+
+    /// Eén speler in één potje: de plek in de lijsten, of `nil` als hij niet meedeed.
+    private static func plek(_ k: String, in u: Uitslag) -> Int? {
+        u.namen.indices.first { sleutel(u.namen[$0]) == k && telt(u, $0) }
+    }
+
+    /// Waarde op plek `i`; ontbreekt hij (oude uitslag of ongelijke lijsten), dan `nil`.
+    private static func waarde<T>(_ lijst: [T], _ i: Int) -> T? {
+        i >= 0 && i < lijst.count ? lijst[i] : nil
+    }
+
+    private static func gemiddeld(_ lijst: [Double]) -> Double {
+        lijst.isEmpty ? 0 : lijst.reduce(0, +) / Double(lijst.count)
+    }
+
+    static func speler(_ naam: String, _ uitslagen: [Uitslag]) -> SpelerStatistiek {
+        let k = sleutel(naam)
+        let potjes = uitslagen
+            .compactMap { u in plek(k, in: u).map { (u, $0) } }
+            .sorted { $0.0.datum < $1.0.datum }
+
+        // Een potje met één speler telt als gespeeld en als gewonnen (het potje is uitgespeeld).
+        let gewonnen = potjes.filter { $0.0.winnaar == $0.1 }.count
+        let gemiddeldes = potjes.compactMap { waarde($0.0.gemiddeldes, $0.1) }
+        let eerste = potjes.compactMap { waarde($0.0.eersteNegen, $0.1) }
+        let kansen = potjes.compactMap { p -> (kansen: Int, benut: Int)? in
+            guard let a = waarde(p.0.uitgooiKansen, p.1), let b = waarde(p.0.uitgooiBenut, p.1) else { return nil }
+            return (a, b)
+        }
+        let totaalKansen = kansen.reduce(0) { $0 + $1.kansen }
+        let totaalBenut = kansen.reduce(0) { $0 + $1.benut }
+        let verloop = potjes.suffix(verloopMax).compactMap { p -> (datum: Date, gemiddelde: Double)? in
+            waarde(p.0.gemiddeldes, p.1).map { (p.0.datum, $0) }
+        }
+        let legs = potjes.compactMap { waarde($0.0.besteLeg, $0.1) }.filter { $0 > 0 }
+        let naamTekst = potjes.last.flatMap { waarde($0.0.namen, $0.1) }?
+            .trimmingCharacters(in: .whitespaces) ?? naam
+
+        return SpelerStatistiek(
+            naam: naamTekst,
+            potjes: potjes.count,
+            gewonnen: gewonnen,
+            gemiddelde: gemiddeld(gemiddeldes),
+            besteGemiddelde: gemiddeldes.max() ?? 0,
+            eersteNegen: gemiddeld(eerste),
+            uitgooiPercentage: totaalKansen > 0 ? Double(totaalBenut) / Double(totaalKansen) * 100 : nil,
+            honderdTachtigs: potjes.compactMap { waarde($0.0.honderdTachtigs, $0.1) }.reduce(0, +),
+            hoogsteUitgooi: potjes.compactMap { waarde($0.0.hoogsteUitgooi, $0.1) }.max() ?? 0,
+            besteLeg: legs.min(),
+            verloop: verloop)
+    }
+}

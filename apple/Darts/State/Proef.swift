@@ -64,6 +64,26 @@ enum Proef {
                 lijst.append(u)
             }
         }
+        lijst += extraPotjes(vanaf: lijst.count)
+        return lijst
+    }
+
+    /// Vijf oudere potjes van Jan (over meerdere dagen), zodat de grafiek iets laat zien.
+    private static func extraPotjes(vanaf start: Int) -> [Uitslag] {
+        let reeksen: [[Int]] = [
+            [60, 45, 85, 100, 60, 41, 85, 26], [100, 81, 60, 140, 85, 60, 45, 100, 20],
+            [140, 100, 100, 60, 85, 100, 81, 35], [180, 100, 140, 100, 60, 85, 36],
+            [100, 140, 85, 180, 60, 96, 40],
+        ]
+        var lijst: [Uitslag] = []
+        for (i, scores) in reeksen.enumerated() {
+            var s = Spel(Instellingen(spelers: ["Jan"], legsPerSet: 1, sets: 1))
+            speel(&s, scores)
+            let dag = Double(start + i * 3 + 3) * 86_400
+            if let u = Uitslag.van(s, datum: Date(timeIntervalSince1970: 1_796_000_000 - dag)) {
+                lijst.append(u)
+            }
+        }
         return lijst
     }
 }

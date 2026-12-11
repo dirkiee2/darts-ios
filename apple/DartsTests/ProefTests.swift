@@ -11,7 +11,7 @@ final class ProefTests: XCTestCase {
         XCTAssertEqual(Proef.spel("een")?.stand.rest, [116])
         XCTAssertNil(Proef.spel("leeg"))
         let u = Proef.uitslagen()
-        XCTAssertEqual(u.count, 4)
+        XCTAssertEqual(u.count, 9)
         XCTAssertEqual(u[1].winnaar, 1)
         XCTAssertEqual(u[1].standTekst, "1–2")
         XCTAssertEqual(u[3].standTekst, "1–0–0–0")

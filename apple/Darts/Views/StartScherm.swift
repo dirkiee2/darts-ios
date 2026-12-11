@@ -11,6 +11,7 @@ struct StartScherm: View {
     @State private var startNaVenster = false
     @State private var toonSpel = false
     @State private var toonUitslagen = false
+    @State private var toonStatistieken = false
 
     var body: some View {
         NavigationStack {
@@ -30,6 +31,11 @@ struct StartScherm: View {
                     .buttonBorderShape(.capsule)
                     .controlSize(.large)
                     .accessibilityIdentifier("nieuwPotje")
+
+                    StartTegels(tegels: [
+                        StartTegel(titel: "Statistieken", symbool: "chart.line.uptrend.xyaxis",
+                                   id: "tegelStatistieken") { toonStatistieken = true },
+                    ])
 
                     if uitslagen.isEmpty {
                         Text("Je uitslagen komen hier te staan.")
@@ -65,6 +71,7 @@ struct StartScherm: View {
             }
             .navigationDestination(for: Uitslag.self) { UitslagDetail(uitslag: $0) }
             .navigationDestination(isPresented: $toonUitslagen) { UitslagenScherm() }
+            .navigationDestination(isPresented: $toonStatistieken) { StatistiekenScherm() }
             .sheet(isPresented: $toonNieuw, onDismiss: {
                 if startNaVenster {
                     startNaVenster = false
@@ -83,12 +90,13 @@ struct StartScherm: View {
         }
     }
 
-    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|nieuw|uitslagen`.
+    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|nieuw|uitslagen|statistieken`.
     private func opstartScherm() {
         switch UserDefaults.standard.string(forKey: "dartsScherm") {
         case "spel": toonSpel = model.spel != nil
         case "nieuw": toonNieuw = true
         case "uitslagen": toonUitslagen = true
+        case "statistieken": toonStatistieken = true
         default: break
         }
     }

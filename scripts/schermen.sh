@@ -44,3 +44,5 @@ shot 4-einde light -dartsProef einde -dartsScherm spel
 shot 4b-einde-donker dark -dartsProef einde -dartsScherm spel
 shot 4c-einde-vier light -dartsProef eindevier -dartsScherm spel
 shot 5-uitslagen light -dartsProef twee -dartsScherm uitslagen
+shot 6-statistieken light -dartsProef twee -dartsScherm statistieken
+shot 6b-statistieken-donker dark -dartsProef twee -dartsScherm statistieken
