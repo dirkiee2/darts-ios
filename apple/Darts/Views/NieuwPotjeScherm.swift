@@ -107,6 +107,7 @@ struct NieuwPotjeScherm: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuleer") { dismiss() }
+                        .accessibilityIdentifier("annuleerNieuw")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Start") { begin() }
