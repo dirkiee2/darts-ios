@@ -61,9 +61,7 @@ struct UitslagDetail: View {
                     Text("\(uitslag.namen[uitslag.winnaar]) wint met \(uitslag.standTekst)")
                         .font(.title3.weight(.semibold))
                 }
-                CijferKaart(namen: uitslag.namen, rijen: CijferRij.rijen(
-                    gemiddeldes: uitslag.gemiddeldes, legs: uitslag.legs, hoogste: uitslag.hoogste,
-                    tachtig: uitslag.honderdTachtigs, uit: uitslag.hoogsteUitgooi))
+                CijferKaart(namen: uitslag.namen, rijen: CijferRij.rijen(uitslag: uitslag))
                 Text(spelvorm).font(.footnote).foregroundStyle(.secondary)
             }
             .padding()

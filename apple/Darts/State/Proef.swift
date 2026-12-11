@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// Voorbeeldgegevens voor tests en schermafbeeldingen: `-dartsProef leeg|twee|een|vier|einde`.
+/// Voorbeeldgegevens voor tests en schermafbeeldingen: `-dartsProef leeg|twee|een|vier|einde|eindevier`.
 /// Gebruikt een eigen opslag, zodat echte gegevens nooit geraakt worden.
 enum Proef {
     static var modus: String? { UserDefaults.standard.string(forKey: "dartsProef") }
@@ -34,6 +34,10 @@ enum Proef {
         case "einde":
             var s = Spel(Instellingen(spelers: ["Jan", "Piet"], legsPerSet: 1, sets: 1))
             speel(&s, [180, 100, 180, 60, 141])
+            return s
+        case "eindevier":
+            var s = Spel(Instellingen(spelers: ["Jan", "Bartholomeus", "Klaas", "Mark"], legsPerSet: 1, sets: 1, startScore: 301))
+            speel(&s, [100, 140, 60, 45, 80, 100, 100, 41, 121]) // Jan gooit 121 uit
             return s
         default:
             return nil

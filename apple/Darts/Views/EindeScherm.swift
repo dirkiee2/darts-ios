@@ -10,7 +10,6 @@ struct EindeScherm: View {
     var body: some View {
         let stand = spel.stand
         let namen = spel.instellingen.spelers
-        let r = 0..<spel.aantal
         ScrollView {
             VStack(spacing: 20) {
                 Image(systemName: "trophy.fill")
@@ -29,12 +28,7 @@ struct EindeScherm: View {
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
-                CijferKaart(namen: namen, rijen: CijferRij.rijen(
-                    gemiddeldes: r.map { spel.gemiddelde($0) },
-                    legs: stand.legsTotaal,
-                    hoogste: r.map { spel.hoogste($0) },
-                    tachtig: r.map { spel.honderdTachtigs($0) },
-                    uit: r.map { spel.hoogsteUitgooi($0) }))
+                CijferKaart(namen: namen, rijen: CijferRij.rijen(spel: spel))
 
                 VStack(spacing: 12) {
                     Button(action: revanche) {

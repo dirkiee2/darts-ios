@@ -18,6 +18,13 @@ final class Uitslag {
     // Standaardwaarden, zodat uitslagen van vóór 301/701 en double-in gewoon blijven laden.
     var startScore: Int = 501
     var doubleIn: Bool = false
+    // Cijfers van latere versies; oude uitslagen hebben ze niet (lege lijst, dan "–").
+    var eersteNegen: [Double] = []
+    var honderdPlus: [Int] = []
+    var honderdVeertigPlus: [Int] = []
+    var besteLeg: [Int] = [] // 0 = geen gewonnen leg
+    var uitgooiKansen: [Int] = []
+    var uitgooiBenut: [Int] = []
 
     init(datum: Date, namen: [String], winnaar: Int, sets: [Int], legs: [Int], gemiddeldes: [Double],
          hoogste: [Int], honderdTachtigs: [Int], hoogsteUitgooi: [Int], setsNodig: Int, legsPerSet: Int,
@@ -42,7 +49,7 @@ final class Uitslag {
         let stand = spel.stand
         guard let winnaar = stand.winnaar else { return nil }
         let r = 0..<spel.aantal
-        return Uitslag(datum: datum, namen: spel.instellingen.spelers, winnaar: winnaar,
+        let u = Uitslag(datum: datum, namen: spel.instellingen.spelers, winnaar: winnaar,
                   sets: stand.sets, legs: stand.legsTotaal,
                   gemiddeldes: r.map { spel.gemiddelde($0) },
                   hoogste: r.map { spel.hoogste($0) },
@@ -50,6 +57,14 @@ final class Uitslag {
                   hoogsteUitgooi: r.map { spel.hoogsteUitgooi($0) },
                   setsNodig: spel.instellingen.sets, legsPerSet: spel.instellingen.legsPerSet,
                   startScore: spel.instellingen.startScore, doubleIn: spel.instellingen.doubleIn)
+        u.eersteNegen = r.map { spel.eersteNegen($0) }
+        u.honderdPlus = r.map { spel.aantalTussen($0, 100...139) }
+        u.honderdVeertigPlus = r.map { spel.aantalTussen($0, 140...179) }
+        u.besteLeg = r.map { spel.besteLeg($0) ?? 0 }
+        let kansen = r.map { spel.uitgooiKansen($0) }
+        u.uitgooiKansen = kansen.map(\.kansen)
+        u.uitgooiBenut = kansen.map(\.benut)
+        return u
     }
 
     /// "2–1" in sets, of in legs als er alleen legs gespeeld zijn.

@@ -54,6 +54,18 @@ enum Opmaak {
         g.formatted(.number.precision(.fractionLength(1)))
     }
 
+    /// "9 pijlen"; "–" als er geen leg gewonnen is.
+    static func besteLeg(_ pijlen: Int) -> String {
+        pijlen > 0 ? "\(pijlen) pijlen" : "–"
+    }
+
+    /// "3 van 8 (38%)", half omhoog afgerond; "–" zonder kansen.
+    static func uitgooi(kansen: Int, benut: Int) -> String {
+        guard kansen > 0 else { return "–" }
+        let procent = (benut * 200 + kansen) / (2 * kansen)
+        return "\(benut) van \(kansen) (\(procent)%)"
+    }
+
     static func legsEnSets(legs: Int, sets: Int, metSets: Bool) -> String {
         metSets ? "Sets \(sets) · Legs \(legs)" : "Legs \(legs)"
     }
@@ -65,13 +77,53 @@ struct CijferRij: Identifiable {
     let waarden: [String]
     var id: String { label }
 
-    static func rijen(gemiddeldes: [Double], legs: [Int], hoogste: [Int], tachtig: [Int], uit: [Int]) -> [CijferRij] {
-        [
-            CijferRij(label: "Gemiddelde", waarden: gemiddeldes.map(Opmaak.gemiddelde)),
-            CijferRij(label: "Legs gewonnen", waarden: legs.map(String.init)),
-            CijferRij(label: "Hoogste beurt", waarden: hoogste.map(String.init)),
-            CijferRij(label: "180's", waarden: tachtig.map(String.init)),
-            CijferRij(label: "Hoogste uitgooi", waarden: uit.map { $0 == 0 ? "–" : String($0) }),
+    static func rijen(uitslag u: Uitslag) -> [CijferRij] {
+        let n = u.namen.count
+        return samenstellen(
+            gemiddeldes: u.gemiddeldes, eerste: u.eersteNegen, legs: u.legs,
+            honderd: u.honderdPlus, veertig: u.honderdVeertigPlus, tachtig: u.honderdTachtigs,
+            hoogste: u.hoogste, uit: u.hoogsteUitgooi, beste: u.besteLeg,
+            kansen: u.uitgooiKansen, benut: u.uitgooiBenut, aantal: n)
+    }
+
+    static func rijen(spel: Spel) -> [CijferRij] {
+        let r = 0..<spel.aantal
+        let kansen = r.map { spel.uitgooiKansen($0) }
+        return samenstellen(
+            gemiddeldes: r.map { spel.gemiddelde($0) }, eerste: r.map { spel.eersteNegen($0) },
+            legs: spel.stand.legsTotaal,
+            honderd: r.map { spel.aantalTussen($0, 100...139) },
+            veertig: r.map { spel.aantalTussen($0, 140...179) },
+            tachtig: r.map { spel.honderdTachtigs($0) }, hoogste: r.map { spel.hoogste($0) },
+            uit: r.map { spel.hoogsteUitgooi($0) }, beste: r.map { spel.besteLeg($0) ?? 0 },
+            kansen: kansen.map(\.kansen), benut: kansen.map(\.benut), aantal: spel.aantal)
+    }
+
+    /// Een lijst met één waarde per speler; ontbreekt hij (oude uitslag), dan "–".
+    private static func per<T>(_ lijst: [T], _ aantal: Int, _ tekst: (T) -> String) -> [String] {
+        (0..<aantal).map { $0 < lijst.count ? tekst(lijst[$0]) : "–" }
+    }
+
+    private static func samenstellen(
+        gemiddeldes: [Double], eerste: [Double], legs: [Int], honderd: [Int], veertig: [Int],
+        tachtig: [Int], hoogste: [Int], uit: [Int], beste: [Int], kansen: [Int], benut: [Int], aantal n: Int
+    ) -> [CijferRij] {
+        let getal: (Int) -> String = { String($0) }
+        let uitgooi = (0..<n).map { i -> String in
+            guard i < kansen.count, i < benut.count else { return "–" }
+            return Opmaak.uitgooi(kansen: kansen[i], benut: benut[i])
+        }
+        return [
+            CijferRij(label: "Gemiddelde", waarden: per(gemiddeldes, n, Opmaak.gemiddelde)),
+            CijferRij(label: "Eerste 9", waarden: per(eerste, n, Opmaak.gemiddelde)),
+            CijferRij(label: "Legs gewonnen", waarden: per(legs, n, getal)),
+            CijferRij(label: "100+", waarden: per(honderd, n, getal)),
+            CijferRij(label: "140+", waarden: per(veertig, n, getal)),
+            CijferRij(label: "180's", waarden: per(tachtig, n, getal)),
+            CijferRij(label: "Hoogste beurt", waarden: per(hoogste, n, getal)),
+            CijferRij(label: "Hoogste uitgooi", waarden: per(uit, n) { $0 == 0 ? "–" : String($0) }),
+            CijferRij(label: "Beste leg", waarden: per(beste, n, Opmaak.besteLeg)),
+            CijferRij(label: "Uitgooi", waarden: uitgooi),
         ]
     }
 }

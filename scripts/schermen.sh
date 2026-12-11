@@ -42,4 +42,5 @@ shot 3g-spel-vier-groot light -dartsProef vier -dartsScherm spel -UIPreferredCon
 shot 3c-spel-alleen light -dartsProef een -dartsScherm spel
 shot 4-einde light -dartsProef einde -dartsScherm spel
 shot 4b-einde-donker dark -dartsProef einde -dartsScherm spel
+shot 4c-einde-vier light -dartsProef eindevier -dartsScherm spel
 shot 5-uitslagen light -dartsProef twee -dartsScherm uitslagen
