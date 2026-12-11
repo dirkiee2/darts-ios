@@ -1,0 +1,76 @@
+name: iOS-app bouwen
+
+# Bij elke wijziging: Liquid Glass-controle, tests in de simulator en schermafbeeldingen in licht en donker
+# (download "Schermafbeeldingen" onderaan de run). Gratis, want deze repository is openbaar.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  pull_request:
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Liquid Glass-controle (SwiftUI)
+        run: python3 tools/liquid-glass/check_glass.py apple --target 26.0 --strict
+
+  native:
+    needs: check
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Privacy-manifest controleren
+        run: plutil -lint apple/Darts/PrivacyInfo.xcprivacy
+      - name: Xcode-versie & XcodeGen
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+          cd apple && xcodegen generate
+      - name: Simulator kiezen
+        run: |
+          SIM_UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devs = [d for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS" in rt for d in ds]
+          pick = [d for d in devs if d["name"].startswith("iPhone") and "Plus" not in d["name"] and "Max" not in d["name"] and "SE" not in d["name"]]
+          print((pick or devs)[-1]["udid"])
+          ')
+          echo "Test-simulator: $SIM_UDID"
+          echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
+      - name: Tests in de simulator
+        run: |
+          set -o pipefail
+          xcodebuild test -project apple/Darts.xcodeproj -scheme Darts \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -derivedDataPath build-native > test.log 2>&1 || {
+              grep -E "\.swift:[0-9]+:[0-9]+: error|error:|recorded an issue|✘|failed" test.log | grep -v "^ *-" | sort -u | head -n 80
+              tail -n 80 test.log
+              exit 1
+            }
+          grep -E "✔|✘|Test run|Executed|passed|failed" test.log | tail -n 40
+      - name: App bouwen voor de simulator
+        run: |
+          set -o pipefail
+          xcodebuild build -project apple/Darts.xcodeproj -scheme Darts \
+            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build-native ARCHS=arm64 ONLY_ACTIVE_ARCH=YES | tail -n 40
+          test -f build-native/Build/Products/Release-iphonesimulator/Darts.app/PrivacyInfo.xcprivacy
+      - name: Schermafbeeldingen (licht & donker)
+        run: bash scripts/schermen.sh build-native/Build/Products/Release-iphonesimulator/Darts.app shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Schermafbeeldingen
+          path: shots
+          retention-days: 14

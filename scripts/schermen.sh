@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Installeert de app in een iPhone-simulator en maakt schermafbeeldingen in licht en donker.
+# De app draait in proefmodus (-dartsProef …): verzonnen gegevens, echte gegevens blijven onaangeroerd.
+# Gebruik: scripts/schermen.sh <pad/naar/Darts.app> <uitvoermap>
+set -euo pipefail
+APP="$1"
+OUT="$2"
+mkdir -p "$OUT"
+BUNDLE=nl.dirkdarts.app
+
+DEVICE=$(xcrun simctl list devices available -j | python3 -c '
+import json, sys
+devs = [d for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS" in rt for d in ds]
+pick = [d for d in devs if d["name"].startswith("iPhone") and "Plus" not in d["name"] and "Max" not in d["name"] and "SE" not in d["name"] and "e" != d["name"][-1]]
+print((pick or devs)[-1]["udid"])
+')
+echo "Simulator: $DEVICE"
+xcrun simctl boot "$DEVICE" || true
+xcrun simctl bootstatus "$DEVICE" -b
+xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+xcrun simctl install "$DEVICE" "$APP"
+
+# shot <naam> <light|dark> [opstartparameters...]
+shot() {
+  local name="$1" mode="$2"; shift 2
+  xcrun simctl ui "$DEVICE" appearance "$mode" || true
+  xcrun simctl terminate "$DEVICE" "$BUNDLE" 2>/dev/null || true
+  xcrun simctl launch "$DEVICE" "$BUNDLE" "$@"
+  sleep 5
+  xcrun simctl io "$DEVICE" screenshot "$OUT/$name.png"
+  echo "Schermafbeelding: $name ($mode)"
+}
+
+shot 1-start light -dartsProef twee
+shot 1b-start-leeg light -dartsProef leeg
+shot 2-nieuw light -dartsProef leeg -dartsScherm nieuw
+shot 3-spel-twee light -dartsProef twee -dartsScherm spel
+shot 3b-spel-twee-donker dark -dartsProef twee -dartsScherm spel
+shot 3c-spel-alleen light -dartsProef een -dartsScherm spel
+shot 4-einde light -dartsProef einde -dartsScherm spel
+shot 4b-einde-donker dark -dartsProef einde -dartsScherm spel
+shot 5-uitslagen light -dartsProef twee -dartsScherm uitslagen

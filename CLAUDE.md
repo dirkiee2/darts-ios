@@ -1,0 +1,37 @@
+# Darts — iPhone-app: uitleg voor Claude
+
+Darts-teller (501, legs en sets, 1 of 2 spelers) in SwiftUI. Dirk is de eigenaar. Hij is geen programmeur:
+**praat Nederlands met hem, leg dingen simpel uit en houd technische details kort.**
+
+Ontwerp: `docs/superpowers/specs/2026-12-11-darts-design.md`. Plan: `docs/superpowers/plans/2026-12-11-darts-app.md`.
+
+## Spelregels (altijd)
+- Deze repository is **openbaar**: geen geheimen, geen persoonlijke gegevens. Voorbeeldnamen zijn verzonnen (Jan, Piet).
+- Minimaal iOS 26, alleen iPhone, Swift 6. Wat alleen in iOS 27 bestaat altijd achter `if #available(iOS 27.0, *)`.
+- Alle teksten in de app in gewoon Nederlands; kopjes als gewone zin.
+- Vormgeving zoals de Poule-app (`Views/Stijl.swift`): gegroepeerde systeemachtergrond, effen kaarten (`Color.kaart`,
+  `KaartHoek.buiten` = 26, `.continuous`), systeemknoppen. Glas alleen voor wat boven de inhoud zweeft (bovenbalk, legmelding).
+  `python3 tools/liquid-glass/check_glass.py apple --target 26.0 --strict` moet schoon blijven.
+- Uploaden naar TestFlight alleen als Dirk erom vraagt.
+
+## Bouwen en testen
+Er is geen Mac. Alles bouwt bij GitHub:
+- `ios.yml` bij elke push: Liquid Glass-controle, unit- en UI-tests in de simulator, schermafbeeldingen (artefact *Schermafbeeldingen*; bekijk ze na elke wijziging aan de schermen).
+- `naar-testflight.yml` met de hand: naar TestFlight (geheimen `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`). Buildnummer = runnummer.
+
+## Opbouw
+| Pad | Wat |
+|---|---|
+| `Kern/Spel.swift` | Rekenkern zonder SwiftUI. `beurten` is de bron; `stand` speelt ze opnieuw af (rest, legs, sets, wie gooit, winnaar). Bust = 0 punten, 3 pijlen. Onmogelijke totalen worden geweigerd (`Invoerfout`). Wie de leg begint gaat om en om over het hele potje. |
+| `Kern/Uitgooi.swift` | Uitgooi-tips 2–170 (berekend: minste pijlen, dan voorkeur T20/T19 en D20/D16), `kanUitgooien`, `minstePijlen`, `mogelijkeTotalen`. |
+| `State/SpelModel.swift` | Cijferblok-invoer, vraag "met hoeveel pijlen uitgegooid?" (alleen als het met minder dan 3 kan), bewaart het lopende potje als JSON onder `darts.lopend`. |
+| `State/Uitslag.swift` | SwiftData-model van een afgelopen potje (`Uitslag.van(spel)`), bewaard bij Revanche of Klaar. |
+| `State/Voorkeuren.swift` | Laatste 8 namen, legs, sets en aantal spelers. |
+| `State/Proef.swift` | `-dartsProef leeg|twee|een|einde`: voorbeeldpotjes in een eigen opslag (raakt echte gegevens niet). `-dartsScherm spel|nieuw|uitslagen` opent dat scherm. `-dartsLegs 1` voor de UI-test. |
+| `Views/StartScherm.swift` | Beginscherm: Verder spelen, Nieuw potje, laatste uitslagen. |
+| `Views/NieuwPotjeScherm.swift` | Venster: spelers, legs, sets, wie begint. |
+| `Views/SpelScherm.swift` | Spelers naast elkaar (`SpelerKaart`), invoerregel, `SnelKnoppen`, `Cijferblok`. Scherm blijft aan. |
+| `Views/EindeScherm.swift`, `Views/UitslagenScherm.swift` | Einde van het potje met cijfers; lijst en detail van uitslagen. |
+
+Swift-compiler bij GitHub: houd uitdrukkingen klein, anders "unable to type-check".
+Icoon opnieuw maken: `python3 scripts/maak-icoon.py apple/Darts/Assets.xcassets/AppIcon.appiconset/AppIcon.png`.

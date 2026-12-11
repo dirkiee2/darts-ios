@@ -1,0 +1,75 @@
+name: Darts
+options:
+  bundleIdPrefix: nl.dirkdarts
+  deploymentTarget:
+    iOS: "26.0"
+  xcodeVersion: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+    SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  Darts:
+    type: application
+    platform: iOS
+    sources:
+      - path: Darts
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        INFOPLIST_FILE: Darts/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: nl.dirkdarts.app
+        PRODUCT_NAME: Darts
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_STRICT_CONCURRENCY: complete
+        ENABLE_TESTABILITY: YES
+  DartsTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: DartsTests
+    dependencies:
+      - target: Darts
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: nl.dirkdarts.app.tests
+        SWIFT_STRICT_CONCURRENCY: complete
+  DartsUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: DartsUITests
+    dependencies:
+      - target: Darts
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: nl.dirkdarts.app.uitests
+        TEST_TARGET_NAME: Darts
+schemes:
+  Darts:
+    build:
+      targets:
+        Darts: all
+        DartsTests: [test]
+        DartsUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - name: DartsTests
+        - name: DartsUITests
+    profile:
+      config: Release
+    archive:
+      config: Release

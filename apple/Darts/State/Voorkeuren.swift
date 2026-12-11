@@ -1,0 +1,41 @@
+import Foundation
+
+/// Onthoudt namen en de laatste instellingen van een nieuw potje.
+struct Voorkeuren {
+    let opslag: UserDefaults
+
+    init(opslag: UserDefaults = .standard) { self.opslag = opslag }
+
+    /// De laatst gebruikte namen, nieuwste eerst (hooguit 8).
+    var namen: [String] { opslag.stringArray(forKey: "darts.namen") ?? [] }
+
+    func onthoud(_ nieuwe: [String]) {
+        var lijst = namen
+        for naam in nieuwe.reversed() {
+            let n = naam.trimmingCharacters(in: .whitespaces)
+            guard !n.isEmpty else { continue }
+            lijst.removeAll { $0 == n }
+            lijst.insert(n, at: 0)
+        }
+        opslag.set(Array(lijst.prefix(8)), forKey: "darts.namen")
+    }
+
+    var legsPerSet: Int {
+        get { geldig(opslag.integer(forKey: "darts.legsPerSet"), anders: 3) }
+        nonmutating set { opslag.set(newValue, forKey: "darts.legsPerSet") }
+    }
+
+    var sets: Int {
+        get { geldig(opslag.integer(forKey: "darts.sets"), anders: 1) }
+        nonmutating set { opslag.set(newValue, forKey: "darts.sets") }
+    }
+
+    var aantalSpelers: Int {
+        get { geldig(opslag.integer(forKey: "darts.aantalSpelers"), anders: 2, max: 2) }
+        nonmutating set { opslag.set(newValue, forKey: "darts.aantalSpelers") }
+    }
+
+    private func geldig(_ w: Int, anders: Int, max: Int = 5) -> Int {
+        (1...max).contains(w) ? w : anders
+    }
+}

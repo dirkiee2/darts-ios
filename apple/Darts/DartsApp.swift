@@ -1,0 +1,44 @@
+import SwiftUI
+import SwiftData
+
+@main
+struct DartsApp: App {
+    @State private var model: SpelModel
+    private let voorkeuren: Voorkeuren
+    private let container: ModelContainer
+
+    init() {
+        if let modus = Proef.modus {
+            let opslag = Proef.opslag()
+            voorkeuren = Voorkeuren(opslag: opslag)
+            let model = SpelModel(opslag: opslag)
+            model.zet(Proef.spel(modus))
+            _model = State(initialValue: model)
+            // swiftlint:disable:next force_try
+            container = try! ModelContainer(for: Uitslag.self,
+                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+            if modus != "leeg" {
+                for u in Proef.uitslagen() { container.mainContext.insert(u) }
+            }
+        } else {
+            voorkeuren = Voorkeuren()
+            _model = State(initialValue: SpelModel())
+            do {
+                container = try ModelContainer(for: Uitslag.self)
+            } catch {
+                // Kan de opslag niet openen: liever zonder bewaren spelen dan niet starten.
+                // swiftlint:disable:next force_try
+                container = try! ModelContainer(for: Uitslag.self,
+                                                configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+            }
+        }
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            StartScherm(voorkeuren: voorkeuren)
+                .environment(model)
+        }
+        .modelContainer(container)
+    }
+}
