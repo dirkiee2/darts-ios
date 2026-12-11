@@ -67,7 +67,10 @@ final class DartsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["stoppenEnBeginnen"].firstMatch.waitForExistence(timeout: 5))
         // Naast de vraag tikken sluit hem zonder iets te kiezen (op iOS 26 heeft de vraag geen zichtbare Annuleer).
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.05)).tap()
-        XCTAssertTrue(app.buttons["stoppenEnBeginnen"].waitForNonExistence(timeout: 5))
+        let nieuw = app.buttons["nieuwPotje"]
+        let vrij = NSPredicate(format: "isHittable == true")
+        expectation(for: vrij, evaluatedWith: nieuw)
+        waitForExpectations(timeout: 5)
         XCTAssertTrue(app.buttons["verderSpelen"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["start"].exists)
 
