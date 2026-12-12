@@ -17,6 +17,7 @@ struct StartScherm: View {
     @State private var toonCricket = false
     @State private var cricketNaVenster = false
     @State private var toonProefUitslag = false
+    @State private var proefUitslagCricket = true
     @State private var toonUitslagen = false
     @State private var toonStatistieken = false
     @State private var toonToernooi = false
@@ -75,7 +76,7 @@ struct StartScherm: View {
             }
             .navigationDestination(for: UitslagItem.self) { UitslagBestemming(item: $0) }
             .navigationDestination(isPresented: $toonUitslagen) { UitslagenScherm() }
-            .navigationDestination(isPresented: $toonProefUitslag) { ProefCricketUitslag() }
+            .navigationDestination(isPresented: $toonProefUitslag) { ProefUitslag(cricket: proefUitslagCricket) }
             .navigationDestination(isPresented: $toonStatistieken) { StatistiekenScherm(naam: statistiekNaam) }
             .navigationDestination(isPresented: $toonOefenen) {
                 OefenenScherm(voorkeuren: voorkeuren, proefRoute: proefOefening)
@@ -182,14 +183,17 @@ struct StartScherm: View {
         }
     }
 
-    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|cricket|nieuw|nieuw-bot|nieuw-cricket|uitslag-cricket|uitslagen|statistieken|statistieken-cricket|toernooi|toernooinieuw|toernooieinde|oefenen|oefen-bobs27|oefen-shanghai|oefen-halveit`.
+    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|cricket|nieuw|nieuw-bot|nieuw-vier|nieuw-cricket|uitslag|uitslag-cricket|uitslagen|statistieken|statistieken-cricket|toernooi|toernooinieuw|toernooieinde|oefenen|oefen-bobs27|oefen-shanghai|oefen-halveit`.
     private func opstartScherm() {
         switch UserDefaults.standard.string(forKey: "dartsScherm") {
         case "spel": toonSpel = model.spel != nil
         case "cricket": toonCricket = cricketModel.bezig
         case "nieuw-cricket": toonNieuw = true
         case "uitslag-cricket": toonProefUitslag = true
-        case "nieuw", "nieuw-bot": toonNieuw = true
+        case "uitslag":
+            proefUitslagCricket = false
+            toonProefUitslag = true
+        case "nieuw", "nieuw-bot", "nieuw-vier": toonNieuw = true
         case "uitslagen": toonUitslagen = true
         case "statistieken": toonStatistieken = true
         case "toernooi": toonToernooi = toernooiModel.toernooi != nil

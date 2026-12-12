@@ -34,16 +34,21 @@ shot() {
 shot 1-start light -dartsProef twee
 shot 1b-start-leeg light -dartsProef leeg
 shot 2-nieuw light -dartsProef leeg -dartsScherm nieuw
+shot 2b-nieuw-vier light -dartsProef leeg -dartsScherm nieuw-vier
 shot 3-spel-twee light -dartsProef twee -dartsScherm spel
 shot 3b-spel-twee-donker dark -dartsProef twee -dartsScherm spel
 shot 3d-spel-vier light -dartsProef vier -dartsScherm spel
 shot 3e-spel-vier-donker dark -dartsProef vier -dartsScherm spel
 shot 3g-spel-vier-groot light -dartsProef vier -dartsScherm spel -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
+shot 3h-spel-doublein light -dartsProef doublein -dartsScherm spel
+shot 3h2-spel-doublein-donker dark -dartsProef doublein -dartsScherm spel
 shot 3c-spel-alleen light -dartsProef een -dartsScherm spel
 shot 4-einde light -dartsProef einde -dartsScherm spel
 shot 4b-einde-donker dark -dartsProef einde -dartsScherm spel
 shot 4c-einde-vier light -dartsProef eindevier -dartsScherm spel
+shot 4d-einde-vier-groot light -dartsProef eindevier -dartsScherm spel -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
 shot 5-uitslagen light -dartsProef twee -dartsScherm uitslagen
+shot 5b-uitslag-detail light -dartsProef twee -dartsScherm uitslag
 shot 6-statistieken light -dartsProef twee -dartsScherm statistieken
 shot 6b-statistieken-donker dark -dartsProef twee -dartsScherm statistieken
 shot 6c-statistieken-groot light -dartsProef twee -dartsScherm statistieken -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
@@ -62,9 +67,13 @@ shot 8-oefenen light -dartsProef twee -dartsScherm oefenen
 shot 8b-bobs27 light -dartsProef twee -dartsScherm oefen-bobs27
 shot 8c-shanghai-donker dark -dartsProef twee -dartsScherm oefen-shanghai
 shot 8d-halveit light -dartsProef twee -dartsScherm oefen-halveit
+shot 8d2-halveit-donker dark -dartsProef twee -dartsScherm oefen-halveit
+shot 8b2-bobs27-donker dark -dartsProef twee -dartsScherm oefen-bobs27
 shot 8e-oefenen-groot light -dartsProef twee -dartsScherm oefenen -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
 shot 8f-rondklok light -dartsProef twee -dartsScherm oefen-klok
+shot 8f2-rondklok-donker dark -dartsProef twee -dartsScherm oefen-klok
 shot 8g-uitgooi light -dartsProef twee -dartsScherm oefen-uitgooi
+shot 8g2-uitgooi-donker dark -dartsProef twee -dartsScherm oefen-uitgooi
 shot 8h-oefen-einde-record light -dartsProef twee -dartsScherm oefen-einde
 shot 8h2-oefen-einde-record-donker dark -dartsProef twee -dartsScherm oefen-einde
 shot 8i-oefen-einde-eerste light -dartsProef twee -dartsScherm oefen-eerste

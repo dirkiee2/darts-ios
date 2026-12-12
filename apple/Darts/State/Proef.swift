@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// Voorbeeldgegevens voor tests en schermafbeeldingen: `-dartsProef leeg|twee|een|vier|einde|eindevier|toernooi|toernooiklaar`.
+/// Voorbeeldgegevens voor tests en schermafbeeldingen: `-dartsProef leeg|twee|een|vier|doublein|einde|eindevier|toernooi|toernooiklaar`.
 /// Gebruikt een eigen opslag, zodat echte gegevens nooit geraakt worden.
 enum Proef {
     static var modus: String? { UserDefaults.standard.string(forKey: "dartsProef") }
@@ -28,6 +28,12 @@ enum Proef {
             v.onthoud(["Jan"])
             v.aantalSpelers = 1
             v.dartbotAan = true
+        }
+        if UserDefaults.standard.string(forKey: "dartsScherm") == "nieuw-vier" {
+            let v = Voorkeuren(opslag: d)
+            v.onthoud(["Jan", "Piet", "Klaas", "Kees"])
+            v.aantalSpelers = 4
+            v.doubleIn = true
         }
         if modus?.hasPrefix("toernooi") == true {
             Voorkeuren(opslag: d).onthoud(["Jan", "Piet", "Klaas", "Mark", "Kees", "Bartholomeus"])
@@ -61,6 +67,10 @@ enum Proef {
         case "bot-denkt": // Dartbot is aan de beurt en denkt (de wachttijd is hier een uur)
             var s = Spel(Instellingen(spelers: ["Jan", "Dartbot"], legsPerSet: 3, sets: 1, beginner: 0, dartbot: 5))
             speel(&s, [100, 85, 60])
+            return s
+        case "doublein": // Piet is aan de beurt en nog niet "in"
+            var s = Spel(Instellingen(spelers: ["Jan", "Piet"], legsPerSet: 3, sets: 1, doubleIn: true))
+            speel(&s, [40, 0, 100])
             return s
         case "einde":
             var s = Spel(Instellingen(spelers: ["Jan", "Piet"], legsPerSet: 1, sets: 1))

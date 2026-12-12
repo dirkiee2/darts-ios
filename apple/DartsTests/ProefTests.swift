@@ -2,6 +2,12 @@ import XCTest
 @testable import Darts
 
 final class ProefTests: XCTestCase {
+    func testProefDoubleInPietIsNogNietIn() {
+        let s = Proef.spel("doublein")
+        XCTAssertEqual(s?.stand.isIn, [true, false])
+        XCTAssertEqual(s?.stand.aanBeurt, 1)
+    }
+
     func testVoorbeeldenKloppen() {
         let twee = Proef.spel("twee")!
         XCTAssertEqual(twee.stand.legsTotaal, [1, 0])
