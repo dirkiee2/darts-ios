@@ -74,7 +74,11 @@ enum Opmaak {
 
     /// Score van een oefening; bij Rond de klok is dat het aantal pijlen.
     static func oefenScore(_ soort: OefenSoort, _ score: Int) -> String {
-        soort == .rondDeKlok ? "\(score) pijlen" : "\(score)"
+        switch soort {
+        case .rondDeKlok: return "\(score) pijlen"
+        case .uitgooi: return "\(score) van 10"
+        default: return "\(score)"
+        }
     }
 
     static func legsEnSets(legs: Int, sets: Int, metSets: Bool) -> String {
@@ -179,5 +183,15 @@ struct CijferKaart: View {
             }
         }
         .kaartStijl()
+    }
+}
+
+extension UitgooiBereik {
+    var titel: String {
+        switch self {
+        case .laag: return "2 – 40"
+        case .midden: return "41 – 100"
+        case .hoog: return "101 – 170"
+        }
     }
 }

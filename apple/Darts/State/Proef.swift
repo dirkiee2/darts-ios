@@ -95,15 +95,44 @@ enum Proef {
 
     // MARK: Oefenen
 
-    /// Een paar oefeningen van Jan, zodat "beste" en de kaart in de statistieken iets laten zien.
+    /// Oefeningen van Jan (alle spellen) en van Wim (alleen oefenen), zodat "beste" en de statistiekenkaart iets laten zien.
     static func oefenUitslagen() -> [OefenUitslag] {
-        let rijen: [(OefenSoort, Int)] = [
-            (.bobs27, 312), (.bobs27, 187), (.bobs27, 405), (.rondDeKlok, 71), (.rondDeKlok, 58),
-            (.uitgooi, 6), (.uitgooi, 4), (.shanghai, 143), (.shanghai, 212), (.halveIt, 96), (.halveIt, 78),
+        let rijen: [(String, OefenSoort, Int, UitgooiBereik?)] = [
+            ("Jan", .bobs27, 312, nil), ("Jan", .bobs27, 187, nil), ("Jan", .bobs27, 405, nil),
+            ("Jan", .rondDeKlok, 71, nil), ("Jan", .rondDeKlok, 58, nil),
+            ("Jan", .uitgooi, 6, .midden), ("Jan", .uitgooi, 4, .midden), ("Jan", .uitgooi, 8, .laag),
+            ("Jan", .shanghai, 143, nil), ("Jan", .shanghai, 212, nil),
+            ("Jan", .halveIt, 96, nil), ("Jan", .halveIt, 78, nil),
+            ("Wim", .bobs27, 180, nil), ("Wim", .bobs27, 240, nil), ("Wim", .rondDeKlok, 72, nil),
+            ("Wim", .uitgooi, 7, .laag), ("Wim", .uitgooi, 3, .hoog),
         ]
         return rijen.enumerated().map { i, rij in
             OefenUitslag(datum: Date(timeIntervalSince1970: 1_796_000_000 - Double(i + 1) * 43_200),
-                         naam: "Jan", soort: rij.0.rawValue, score: rij.1)
+                         naam: rij.0, soort: rij.1.rawValue, score: rij.2, bereik: rij.3?.rawValue)
+        }
+    }
+
+    /// `-dartsScherm oefen-…`: een oefening met al een paar rondes gespeeld, of (einde, eerste) al af.
+    static func oefenRoute(_ route: String) -> (soort: OefenSoort, spel: OefenSpel, naam: String)? {
+        switch route {
+        case "oefen-bobs27": return (.bobs27, oefenSpel(.bobs27), "Jan")
+        case "oefen-shanghai": return (.shanghai, oefenSpel(.shanghai), "Jan")
+        case "oefen-halveit": return (.halveIt, oefenSpel(.halveIt), "Jan")
+        case "oefen-klok": return (.rondDeKlok, oefenSpel(.rondDeKlok), "Jan")
+        case "oefen-uitgooi": return (.uitgooi, oefenSpel(.uitgooi), "Jan")
+        case "oefen-klokbijna": // één raak van het einde: 21 pijlen is een record voor Jan (beste 58)
+            var s = RondDeKlok()
+            for _ in 0..<20 { s.pijl(raak: true) }
+            return (.rondDeKlok, .rondDeKlok(s), "Jan")
+        case "oefen-einde": // Shanghai met alleen treble: 252, meer dan Jans beste 212
+            var s = Shanghai()
+            for _ in 0..<21 { s.pijl(3) }
+            return (.shanghai, .shanghai(s), "Jan")
+        case "oefen-eerste": // Piet oefende nog nooit
+            var s = RondDeKlok()
+            for raak in [false, false, true, false] + Array(repeating: true, count: 20) { s.pijl(raak: raak) }
+            return (.rondDeKlok, .rondDeKlok(s), "Piet")
+        default: return nil
         }
     }
 

@@ -186,4 +186,36 @@ final class DartsUITests: XCTestCase {
         XCTAssertTrue(verder.label.contains("Klaas"), "Open potje: \(verder.label)")
         XCTAssertFalse(verder.label.contains("Speler 1"))
     }
+
+    /// Oefenen: Rond de klok één raak van het einde (proef), record, "Nog een keer", stoppen; daarna staat de oefening in de statistieken.
+    @MainActor
+    func testOefenenRondDeKlok() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "twee", "-dartsScherm", "oefen-klokbijna"]
+        app.launch()
+
+        let raak = app.buttons["oefenKnop-Raak"]
+        XCTAssertTrue(raak.waitForExistence(timeout: 10))
+        raak.tap()
+        let score = app.staticTexts["oefenEindScore"]
+        XCTAssertTrue(score.waitForExistence(timeout: 5))
+        XCTAssertEqual(score.label, "21 pijlen")
+        XCTAssertTrue(app.staticTexts["nieuwRecord"].exists)
+
+        app.buttons["nogEenKeer"].tap()
+        XCTAssertTrue(app.staticTexts["oefenDoel"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["oefenDoel"].label, "1")
+
+        app.buttons["stop"].tap()
+        app.buttons["Stoppen"].tap()
+        XCTAssertTrue(app.buttons["oefen-rondDeKlok"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        let tegel = app.buttons["tegelStatistieken"]
+        XCTAssertTrue(tegel.waitForExistence(timeout: 5))
+        tegel.tap()
+        let rij = app.descendants(matching: .any)["oefenRij-rondDeKlok"]
+        XCTAssertTrue(rij.waitForExistence(timeout: 5))
+        XCTAssertTrue(rij.label.contains("3×"), "2 proefoefeningen + 1 nieuwe, maar kreeg: \(rij.label)")
+    }
 }

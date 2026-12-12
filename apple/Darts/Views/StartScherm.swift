@@ -20,7 +20,8 @@ struct StartScherm: View {
     @State private var toernooiNaVenster = false
     @State private var eindToernooi: Toernooi?
     @State private var toonOefenen = false
-    @State private var proefOefening: OefenSoort?
+    @State private var proefOefening: String?
+    @State private var statistiekNaam: String?
 
     var body: some View {
         NavigationStack {
@@ -67,9 +68,9 @@ struct StartScherm: View {
             }
             .navigationDestination(for: UitslagItem.self) { UitslagBestemming(item: $0) }
             .navigationDestination(isPresented: $toonUitslagen) { UitslagenScherm() }
-            .navigationDestination(isPresented: $toonStatistieken) { StatistiekenScherm() }
+            .navigationDestination(isPresented: $toonStatistieken) { StatistiekenScherm(naam: statistiekNaam) }
             .navigationDestination(isPresented: $toonOefenen) {
-                OefenenScherm(voorkeuren: voorkeuren, proefSoort: proefOefening)
+                OefenenScherm(voorkeuren: voorkeuren, proefRoute: proefOefening)
             }
             .navigationDestination(isPresented: $toonToernooi) {
                 ToernooiScherm(openSpel: { toonSpel = true }, toonEinde: { eindToernooi = toernooiModel.toernooi })
@@ -167,16 +168,14 @@ struct StartScherm: View {
         case "toernooinieuw": toonNieuwToernooi = true
         case "toernooieinde": eindToernooi = toernooiModel.toernooi
         case "oefenen": toonOefenen = true
-        case "oefen-bobs27": openOefening(.bobs27)
-        case "oefen-shanghai": openOefening(.shanghai)
-        case "oefen-halveit": openOefening(.halveIt)
+        case "statistieken-oefenen":
+            statistiekNaam = "Wim"
+            toonStatistieken = true
+        case let route? where route.hasPrefix("oefen-"):
+            proefOefening = route
+            toonOefenen = true
         default: break
         }
-    }
-
-    private func openOefening(_ soort: OefenSoort) {
-        proefOefening = soort
-        toonOefenen = true
     }
 }
 

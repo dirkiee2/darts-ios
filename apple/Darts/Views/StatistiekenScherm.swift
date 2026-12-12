@@ -7,6 +7,8 @@ struct StatistiekenScherm: View {
     @Query private var oefeningen: [OefenUitslag]
     @State private var gekozen: String?
 
+    init(naam: String? = nil) { _gekozen = State(initialValue: naam) }
+
     var body: some View {
         let namen = Statistiek.namen(uitslagen, oefenen: oefeningen)
         Group {
@@ -141,7 +143,7 @@ private struct OverzichtKaart: View {
 }
 
 private struct OefenKaart: View {
-    let rijen: [(soort: OefenSoort, beste: Int, aantal: Int)]
+    let rijen: [(soort: OefenSoort, bereik: UitgooiBereik?, beste: Int, aantal: Int)]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -155,14 +157,17 @@ private struct OefenKaart: View {
         .accessibilityIdentifier("oefenKaart")
     }
 
-    private func rij(_ r: (soort: OefenSoort, beste: Int, aantal: Int)) -> some View {
+    private func rij(_ r: (soort: OefenSoort, bereik: UitgooiBereik?, beste: Int, aantal: Int)) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(r.soort.naam).lineLimit(1).minimumScaleFactor(0.8)
+            Text(r.bereik.map { "\(r.soort.naam) · \($0.titel)" } ?? r.soort.naam)
+                .lineLimit(1).minimumScaleFactor(0.7)
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 1) {
                 Text(Opmaak.oefenScore(r.soort, r.beste)).monospacedDigit().fontWeight(.semibold)
                 Text("beste · \(r.aantal)× gespeeld").font(.caption).foregroundStyle(.secondary)
             }
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("oefenRij-\(r.soort.rawValue)\(r.bereik.map { "-" + $0.rawValue } ?? "")")
     }
 }

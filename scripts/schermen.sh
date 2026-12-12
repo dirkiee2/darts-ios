@@ -63,4 +63,10 @@ shot 8b-bobs27 light -dartsProef twee -dartsScherm oefen-bobs27
 shot 8c-shanghai-donker dark -dartsProef twee -dartsScherm oefen-shanghai
 shot 8d-halveit light -dartsProef twee -dartsScherm oefen-halveit
 shot 8e-oefenen-groot light -dartsProef twee -dartsScherm oefenen -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
+shot 8f-rondklok light -dartsProef twee -dartsScherm oefen-klok
+shot 8g-uitgooi light -dartsProef twee -dartsScherm oefen-uitgooi
+shot 8h-oefen-einde-record light -dartsProef twee -dartsScherm oefen-einde
+shot 8h2-oefen-einde-record-donker dark -dartsProef twee -dartsScherm oefen-einde
+shot 8i-oefen-einde-eerste light -dartsProef twee -dartsScherm oefen-eerste
+shot 6e-statistieken-oefenen light -dartsProef twee -dartsScherm statistieken-oefenen
 shot 1c-start-toernooi light -dartsProef toernooi

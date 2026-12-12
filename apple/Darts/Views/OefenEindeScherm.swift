@@ -1,22 +1,19 @@
 import SwiftUI
-import SwiftData
 
-/// Na afloop: je score, je beste en, als het zo is, een nieuw record. De score wordt hier bewaard.
+/// Na afloop: je score, je beste en, als het zo is, een nieuw record. Bewaren gebeurt pas bij
+/// "Nog een keer" of "Klaar"; met "Laatste invoer ongedaan maken" ga je terug en wordt niets bewaard.
 struct OefenEindeScherm: View {
-    @Environment(SpelModel.self) private var spelModel
-    @Environment(\.modelContext) private var context
-    let model: OefenModel
+    let einde: OefenEinde
     let opnieuw: () -> Void
     let klaar: () -> Void
-
-    @State private var recordTik = 0
+    let ongedaan: () -> Void
 
     var body: some View {
         VStack(spacing: 20) {
             Spacer(minLength: 8)
             VStack(spacing: 6) {
-                Text(model.soort.naam).font(.headline).foregroundStyle(.secondary)
-                Text(Opmaak.oefenScore(model.soort, model.score))
+                Text(titel).font(.headline).foregroundStyle(.secondary)
+                Text(Opmaak.oefenScore(einde.soort, einde.score))
                     .font(.system(size: 76, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .lineLimit(1)
@@ -36,39 +33,36 @@ struct OefenEindeScherm: View {
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("oefenKlaar")
+                Button("Laatste invoer ongedaan maken", action: ongedaan)
+                    .font(.subheadline)
+                    .accessibilityIdentifier("oefenEindeOngedaan")
             }
             .buttonBorderShape(.capsule)
             .controlSize(.large)
         }
         .padding()
         .dartsAchtergrond()
-        .presentationDetents([.medium])
-        .sensoryFeedback(.success, trigger: recordTik)
-        .onAppear(perform: bewaar)
+        .presentationDetents([.medium, .large])
+    }
+
+    private var titel: String {
+        einde.soort == .uitgooi ? "\(einde.soort.naam) · \(einde.bereik.titel)" : einde.soort.naam
     }
 
     @ViewBuilder private var besteRegel: some View {
-        if model.isRecord {
+        if einde.isRecord, let eerder = einde.eerder {
             VStack(spacing: 4) {
                 Text("Nieuw record!").font(.title2.bold()).foregroundStyle(Color.accentColor)
                     .accessibilityIdentifier("nieuwRecord")
-                if let eerder = model.eerder {
-                    Text("Vorige beste: \(Opmaak.oefenScore(model.soort, eerder))")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                }
+                Text("Vorige beste: \(Opmaak.oefenScore(einde.soort, eerder))")
+                    .font(.subheadline).foregroundStyle(.secondary)
             }
-        } else if let eerder = model.eerder {
-            Text("Beste: \(Opmaak.oefenScore(model.soort, eerder))")
+        } else if let eerder = einde.eerder {
+            Text("Beste: \(Opmaak.oefenScore(einde.soort, eerder))")
                 .font(.title3.weight(.semibold))
         } else {
             Text("Je eerste score").font(.title3.weight(.semibold))
+                .accessibilityIdentifier("eersteScore")
         }
-    }
-
-    /// Bewaart de score één keer; alleen dan hoort het feestje bij een record.
-    private func bewaar() {
-        guard model.bewaar(in: context), model.isRecord else { return }
-        recordTik += 1
-        spelModel.zeg("Nieuw record!")
     }
 }

@@ -57,6 +57,16 @@ enum OefenSpel: Equatable, Sendable {
     }
 }
 
+/// Wat het resultaatvenster toont: een momentopname, zodat het niet meeverandert met een nieuw spel.
+struct OefenEinde: Identifiable {
+    let id = UUID()
+    let soort: OefenSoort
+    let bereik: UitgooiBereik
+    let score: Int
+    let eerder: Int?
+    let isRecord: Bool
+}
+
 /// De lopende oefening voor het scherm: invoer, foutmeldingen en het eenmalig bewaren van de score.
 @MainActor @Observable
 final class OefenModel {
@@ -71,6 +81,7 @@ final class OefenModel {
     /// Telt op bij elke geweigerde invoer (voor de trilling).
     private(set) var fouten = 0
     private(set) var opgeslagen = false
+    private var gevierdScore: Int?
 
     init(soort: OefenSoort, naam: String, bereik: UitgooiBereik, eerder: Int?, spel: OefenSpel? = nil,
          zaad: UInt64 = UInt64.random(in: .min ... .max)) {
@@ -85,13 +96,30 @@ final class OefenModel {
     var score: Int { spel.score }
     var isRecord: Bool { klaar && OefenUitslag.verbetert(soort, score: score, beste: eerder) }
 
+    var einde: OefenEinde {
+        OefenEinde(soort: soort, bereik: bereik, score: score, eerder: eerder, isRecord: isRecord)
+    }
+
+    /// Eén keer per behaalde score: feest bij een record (niet opnieuw na ongedaan maken en weer afmaken met dezelfde score).
+    func moetFeesten() -> Bool {
+        guard isRecord, gevierdScore != score else { return false }
+        gevierdScore = score
+        return true
+    }
+
+    /// Voortgang; bij Shanghai ook welke pijl van de ronde.
+    var voortgangTekst: String {
+        if case .shanghai(let s) = spel, !s.klaar { return "\(spel.voortgang) · pijl \(s.pijlen.count % 3 + 1) van 3" }
+        return spel.voortgang
+    }
+
     /// Aantal keer Shanghai (alleen bij dat spel).
     var shanghais: Int {
         if case .shanghai(let s) = spel { return s.shanghais }
         return 0
     }
 
-    /// Het tip bij de huidige opgave (alleen Uitgooi-training).
+    /// De tip bij de huidige opgave (alleen Uitgooi-training).
     var tip: String? {
         if case .uitgooi(let s) = spel { return s.tip }
         return nil
@@ -154,7 +182,8 @@ final class OefenModel {
     func bewaar(in context: ModelContext) -> Bool {
         guard klaar, !opgeslagen else { return false }
         opgeslagen = true
-        context.insert(OefenUitslag(naam: naam, soort: soort.rawValue, score: score))
+        context.insert(OefenUitslag(naam: naam, soort: soort.rawValue, score: score,
+                                    bereik: soort == .uitgooi ? bereik.rawValue : nil))
         try? context.save()
         return true
     }

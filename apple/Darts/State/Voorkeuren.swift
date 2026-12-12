@@ -20,6 +20,21 @@ struct Voorkeuren {
         opslag.set(Array(lijst.prefix(8)), forKey: "darts.namen")
     }
 
+    /// De naam die bij Oefenen als laatste gekozen is (los van de namen voor Nieuw potje).
+    var oefenNaam: String? {
+        get { opslag.string(forKey: "darts.oefenNaam") }
+        nonmutating set { opslag.set(newValue, forKey: "darts.oefenNaam") }
+    }
+
+    /// Voegt een naam achteraan toe zonder de volgorde van de andere te veranderen (alleen als er plek is).
+    func voegNaamToe(_ naam: String) {
+        let n = naam.trimmingCharacters(in: .whitespaces)
+        var lijst = namen
+        guard !n.isEmpty, !lijst.contains(n), lijst.count < 8 else { return }
+        lijst.append(n)
+        opslag.set(lijst, forKey: "darts.namen")
+    }
+
     var legsPerSet: Int {
         get { geldig(opslag.integer(forKey: "darts.legsPerSet"), anders: 3) }
         nonmutating set { opslag.set(newValue, forKey: "darts.legsPerSet") }

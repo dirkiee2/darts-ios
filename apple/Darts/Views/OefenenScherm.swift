@@ -15,8 +15,8 @@ struct OefenStart: Identifiable {
 struct OefenenScherm: View {
     @Query private var uitslagen: [OefenUitslag]
     let voorkeuren: Voorkeuren
-    /// Alleen voor schermafbeeldingen: start meteen dit spel (met een paar rondes al gespeeld).
-    var proefSoort: OefenSoort?
+    /// Alleen voor schermafbeeldingen: start meteen deze proefoefening (`-dartsScherm oefen-…`).
+    var proefRoute: String?
 
     @State private var naam = ""
     @State private var namen: [String] = []
@@ -24,7 +24,7 @@ struct OefenenScherm: View {
     @State private var vraagNaam = false
     @State private var wachtOpNaam: OefenSoort?
     @State private var kiesBereik = false
-    @State private var uitgooiNaNaam = false
+    @State private var proefGestart = false
     @State private var gestart: OefenStart?
 
     var body: some View {
@@ -32,7 +32,7 @@ struct OefenenScherm: View {
             VStack(alignment: .leading, spacing: 16) {
                 kiezer
                 ForEach(OefenSoort.allCases) { soort in
-                    SoortKaart(soort: soort, beste: beste(soort)) { kies(soort) }
+                    SoortKaart(soort: soort, beste: beste(soort), bereik: kaartBereik(soort)) { kies(soort) }
                 }
             }
             .padding()
@@ -41,15 +41,18 @@ struct OefenenScherm: View {
         .navigationTitle("Oefenen")
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Welke uitgooien?", isPresented: $kiesBereik, titleVisibility: .visible) {
-            Button("2 – 40") { start(.uitgooi, bereik: .laag) }
-            Button("41 – 100") { start(.uitgooi, bereik: .midden) }
-            Button("101 – 170") { start(.uitgooi, bereik: .hoog) }
+            ForEach(UitgooiBereik.allCases, id: \.self) { b in
+                Button(bereikKnop(b)) { start(.uitgooi, bereik: b) }
+            }
             Button("Annuleer", role: .cancel) {}
         }
         .alert("Nieuwe naam", isPresented: $vraagNaam) {
             TextField("Naam", text: $nieuweNaam)
             Button("Bewaar", action: bewaarNaam)
             Button("Annuleer", role: .cancel) { wachtOpNaam = nil }
+        }
+        .onChange(of: vraagNaam) { _, open in
+            if !open, let soort = wachtOpNaam, !naam.isEmpty { volgNaNaam(soort) }
         }
         .fullScreenCover(item: $gestart) { OefenSpelScherm(start: $0) }
         .task { opstarten() }
@@ -85,19 +88,46 @@ struct OefenenScherm: View {
     private func bewaarNaam() {
         let n = nieuweNaam.trimmingCharacters(in: .whitespaces)
         guard !n.isEmpty else { wachtOpNaam = nil; return }
-        voorkeuren.onthoud([n])
-        namen = voorkeuren.namen
+        voorkeuren.voegNaamToe(n)
+        voorkeuren.oefenNaam = n
+        namen = alleNamen()
         naam = n
-        if let soort = wachtOpNaam {
-            wachtOpNaam = nil
+        // Het vervolg (dialoog of spel) start pas als de alert helemaal weg is: zie onChange(of: vraagNaam).
+    }
+
+    private func volgNaNaam(_ soort: OefenSoort) {
+        wachtOpNaam = nil
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
             kies(soort)
         }
     }
 
+    /// De namen van Nieuw potje, plus de laatst gekozen oefennaam als die er niet in staat.
+    private func alleNamen() -> [String] {
+        var lijst = voorkeuren.namen
+        if let n = voorkeuren.oefenNaam, !lijst.contains(n) { lijst.append(n) }
+        return lijst
+    }
+
     // MARK: Starten
 
+    /// Bij Uitgooi-training: het bereik dat deze naam het laatst speelde.
+    private func kaartBereik(_ soort: OefenSoort) -> UitgooiBereik? {
+        soort == .uitgooi && !naam.isEmpty ? OefenUitslag.laatsteBereik(naam: naam, in: uitslagen) : nil
+    }
+
     private func beste(_ soort: OefenSoort) -> Int? {
-        naam.isEmpty ? nil : OefenUitslag.beste(soort, naam: naam, in: uitslagen)
+        guard !naam.isEmpty else { return nil }
+        if soort == .uitgooi {
+            return kaartBereik(soort).flatMap { OefenUitslag.beste(soort, naam: naam, bereik: $0, in: uitslagen) }
+        }
+        return OefenUitslag.beste(soort, naam: naam, in: uitslagen)
+    }
+
+    private func bereikKnop(_ b: UitgooiBereik) -> String {
+        guard let beste = OefenUitslag.beste(.uitgooi, naam: naam, bereik: b, in: uitslagen) else { return b.titel }
+        return "\(b.titel) · beste \(beste) van 10"
     }
 
     private func kies(_ soort: OefenSoort) {
@@ -110,18 +140,18 @@ struct OefenenScherm: View {
     }
 
     private func start(_ soort: OefenSoort, bereik: UitgooiBereik, proef: OefenSpel? = nil) {
-        voorkeuren.onthoud([naam])
-        namen = voorkeuren.namen
+        voorkeuren.oefenNaam = naam
         gestart = OefenStart(soort: soort, naam: naam, bereik: bereik,
-                             eerder: OefenUitslag.beste(soort, naam: naam, in: uitslagen), proef: proef)
+                             eerder: OefenUitslag.beste(soort, naam: naam, bereik: bereik, in: uitslagen), proef: proef)
     }
 
     private func opstarten() {
-        namen = voorkeuren.namen
-        if naam.isEmpty { naam = namen.first ?? "" }
-        if let soort = proefSoort, gestart == nil {
-            start(soort, bereik: .midden, proef: Proef.oefenSpel(soort))
-        }
+        namen = alleNamen()
+        if naam.isEmpty { naam = voorkeuren.oefenNaam ?? namen.first ?? "" }
+        guard let route = proefRoute, !proefGestart, let p = Proef.oefenRoute(route) else { return }
+        proefGestart = true
+        naam = p.naam
+        start(p.soort, bereik: .midden, proef: p.spel)
     }
 }
 
@@ -129,6 +159,8 @@ struct OefenenScherm: View {
 private struct SoortKaart: View {
     let soort: OefenSoort
     let beste: Int?
+    /// Alleen Uitgooi-training: het bereik waar "beste" bij hoort.
+    let bereik: UitgooiBereik?
     let actie: () -> Void
 
     var body: some View {
@@ -138,6 +170,8 @@ private struct SoortKaart: View {
                     Text(soort.naam).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
                     Spacer(minLength: 4)
                     besteTekst
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
                 }
                 Text(soort.uitleg)
                     .font(.subheadline)
@@ -155,8 +189,13 @@ private struct SoortKaart: View {
 
     @ViewBuilder private var besteTekst: some View {
         if let beste {
-            Text("beste \(Opmaak.oefenScore(soort, beste))")
-                .font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
+            VStack(alignment: .trailing, spacing: 0) {
+                Text("beste \(Opmaak.oefenScore(soort, beste))")
+                    .font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
+                if let bereik {
+                    Text(bereik.titel).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
         } else {
             Text("nog niet gespeeld").font(.footnote).foregroundStyle(.tertiary).lineLimit(1)
         }

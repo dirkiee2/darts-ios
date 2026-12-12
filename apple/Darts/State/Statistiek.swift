@@ -61,13 +61,19 @@ enum Statistiek {
     }
 
     /// Per spel dat deze speler oefende: beste score en aantal keer gespeeld (in de volgorde van de spellen).
-    static func oefenen(_ naam: String, _ lijst: [OefenUitslag]) -> [(soort: OefenSoort, beste: Int, aantal: Int)] {
-        OefenSoort.allCases.compactMap { soort in
-            guard let beste = OefenUitslag.beste(soort, naam: naam, in: lijst) else { return nil }
-            let k = sleutel(naam)
-            let aantal = lijst.filter { $0.soort == soort.rawValue && sleutel($0.naam) == k }.count
-            return (soort, beste, aantal)
+    /// Uitgooi-training staat per bereik apart.
+    static func oefenen(_ naam: String, _ lijst: [OefenUitslag])
+        -> [(soort: OefenSoort, bereik: UitgooiBereik?, beste: Int, aantal: Int)] {
+        var uit: [(soort: OefenSoort, bereik: UitgooiBereik?, beste: Int, aantal: Int)] = []
+        for soort in OefenSoort.allCases {
+            let bereiken: [UitgooiBereik?] = soort == .uitgooi ? UitgooiBereik.allCases.map { $0 } : [nil]
+            for bereik in bereiken {
+                guard let beste = OefenUitslag.beste(soort, naam: naam, bereik: bereik, in: lijst) else { continue }
+                let aantal = OefenUitslag.rijen(soort, naam: naam, bereik: bereik, in: lijst).count
+                uit.append((soort, bereik, beste, aantal))
+            }
         }
+        return uit
     }
 
     /// Eén speler in één potje: de plek in de lijsten, of `nil` als hij niet meedeed.

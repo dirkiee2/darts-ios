@@ -3,8 +3,10 @@ import SwiftData
 @testable import Darts
 
 final class OefenUitslagTests: XCTestCase {
-    private func rij(_ soort: OefenSoort, _ naam: String, _ score: Int, dag: Double = 1) -> OefenUitslag {
-        OefenUitslag(datum: Date(timeIntervalSince1970: dag * 86_400), naam: naam, soort: soort.rawValue, score: score)
+    private func rij(_ soort: OefenSoort, _ naam: String, _ score: Int, dag: Double = 1,
+                     bereik: UitgooiBereik? = nil) -> OefenUitslag {
+        OefenUitslag(datum: Date(timeIntervalSince1970: dag * 86_400), naam: naam, soort: soort.rawValue,
+                     score: score, bereik: bereik?.rawValue)
     }
 
     func testBesteHogerIsBeter() {
@@ -100,5 +102,62 @@ final class OefenUitslagTests: XCTestCase {
         m.bevestig()
         XCTAssertEqual(m.score, 20, "leeg telt als 0: score halveert")
         XCTAssertEqual(m.fouten, 1)
+    }
+
+    func testBesteUitgooiPerBereik() {
+        let lijst = [rij(.uitgooi, "Jan", 9, bereik: .laag), rij(.uitgooi, "Jan", 4, bereik: .hoog),
+                     rij(.uitgooi, "Jan", 6, dag: 5, bereik: .hoog)]
+        XCTAssertEqual(OefenUitslag.beste(.uitgooi, naam: "Jan", bereik: .laag, in: lijst), 9)
+        XCTAssertEqual(OefenUitslag.beste(.uitgooi, naam: "Jan", bereik: .hoog, in: lijst), 6)
+        XCTAssertNil(OefenUitslag.beste(.uitgooi, naam: "Jan", bereik: .midden, in: lijst))
+        XCTAssertEqual(OefenUitslag.laatsteBereik(naam: "jan", in: lijst), .hoog)
+        XCTAssertNil(OefenUitslag.laatsteBereik(naam: "Piet", in: lijst))
+    }
+
+    func testStatistiekUitgooiPerBereik() {
+        let lijst = [rij(.uitgooi, "Jan", 9, bereik: .laag), rij(.uitgooi, "Jan", 7, bereik: .laag),
+                     rij(.uitgooi, "Jan", 4, bereik: .hoog), rij(.shanghai, "Jan", 100)]
+        let jan = Statistiek.oefenen("Jan", lijst)
+        XCTAssertEqual(jan.map(\.soort), [.uitgooi, .uitgooi, .shanghai])
+        XCTAssertEqual(jan.map(\.bereik), [.laag, .hoog, nil])
+        XCTAssertEqual(jan[0].beste, 9)
+        XCTAssertEqual(jan[0].aantal, 2)
+        XCTAssertEqual(jan[1].beste, 4)
+    }
+
+    @MainActor
+    func testUitgooiBewaartBereik() throws {
+        let ctx = try context()
+        let m = OefenModel(soort: .uitgooi, naam: "Jan", bereik: .hoog, eerder: nil)
+        for _ in 0..<10 { m.uitgooi(gelukt: true) }
+        XCTAssertTrue(m.bewaar(in: ctx))
+        XCTAssertEqual(try ctx.fetch(FetchDescriptor<OefenUitslag>()).first?.bereik, "hoog")
+    }
+
+    @MainActor
+    func testOngedaanNaAfloopBewaartNiets() throws {
+        let ctx = try context()
+        let m = OefenModel(soort: .rondDeKlok, naam: "Jan", bereik: .midden, eerder: nil)
+        for _ in 0..<21 { m.rondDeKlok(raak: true) }
+        XCTAssertTrue(m.klaar)
+        m.ongedaan()
+        XCTAssertFalse(m.klaar)
+        XCTAssertEqual(try ctx.fetch(FetchDescriptor<OefenUitslag>()).count, 0)
+        XCTAssertFalse(m.bewaar(in: ctx), "nog niet klaar")
+        m.rondDeKlok(raak: true)
+        XCTAssertTrue(m.bewaar(in: ctx))
+        XCTAssertFalse(m.bewaar(in: ctx))
+        XCTAssertEqual(try ctx.fetch(FetchDescriptor<OefenUitslag>()).count, 1)
+    }
+
+    @MainActor
+    func testFeestPerScoreEenKeer() {
+        let m = OefenModel(soort: .rondDeKlok, naam: "Jan", bereik: .midden, eerder: 50)
+        for _ in 0..<21 { m.rondDeKlok(raak: true) }
+        XCTAssertTrue(m.moetFeesten())
+        XCTAssertFalse(m.moetFeesten())
+        m.ongedaan()
+        m.rondDeKlok(raak: true)
+        XCTAssertFalse(m.moetFeesten(), "dezelfde score: geen tweede feest")
     }
 }

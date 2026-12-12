@@ -4,8 +4,12 @@ import UIKit
 
 /// Schermvullend tijdens een oefening: bovenin het doel groot, onderin grote knoppen.
 struct OefenSpelScherm: View {
+    @Environment(SpelModel.self) private var spelModel
+    @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var model: OefenModel
+    @State private var einde: OefenEinde?
+    @State private var recordTik = 0
     @State private var vraagStop = false
     @State private var foutTekst: String?
     @State private var feestTekst: String?
@@ -33,15 +37,18 @@ struct OefenSpelScherm: View {
             } message: {
                 Text("Hij wordt niet bewaard.")
             }
-            .sheet(isPresented: Binding(get: { model.klaar }, set: { _ in })) {
-                OefenEindeScherm(model: model, opnieuw: nogEenKeer, klaar: { dismiss() })
+            .sheet(item: $einde) { e in
+                OefenEindeScherm(einde: e, opnieuw: nogEenKeer, klaar: rondAf, ongedaan: laatsteOngedaan)
                     .interactiveDismissDisabled()
             }
             .overlay(alignment: .top) { feest }
-            .sensoryFeedback(.error, trigger: model.fouten)
-            .sensoryFeedback(.success, trigger: model.shanghais)
-            .onChange(of: model.fouten) { _, _ in toonFout() }
+            .sensoryFeedback(.error, trigger: model.fouten) { oud, nieuw in nieuw > oud }
+            .sensoryFeedback(.success, trigger: model.shanghais) { oud, nieuw in nieuw > oud }
+            .sensoryFeedback(.success, trigger: recordTik)
+            .onChange(of: model.fouten) { oud, nieuw in if nieuw > oud { toonFout() } }
             .onChange(of: model.shanghais) { oud, nieuw in if nieuw > oud { toonFeest() } }
+            .onChange(of: model.klaar) { _, klaar in if klaar { toonEinde() } }
+            .task { await proefEinde() }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
@@ -60,11 +67,42 @@ struct OefenSpelScherm: View {
         }
     }
 
+    // MARK: Einde
+
+    private func toonEinde() {
+        einde = model.einde
+        if model.moetFeesten() {
+            recordTik += 1
+            spelModel.zeg("Nieuw record!")
+        }
+    }
+
+    /// Een proefoefening die al af is (schermafbeelding): laat het resultaatvenster vanzelf zien.
+    private func proefEinde() async {
+        guard model.klaar else { return }
+        try? await Task.sleep(for: .milliseconds(600))
+        if einde == nil { toonEinde() }
+    }
+
+    /// Bewaart de score (één keer) en begint opnieuw met dezelfde naam.
     private func nogEenKeer() {
         // Een tweede tik tijdens het wegschuiven van het venster mag geen nieuw spel starten.
-        guard model.klaar else { return }
+        guard einde != nil, model.klaar else { return }
+        model.bewaar(in: context)
+        einde = nil
         model = model.opnieuw()
         foutTekst = nil
+    }
+
+    private func rondAf() {
+        model.bewaar(in: context)
+        dismiss()
+    }
+
+    /// De laatste invoer was een vergissing: het venster sluit, er wordt niets bewaard.
+    private func laatsteOngedaan() {
+        einde = nil
+        model.ongedaan()
     }
 
     // MARK: Invoer per spel
@@ -72,9 +110,14 @@ struct OefenSpelScherm: View {
     @ViewBuilder private var invoer: some View {
         switch model.soort {
         case .bobs27:
-            KnoppenRaster(kolommen: 2, knoppen: (0...3).map { n in
-                OefenKnopData(titel: "\(n)×") { model.bobs27(n) }
-            })
+            VStack(spacing: 8) {
+                Text("Hoe vaak raak?").font(.subheadline).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
+                KnoppenRaster(kolommen: 2, knoppen: (0...3).map { n in
+                    OefenKnopData(titel: "\(n)×") { model.bobs27(n) }
+                })
+            }
+            .frame(maxHeight: .infinity)
         case .rondDeKlok:
             KnoppenRaster(kolommen: 1, knoppen: [
                 OefenKnopData(titel: "Mis") { model.rondDeKlok(raak: false) },
@@ -100,11 +143,13 @@ struct OefenSpelScherm: View {
     private var halveItInvoer: some View {
         VStack(spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Punten op dit doel").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                Spacer()
                 if let foutTekst {
                     Text(foutTekst).font(.subheadline.weight(.semibold)).foregroundStyle(.red)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                } else {
+                    Text("Punten op dit doel").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
+                Spacer()
                 Text(model.invoer.isEmpty ? "0" : model.invoer)
                     .font(.system(size: 40, weight: .semibold, design: .rounded))
                     .monospacedDigit()
@@ -122,7 +167,7 @@ struct OefenSpelScherm: View {
     // MARK: Meldingen
 
     private func toonFout() {
-        let tekst = "Kan niet"
+        let tekst = "Dat kan niet op dit doel"
         foutTekst = tekst
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))
@@ -159,7 +204,7 @@ private struct OefenDoelKaart: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(model.spel.voortgang).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                Text(model.voortgangTekst).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 8)
                 scoreTekst
             }
