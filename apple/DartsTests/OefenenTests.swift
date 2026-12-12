@@ -166,6 +166,11 @@ final class OefenenTests: XCTestCase {
         try h.ronde(punten: 144)
         XCTAssertEqual(h.doelTekst, "Een dubbel")
         XCTAssertThrowsError(try h.ronde(punten: 121))
+        for ok in [130, 140, 150] { var d = h; try d.ronde(punten: ok) }
+        for fout in [142, 148, 152] {
+            var d = h
+            XCTAssertThrowsError(try d.ronde(punten: fout)) { XCTAssertEqual($0 as? Invoerfout, .onmogelijk) }
+        }
         XCTAssertThrowsError(try h.ronde(punten: 7))
         try h.ronde(punten: 120)
         XCTAssertThrowsError(try h.ronde(punten: 154))
@@ -182,7 +187,9 @@ final class OefenenTests: XCTestCase {
         try h.ronde(punten: 150)
         XCTAssertTrue(h.klaar)
         XCTAssertEqual(h.score, 100 + 144 + 120 + 153 + 180 + 162 + 150)
-        XCTAssertThrowsError(try h.ronde(punten: 0))
+        let voor = h
+        try h.ronde(punten: 0)
+        XCTAssertEqual(h, voor)
         h.ongedaan()
         XCTAssertFalse(h.klaar)
     }
@@ -194,5 +201,28 @@ final class OefenenTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(UitgooiTraining.self, from: data), t)
         var h = HalveIt(); try h.ronde(punten: 20)
         XCTAssertEqual(try JSONDecoder().decode(HalveIt.self, from: JSONEncoder().encode(h)), h)
+        var b = Bobs27(); b.ronde(raak: 2)
+        XCTAssertEqual(try JSONDecoder().decode(Bobs27.self, from: JSONEncoder().encode(b)), b)
+        var k = RondDeKlok(); k.pijl(raak: true); k.pijl(raak: false)
+        XCTAssertEqual(try JSONDecoder().decode(RondDeKlok.self, from: JSONEncoder().encode(k)), k)
+        var sh = Shanghai(); sh.pijl(1); sh.pijl(2); sh.pijl(3); sh.pijl(2)
+        XCTAssertEqual(try JSONDecoder().decode(Shanghai.self, from: JSONEncoder().encode(sh)), sh)
+    }
+
+    func testHalveItEenenZestigOpTwintigKan() throws {
+        var h = HalveIt()
+        XCTAssertThrowsError(try h.ronde(punten: 61)) { XCTAssertEqual($0 as? Invoerfout, .onmogelijk) }
+        try h.ronde(punten: 60)
+    }
+
+    func testBobsNaVroegEindeBlijftDoelStaan() {
+        var b = Bobs27()
+        for _ in 1...5 { b.ronde(raak: 0) }
+        XCTAssertTrue(b.klaar)
+        XCTAssertEqual(b.doelTekst, "D5")
+        XCTAssertEqual(b.voortgang, "Ronde 5 van 21")
+        let voor = b
+        b.ronde(raak: 3)
+        XCTAssertEqual(b, voor)
     }
 }

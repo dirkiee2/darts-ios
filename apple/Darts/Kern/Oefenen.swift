@@ -18,7 +18,7 @@ enum OefenSoort: String, Codable, CaseIterable, Identifiable, Sendable {
     var uitleg: String {
         switch self {
         case .bobs27:
-            return "Je gooit op dubbel 1 tot en met dubbel 20 en daarna op de bull, en begint met 27 punten. Raak je, dan komen er punten bij; mis je alle drie, dan gaan er punten af."
+            return "Je begint met 27 punten en gooit op dubbel 1 tot en met 20 en daarna op de bull; elke raak telt erbij. Mis je alle drie, dan gaat die waarde eraf, en bij 0 of lager is het afgelopen."
         case .rondDeKlok:
             return "Gooi op 1 tot en met 20 en daarna op de bull, steeds één getal tegelijk. Je telt het aantal pijlen dat je nodig hebt, dus minder is beter."
         case .uitgooi:
@@ -26,7 +26,7 @@ enum OefenSoort: String, Codable, CaseIterable, Identifiable, Sendable {
         case .shanghai:
             return "Zeven rondes lang gooi je drie pijlen op één getal: 1, dan 2, enzovoort. Gooi je in één ronde een enkel, dubbel en treble, dan krijg je 100 punten extra."
         case .halveIt:
-            return "Je begint met 40 punten en gooit achter elkaar op zeven doelen. Raak je een doel niet, dan wordt je score gehalveerd."
+            return "Je begint met 40 punten en gooit op zeven doelen na elkaar; wat je op het doel gooit, komt erbij. Raak je het doel niet, dan wordt je score gehalveerd."
         }
     }
 
@@ -61,7 +61,7 @@ struct Bobs27: Oefening {
 
     var klaar: Bool { rondes.count >= 21 || score <= 0 }
 
-    private var nummer: Int { min(rondes.count + 1, 21) }
+    private var nummer: Int { klaar ? max(rondes.count, 1) : rondes.count + 1 }
     var doelTekst: String { nummer == 21 ? "Bull" : "D\(nummer)" }
     var voortgang: String { "Ronde \(nummer) van 21" }
 
@@ -206,21 +206,23 @@ struct HalveIt: Oefening {
     private static func regel(_ doel: String) -> (stap: Int, max: Int) {
         switch doel {
         case "Bull": return (25, 150)
-        case "Een dubbel": return (2, 120)
+        case "Een dubbel": return (2, 150)
         case "Een treble": return (3, 180)
         default:
-            let n = Int(doel) ?? 1
+            guard let n = Int(doel) else { preconditionFailure("onbekend doel \(doel)") }
             return (n, 9 * n)
         }
     }
 
     private func geldig(_ punten: Int) -> Bool {
         let r = HalveIt.regel(doelTekst)
+        // De bull telt als dubbel (50): met drie pijlen kom je niet op 142 t/m 148.
+        if doelTekst == "Een dubbel", punten > 140, punten != 150 { return false }
         return punten >= 0 && punten <= r.max && punten % r.stap == 0
     }
 
     mutating func ronde(punten: Int) throws {
-        guard !klaar else { throw Invoerfout.potjeIsKlaar }
+        guard !klaar else { return }
         guard geldig(punten) else { throw Invoerfout.onmogelijk }
         rondes.append(punten)
     }
