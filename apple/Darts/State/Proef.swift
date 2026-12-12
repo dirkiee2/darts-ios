@@ -14,7 +14,7 @@ enum Proef {
         let legs = UserDefaults.standard.integer(forKey: "dartsLegs")
         if legs > 0 { d.set(legs, forKey: "darts.legsPerSet") }
         if UserDefaults.standard.string(forKey: "dartsScherm")?.hasPrefix("oefen") == true {
-            Voorkeuren(opslag: d).onthoud(["Piet", "Jan"])
+            Voorkeuren(opslag: d).onthoud(["Jan", "Piet"])
         }
         if modus?.hasPrefix("toernooi") == true {
             Voorkeuren(opslag: d).onthoud(["Jan", "Piet", "Klaas", "Mark", "Kees", "Bartholomeus"])
