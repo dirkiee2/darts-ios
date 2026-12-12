@@ -48,6 +48,28 @@ enum Statistiek {
             .compactMap { nieuwste[$0]?.naam }
     }
 
+    /// Als `namen`, aangevuld met namen die alleen bij oefeningen voorkomen (nieuwste eerst, achteraan).
+    static func namen(_ uitslagen: [Uitslag], oefenen: [OefenUitslag]) -> [String] {
+        var lijst = namen(uitslagen)
+        var bekend = Set(lijst.map(sleutel))
+        for o in oefenen.sorted(by: { $0.datum > $1.datum }) {
+            let k = sleutel(o.naam)
+            guard !k.isEmpty, bekend.insert(k).inserted else { continue }
+            lijst.append(o.naam.trimmingCharacters(in: .whitespaces))
+        }
+        return lijst
+    }
+
+    /// Per spel dat deze speler oefende: beste score en aantal keer gespeeld (in de volgorde van de spellen).
+    static func oefenen(_ naam: String, _ lijst: [OefenUitslag]) -> [(soort: OefenSoort, beste: Int, aantal: Int)] {
+        OefenSoort.allCases.compactMap { soort in
+            guard let beste = OefenUitslag.beste(soort, naam: naam, in: lijst) else { return nil }
+            let k = sleutel(naam)
+            let aantal = lijst.filter { $0.soort == soort.rawValue && sleutel($0.naam) == k }.count
+            return (soort, beste, aantal)
+        }
+    }
+
     /// Eén speler in één potje: de plek in de lijsten, of `nil` als hij niet meedeed.
     private static func plek(_ k: String, in u: Uitslag) -> Int? {
         u.namen.indices.first { sleutel(u.namen[$0]) == k && telt(u, $0) }

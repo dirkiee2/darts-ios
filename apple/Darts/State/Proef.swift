@@ -13,6 +13,9 @@ enum Proef {
         d.removePersistentDomain(forName: naam)
         let legs = UserDefaults.standard.integer(forKey: "dartsLegs")
         if legs > 0 { d.set(legs, forKey: "darts.legsPerSet") }
+        if UserDefaults.standard.string(forKey: "dartsScherm")?.hasPrefix("oefen") == true {
+            Voorkeuren(opslag: d).onthoud(["Piet", "Jan"])
+        }
         if modus?.hasPrefix("toernooi") == true {
             Voorkeuren(opslag: d).onthoud(["Jan", "Piet", "Klaas", "Mark", "Kees", "Bartholomeus"])
         }
@@ -88,6 +91,46 @@ enum Proef {
             }
         }
         return lijst
+    }
+
+    // MARK: Oefenen
+
+    /// Een paar oefeningen van Jan, zodat "beste" en de kaart in de statistieken iets laten zien.
+    static func oefenUitslagen() -> [OefenUitslag] {
+        let rijen: [(OefenSoort, Int)] = [
+            (.bobs27, 312), (.bobs27, 187), (.bobs27, 405), (.rondDeKlok, 71), (.rondDeKlok, 58),
+            (.uitgooi, 6), (.uitgooi, 4), (.shanghai, 143), (.shanghai, 212), (.halveIt, 96), (.halveIt, 78),
+        ]
+        return rijen.enumerated().map { i, rij in
+            OefenUitslag(datum: Date(timeIntervalSince1970: 1_796_000_000 - Double(i + 1) * 43_200),
+                         naam: "Jan", soort: rij.0.rawValue, score: rij.1)
+        }
+    }
+
+    /// `oefen-bobs27`, `oefen-shanghai`, `oefen-halveit`: een oefening met al een paar rondes gespeeld.
+    static func oefenSpel(_ soort: OefenSoort) -> OefenSpel {
+        switch soort {
+        case .bobs27:
+            var s = Bobs27()
+            for raak in [1, 0, 2, 1, 1] { s.ronde(raak: raak) }
+            return .bobs27(s)
+        case .shanghai:
+            var s = Shanghai()
+            for keer in [1, 2, 3, 0, 1, 0, 2, 3] { s.pijl(keer) }
+            return .shanghai(s)
+        case .halveIt:
+            var s = HalveIt()
+            for punten in [20, 0, 24] { try? s.ronde(punten: punten) }
+            return .halveIt(s)
+        case .rondDeKlok:
+            var s = RondDeKlok()
+            for raak in [false, true, true, false, true] { s.pijl(raak: raak) }
+            return .rondDeKlok(s)
+        case .uitgooi:
+            var s = UitgooiTraining(bereik: .midden, zaad: 7)
+            for gelukt in [true, false, true] { s.opgave(gelukt: gelukt) }
+            return .uitgooi(s)
+        }
     }
 
     // MARK: Toernooi

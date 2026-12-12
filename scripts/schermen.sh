@@ -57,4 +57,10 @@ shot 7c-toernooi-donker dark -dartsProef toernooi -dartsScherm toernooi
 shot 7d-toernooi-einde light -dartsProef toernooiklaar -dartsScherm toernooieinde
 shot 7e-toernooi-groot light -dartsProef toernooi -dartsScherm toernooi -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
 shot 7f-toernooi-ax light -dartsProef toernooi -dartsScherm toernooi -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+shot 1d-start-groot light -dartsProef twee -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
+shot 8-oefenen light -dartsProef twee -dartsScherm oefenen
+shot 8b-bobs27 light -dartsProef twee -dartsScherm oefen-bobs27
+shot 8c-shanghai-donker dark -dartsProef twee -dartsScherm oefen-shanghai
+shot 8d-halveit light -dartsProef twee -dartsScherm oefen-halveit
+shot 8e-oefenen-groot light -dartsProef twee -dartsScherm oefenen -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
 shot 1c-start-toernooi light -dartsProef toernooi

@@ -72,6 +72,11 @@ enum Opmaak {
         return "\(benut) van \(kansen) (\(procent)%)"
     }
 
+    /// Score van een oefening; bij Rond de klok is dat het aantal pijlen.
+    static func oefenScore(_ soort: OefenSoort, _ score: Int) -> String {
+        soort == .rondDeKlok ? "\(score) pijlen" : "\(score)"
+    }
+
     static func legsEnSets(legs: Int, sets: Int, metSets: Bool) -> String {
         metSets ? "Sets \(sets) · Legs \(legs)" : "Legs \(legs)"
     }

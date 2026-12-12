@@ -19,6 +19,8 @@ struct StartScherm: View {
     @State private var toonNieuwToernooi = false
     @State private var toernooiNaVenster = false
     @State private var eindToernooi: Toernooi?
+    @State private var toonOefenen = false
+    @State private var proefOefening: OefenSoort?
 
     var body: some View {
         NavigationStack {
@@ -47,6 +49,8 @@ struct StartScherm: View {
                     StartTegels(tegels: [
                         StartTegel(titel: "Toernooi", symbool: "trophy",
                                    id: "tegelToernooi") { openToernooi() },
+                        StartTegel(titel: "Oefenen", symbool: "target",
+                                   id: "tegelOefenen") { toonOefenen = true },
                         StartTegel(titel: "Statistieken", symbool: "chart.line.uptrend.xyaxis",
                                    id: "tegelStatistieken") { toonStatistieken = true },
                     ])
@@ -64,6 +68,9 @@ struct StartScherm: View {
             .navigationDestination(for: UitslagItem.self) { UitslagBestemming(item: $0) }
             .navigationDestination(isPresented: $toonUitslagen) { UitslagenScherm() }
             .navigationDestination(isPresented: $toonStatistieken) { StatistiekenScherm() }
+            .navigationDestination(isPresented: $toonOefenen) {
+                OefenenScherm(voorkeuren: voorkeuren, proefSoort: proefOefening)
+            }
             .navigationDestination(isPresented: $toonToernooi) {
                 ToernooiScherm(openSpel: { toonSpel = true }, toonEinde: { eindToernooi = toernooiModel.toernooi })
             }
@@ -149,7 +156,7 @@ struct StartScherm: View {
         }
     }
 
-    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|nieuw|uitslagen|statistieken|toernooi|toernooinieuw|toernooieinde`.
+    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|nieuw|uitslagen|statistieken|toernooi|toernooinieuw|toernooieinde|oefenen|oefen-bobs27|oefen-shanghai|oefen-halveit`.
     private func opstartScherm() {
         switch UserDefaults.standard.string(forKey: "dartsScherm") {
         case "spel": toonSpel = model.spel != nil
@@ -159,8 +166,17 @@ struct StartScherm: View {
         case "toernooi": toonToernooi = toernooiModel.toernooi != nil
         case "toernooinieuw": toonNieuwToernooi = true
         case "toernooieinde": eindToernooi = toernooiModel.toernooi
+        case "oefenen": toonOefenen = true
+        case "oefen-bobs27": openOefening(.bobs27)
+        case "oefen-shanghai": openOefening(.shanghai)
+        case "oefen-halveit": openOefening(.halveIt)
         default: break
         }
+    }
+
+    private func openOefening(_ soort: OefenSoort) {
+        proefOefening = soort
+        toonOefenen = true
     }
 }
 

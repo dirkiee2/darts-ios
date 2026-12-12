@@ -63,6 +63,12 @@ final class SpelModel {
         Voorkeuren(opslag: opslag).stem = aan
     }
 
+    /// Laat de stem iets zeggen (alleen als de stem aan staat).
+    func zeg(_ tekst: String) {
+        guard stemAan else { return }
+        stem?.zeg(tekst)
+    }
+
     func stop() { zet(nil) }
 
     func revanche() {

@@ -4,10 +4,11 @@ import Charts
 
 struct StatistiekenScherm: View {
     @Query(sort: \Uitslag.datum) private var uitslagen: [Uitslag]
+    @Query private var oefeningen: [OefenUitslag]
     @State private var gekozen: String?
 
     var body: some View {
-        let namen = Statistiek.namen(uitslagen)
+        let namen = Statistiek.namen(uitslagen, oefenen: oefeningen)
         Group {
             if namen.isEmpty {
                 ContentUnavailableView("Nog geen statistieken", systemImage: "chart.line.uptrend.xyaxis",
@@ -24,11 +25,17 @@ struct StatistiekenScherm: View {
     private func inhoud(_ namen: [String]) -> some View {
         let naam = gekozen.flatMap { g in namen.first { Statistiek.sleutel($0) == Statistiek.sleutel(g) } } ?? namen[0]
         let cijfers = Statistiek.speler(naam, uitslagen)
+        let oefenen = Statistiek.oefenen(naam, oefeningen)
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 kiezer(namen, naam: naam)
-                GrafiekKaart(cijfers: cijfers)
-                OverzichtKaart(cijfers: cijfers)
+                if cijfers.potjes > 0 {
+                    GrafiekKaart(cijfers: cijfers)
+                    OverzichtKaart(cijfers: cijfers)
+                } else {
+                    Text("Nog geen potjes gespeeld.").foregroundStyle(.secondary)
+                }
+                if !oefenen.isEmpty { OefenKaart(rijen: oefenen) }
             }
             .padding()
         }
@@ -129,6 +136,33 @@ private struct OverzichtKaart: View {
                 Text(waarde).monospacedDigit().fontWeight(.semibold).foregroundStyle(.primary)
             }
             .padding(.vertical, 11)
+        }
+    }
+}
+
+private struct OefenKaart: View {
+    let rijen: [(soort: OefenSoort, beste: Int, aantal: Int)]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Bovenkop("Oefenen").padding(.bottom, 8)
+            ForEach(rijen.indices, id: \.self) { i in
+                if i > 0 { Divider() }
+                rij(rijen[i]).padding(.vertical, 9)
+            }
+        }
+        .kaartStijl()
+        .accessibilityIdentifier("oefenKaart")
+    }
+
+    private func rij(_ r: (soort: OefenSoort, beste: Int, aantal: Int)) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(r.soort.naam).lineLimit(1).minimumScaleFactor(0.8)
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(Opmaak.oefenScore(r.soort, r.beste)).monospacedDigit().fontWeight(.semibold)
+                Text("beste · \(r.aantal)× gespeeld").font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 }

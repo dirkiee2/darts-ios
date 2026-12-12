@@ -19,10 +19,11 @@ struct DartsApp: App {
             model.zet(Proef.spel(modus))
             _model = State(initialValue: model)
             // swiftlint:disable:next force_try
-            container = try! ModelContainer(for: Uitslag.self, ToernooiUitslag.self,
+            container = try! ModelContainer(for: Uitslag.self, ToernooiUitslag.self, OefenUitslag.self,
                                             configurations: ModelConfiguration(isStoredInMemoryOnly: true))
             if modus != "leeg" {
                 for u in Proef.uitslagen() { container.mainContext.insert(u) }
+                for o in Proef.oefenUitslagen() { container.mainContext.insert(o) }
                 if modus == "twee", let t = Proef.toernooiUitslag(datum: Date(timeIntervalSince1970: 1_796_000_000 - 43_200)) {
                     container.mainContext.insert(t)
                 }
@@ -34,11 +35,11 @@ struct DartsApp: App {
             _model = State(initialValue: SpelModel(stem: stem))
             _toernooiModel = State(initialValue: ToernooiModel())
             do {
-                container = try ModelContainer(for: Uitslag.self, ToernooiUitslag.self)
+                container = try ModelContainer(for: Uitslag.self, ToernooiUitslag.self, OefenUitslag.self)
             } catch {
                 // Kan de opslag niet openen: liever zonder bewaren spelen dan niet starten.
                 // swiftlint:disable:next force_try
-                container = try! ModelContainer(for: Uitslag.self, ToernooiUitslag.self,
+                container = try! ModelContainer(for: Uitslag.self, ToernooiUitslag.self, OefenUitslag.self,
                                                 configurations: ModelConfiguration(isStoredInMemoryOnly: true))
             }
         }
