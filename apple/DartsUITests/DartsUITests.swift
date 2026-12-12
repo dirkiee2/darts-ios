@@ -105,8 +105,24 @@ final class DartsUITests: XCTestCase {
             if leg < legs - 1 { XCTAssertTrue(app.buttons["toetsOK"].waitForExistence(timeout: 5)) }
         }
         let terug = app.buttons["terugNaarToernooi"].firstMatch
-        XCTAssertTrue(terug.waitForExistence(timeout: 10))
+        XCTAssertTrue(terug.waitForExistence(timeout: 20))
         terug.tap()
+    }
+
+    /// Kiest "Best of 1" voor de poule en controleert dat de keuze echt vastligt (anders duurt elk potje 2 legs).
+    private func kiesPouleBestOf1(_ app: XCUIApplication) {
+        // Wacht tot het toetsenbord weg is; een tik terwijl het wegglijdt wordt nogal eens gemist.
+        let weg = NSPredicate(format: "count == 0")
+        let wacht = XCTNSPredicateExpectation(predicate: weg, object: app.keyboards)
+        _ = XCTWaiter().wait(for: [wacht], timeout: 5)
+        let bestOf1 = app.buttons["Best of 1"].firstMatch
+        XCTAssertTrue(bestOf1.waitForExistence(timeout: 5))
+        if !bestOf1.isHittable { app.swipeUp() }
+        for _ in 0..<2 where !bestOf1.isSelected {
+            bestOf1.tap()
+            _ = bestOf1.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(bestOf1.isSelected, "Best of 1 is niet gekozen")
     }
 
     /// Een heel toernooi met 4 spelers: 6 poulepotjes (best of 1), de finale (best of 3), eindscherm en uitslag.
@@ -121,10 +137,7 @@ final class DartsUITests: XCTestCase {
         tegel.tap()
 
         for (i, naam) in ["Jan", "Piet", "Klaas", "Mark"].enumerated() { vulNaam(app, i, naam) }
-        let bestOf1 = app.buttons["Best of 1"].firstMatch
-        if !bestOf1.isHittable { app.swipeUp() }
-        XCTAssertTrue(bestOf1.waitForExistence(timeout: 5))
-        bestOf1.tap()
+        kiesPouleBestOf1(app)
         app.buttons["toernooiStart"].firstMatch.tap()
 
         for _ in 0..<6 { speelToernooiPotje(app, legs: 1) }
