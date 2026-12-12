@@ -62,9 +62,11 @@ enum Opmaak {
         decimaal(g)
     }
 
-    /// "30 nov 2026, 00:53" (24 uur).
+    /// "30 nov 2026 00:53" (24 uur, met voorloopnul).
     static func datumTijd(_ d: Date) -> String {
-        d.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: nl))
+        let stijl = Date.FormatStyle(locale: nl).day().month(.abbreviated).year()
+            .hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
+        return d.formatted(stijl)
     }
 
     /// "30 nov 2026".
