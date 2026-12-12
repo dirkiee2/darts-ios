@@ -216,14 +216,19 @@ final class CricketModelTests: XCTestCase {
     func testNieuwPotjeVervangtHetAndereSoort() throws {
         let x01 = SpelModel(opslag: opslag)
         let cricket = CricketModel(opslag: opslag)
-        OpenPotje.startCricket(CricketInstellingen(spelers: ["Jan", "Piet"]), x01: x01, cricket: cricket)
+        let toernooi = ToernooiModel(opslag: opslag)
+        let context = try Opslag.inGeheugen().mainContext
+        OpenPotje.startCricket(CricketInstellingen(spelers: ["Jan", "Piet"]), x01: x01, cricket: cricket,
+                               toernooi: toernooi, context: context)
         XCTAssertTrue(cricket.bezig)
         XCTAssertFalse(x01.bezig)
-        OpenPotje.startX01(Instellingen(spelers: ["Jan", "Piet"]), x01: x01, cricket: cricket)
+        OpenPotje.startX01(Instellingen(spelers: ["Jan", "Piet"]), x01: x01, cricket: cricket,
+                           toernooi: toernooi, context: context)
         XCTAssertTrue(x01.bezig)
         XCTAssertFalse(cricket.bezig)
         XCTAssertNil(opslag.data(forKey: CricketModel.sleutel))
-        OpenPotje.startCricket(CricketInstellingen(spelers: ["Jan", "Piet"]), x01: x01, cricket: cricket)
+        OpenPotje.startCricket(CricketInstellingen(spelers: ["Jan", "Piet"]), x01: x01, cricket: cricket,
+                               toernooi: toernooi, context: context)
         XCTAssertFalse(x01.bezig)
         XCTAssertNil(opslag.data(forKey: SpelModel.sleutel))
         let open = OpenPotje.huidig(x01: x01.spel, cricket: cricket.spel)
