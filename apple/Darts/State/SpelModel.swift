@@ -25,12 +25,33 @@ final class SpelModel {
     /// De stem-instelling staat in de gedeelde `Stem`, zodat X01 en Cricket dezelfde waarde zien.
     var stemAan: Bool { stem?.aan ?? eigenStemAan }
 
+    /// Dartbot is aan de beurt en wacht even voordat hij gooit: de invoer staat dan uit.
+    private(set) var botDenkt = false
+    /// De pijlen van zijn laatste beurt ("T20", "20", "5"), kort in beeld na zijn worp.
+    private(set) var botPijlen: [String]?
+    /// Wat die beurt opleverde en of het een bust was (voor "= 85").
+    private(set) var botScore = 0
+    private(set) var botBust = false
+    /// Telt op bij elke leg of set die de mens wint (voor de trilling; de bot trilt nooit).
+    private(set) var successen = 0
+    /// Hoe lang Dartbot "nadenkt" voordat zijn beurt verschijnt (tests zetten `.zero`).
+    var wachtijd: Duration
+    /// Hoe lang zijn pijlen in beeld blijven nadat hij gegooid heeft.
+    var zichttijd: Duration
+
     @ObservationIgnored private let opslag: UserDefaults
     @ObservationIgnored private let stem: Stem?
+    /// De lopende bot-beurt (wachten, dan gooien); `nil` als hij niets te doen heeft.
+    @ObservationIgnored private(set) var botTaak: Task<Void, Never>?
+    @ObservationIgnored private var zichtTaak: Task<Void, Never>?
+    @ObservationIgnored var toeval = VasteToeval(zaad: UInt64.random(in: 0...UInt64.max))
 
-    init(opslag: UserDefaults = .standard, stem: Stem? = nil) {
+    init(opslag: UserDefaults = .standard, stem: Stem? = nil,
+         wachtijd: Duration = .milliseconds(1500), zichttijd: Duration = .seconds(2)) {
         self.opslag = opslag
         self.stem = stem
+        self.wachtijd = wachtijd
+        self.zichttijd = zichttijd
         eigenStemAan = Voorkeuren(opslag: opslag).stem
         stem?.aan = eigenStemAan
         if let data = opslag.data(forKey: SpelModel.sleutel),
@@ -39,6 +60,7 @@ final class SpelModel {
             if opslag.object(forKey: SpelModel.toernooiSleutel) != nil {
                 toernooiWedstrijd = opslag.integer(forKey: SpelModel.toernooiSleutel)
             }
+            planBot()
         }
     }
 
@@ -51,12 +73,15 @@ final class SpelModel {
     /// Zet een nieuw open potje (of wist het met nil). Dit begint steeds een nieuw potje: voor een
     /// toernooipotje, ook als je een wedstrijd heropent, moet `toernooiWedstrijd` opnieuw meegegeven worden.
     func zet(_ nieuw: Spel?, toernooiWedstrijd: Int? = nil) {
+        stopBot()
+        botPijlen = nil
         spel = nieuw
         self.toernooiWedstrijd = nieuw == nil ? nil : toernooiWedstrijd
         invoer = ""
         vraagPijlen = nil
         melding = nil
         bewaar()
+        planBot()
     }
 
     func zetStem(_ aan: Bool) {
@@ -81,13 +106,13 @@ final class SpelModel {
     // MARK: Cijferblok
 
     func tik(_ cijfer: Int) {
-        guard invoer.count < 3 else { return }
+        guard invoer.count < 3, !botDenkt else { return }
         if invoer == "0" { invoer = "" }
         invoer += String(cijfer)
     }
 
     func wis() {
-        if !invoer.isEmpty { invoer.removeLast() }
+        if !botDenkt, !invoer.isEmpty { invoer.removeLast() }
     }
 
     /// OK: de ingetikte score (leeg = 0) als beurt.
@@ -101,7 +126,7 @@ final class SpelModel {
     }
 
     func gooi(_ score: Int) {
-        guard var spel else { return }
+        guard var spel, !botDenkt else { return }
         let stand = spel.stand
         let rest = stand.rest[stand.aanBeurt]
         if score == rest, let minst = Uitgooi.minstePijlen(rest), minst < 3 {
@@ -112,9 +137,11 @@ final class SpelModel {
             let g = try spel.gooi(score)
             self.spel = spel
             invoer = ""
+            botPijlen = nil
             meld(g)
             omroep(g, score: score, voor: stand)
             bewaar()
+            planBot()
         } catch let fout as Invoerfout {
             laatsteFout = fout
             fouten += 1
@@ -130,19 +157,125 @@ final class SpelModel {
         if let g = try? spel.gooi(vraag.score, pijlen: pijlen) {
             self.spel = spel
             invoer = ""
+            botPijlen = nil
             meld(g)
             omroep(g, score: vraag.score, voor: stand)
             bewaar()
+            planBot()
         }
     }
 
+    /// Kan er iets ongedaan gemaakt worden? Tegen Dartbot pas als jij zelf gegooid hebt.
+    var kanOngedaan: Bool {
+        guard let spel else { return false }
+        if spel.instellingen.dartbot == nil { return !spel.beurten.isEmpty }
+        return spel.beurten.contains { $0.speler == 0 }
+    }
+
     func ongedaan() {
-        guard var spel, !spel.beurten.isEmpty else { return }
-        spel.ongedaan()
+        guard var spel, kanOngedaan else { return }
+        stopBot()
+        botPijlen = nil
+        stem?.stil()
+        if spel.instellingen.dartbot == nil {
+            spel.ongedaan()
+        } else {
+            // Haal beurten weg tot en met jouw laatste beurt (en dus ook die van de bot erna).
+            while let laatste = spel.beurten.last {
+                spel.ongedaan()
+                if laatste.speler == 0 { break }
+            }
+        }
         self.spel = spel
         invoer = ""
         melding = nil
         bewaar()
+        planBot()
+    }
+
+    // MARK: Dartbot
+
+    /// Is Dartbot nu aan de beurt in een potje dat nog loopt?
+    private var botIsAanBeurt: Bool {
+        guard let spel, spel.instellingen.dartbot != nil else { return false }
+        let stand = spel.stand
+        return stand.winnaar == nil && stand.aanBeurt == 1
+    }
+
+    /// Laat Dartbot na `wachtijd` gooien als hij aan de beurt is (en er niet al een beurt loopt).
+    private func planBot() {
+        guard botIsAanBeurt, vraagPijlen == nil, botTaak == nil, let spel else { return }
+        let aantalBeurten = spel.beurten.count
+        let instellingen = spel.instellingen
+        botDenkt = true
+        botTaak = Task { @MainActor [weak self] in
+            guard let wacht = self?.wachtijd else { return }
+            do { try await Task.sleep(for: wacht) } catch { return }
+            guard !Task.isCancelled, let self else { return }
+            // Alleen als het potje nog precies zo staat als toen hij ging nadenken.
+            guard let nu = self.spel, nu.beurten.count == aantalBeurten, nu.instellingen == instellingen else { return }
+            self.speelBot()
+        }
+    }
+
+    /// Zegt de lopende bot-beurt af (stoppen, ongedaan maken, nieuw potje, scherm weg).
+    private func stopBot() {
+        botTaak?.cancel()
+        botTaak = nil
+        zichtTaak?.cancel()
+        zichtTaak = nil
+        botDenkt = false
+    }
+
+    /// Het scherm gaat weg ("Later verder"): Dartbot gooit pas weer als je terugkomt.
+    func pauzeBot() { stopBot() }
+
+    /// Het scherm komt terug: Dartbot gooit als hij aan de beurt is.
+    func hervatBot() { planBot() }
+
+    private func speelBot() {
+        botTaak = nil
+        botDenkt = false
+        guard var spel, botIsAanBeurt, let niveau = spel.instellingen.dartbot else { return }
+        let stand = spel.stand
+        let beurt = Dartbot(niveau: niveau).beurt(rest: stand.rest[1], rng: &toeval)
+        var bust = beurt.bust
+        var gooi: Gebeurtenis?
+        if !bust { gooi = try? spel.gooi(beurt.score, pijlen: beurt.pijlen.count) }
+        if gooi == nil {
+            // Zou niet moeten kunnen; liever een bust dan een bot die blijft hangen.
+            gooi = try? spel.gooiBust()
+            bust = true
+        }
+        guard let gebeurtenis = gooi else { return }
+        self.spel = spel
+        botPijlen = beurt.pijlen
+        botScore = bust ? 0 : beurt.score
+        botBust = bust
+        meld(gebeurtenis, bot: true)
+        omroep(gebeurtenis, score: beurt.score, voor: stand)
+        bewaar()
+        houdPijlenInBeeld()
+        planBot()
+    }
+
+    /// De pijlen van de bot verdwijnen na `zichttijd` weer, tenzij hij dan al weer gegooid heeft.
+    private func houdPijlenInBeeld() {
+        zichtTaak?.cancel()
+        let pijlen = botPijlen
+        let wacht = zichttijd
+        zichtTaak = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: wacht) } catch { return }
+            guard let self, self.botPijlen == pijlen else { return }
+            self.botPijlen = nil
+        }
+    }
+
+    /// Voor proefstanden en schermafbeeldingen: laat de pijlen van een bot-beurt zien.
+    func toonBotBeurt(pijlen: [String], score: Int, bust: Bool = false) {
+        botPijlen = pijlen
+        botScore = score
+        botBust = bust
     }
 
     /// De stem zegt de score van deze beurt en, als het kan, wie er nu op een uitgooibare rest staat.
@@ -152,16 +285,18 @@ final class SpelModel {
         let namen = spel.instellingen.spelers
         let wie = namen[oud.aanBeurt]
         let volgende = (naam: namen[nu.aanBeurt], rest: nu.rest[nu.aanBeurt])
+        let botVolgt = spel.instellingen.dartbot != nil && nu.aanBeurt == 1
         let tekst = Omroep.naBeurt(g, score: score, naam: wie, volgende: volgende,
-                                   alleen: namen.count == 1)
+                                   alleen: namen.count == 1, volgendeIsBot: botVolgt)
         stem.zeg(tekst)
     }
 
-    private func meld(_ g: Gebeurtenis) {
+    private func meld(_ g: Gebeurtenis, bot: Bool = false) {
         switch g {
         case .legGewonnen, .setGewonnen, .potjeGewonnen:
             melding = g
             meldingen += 1
+            if !bot { successen += 1 }
         case .beurt, .bust:
             break
         }

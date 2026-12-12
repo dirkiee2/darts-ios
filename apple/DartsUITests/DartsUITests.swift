@@ -290,4 +290,43 @@ final class DartsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Pijl 1 van 3"].waitForExistence(timeout: 5), "de laatste pijl is teruggedraaid")
         XCTAssertTrue(app.buttons["stop"].exists)
     }
+
+    // MARK: Dartbot
+
+    /// 1 speler plus Dartbot: jij gooit 60, de bot antwoordt vanzelf; ongedaan maken haalt allebei weg.
+    @MainActor
+    func testDartbotKort() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "leeg", "-dartsBotWacht", "300"]
+        app.launch()
+
+        app.buttons["nieuwPotje"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        app.segmentedControls["aantalSpelers"].buttons["1"].tap()
+        let tegenstander = app.segmentedControls["tegenstander"]
+        XCTAssertTrue(tegenstander.waitForExistence(timeout: 5))
+        tegenstander.buttons["Dartbot"].tap()
+        XCTAssertFalse(app.switches["doubleIn"].exists, "double-in is er niet tegen Dartbot")
+        app.buttons["start"].tap()
+
+        XCTAssertTrue(app.buttons["toetsOK"].waitForExistence(timeout: 5))
+        let jan = app.descendants(matching: .any)["kaart0"]
+        let bot = app.descendants(matching: .any)["kaart1"]
+        XCTAssertTrue(jan.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["ongedaan"].isEnabled, "nog niets om ongedaan te maken")
+
+        toets(app, "60")
+        XCTAssertTrue(jan.label.contains("441"), "Jan: \(jan.label)")
+
+        // De bot antwoordt vanzelf: zijn kaart krijgt een "vorige" beurt.
+        let antwoord = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'vorige'"), object: bot)
+        XCTAssertEqual(XCTWaiter().wait(for: [antwoord], timeout: 15), .completed, "Dartbot: \(bot.label)")
+        XCTAssertTrue(app.staticTexts["Speler 1 gooit"].waitForExistence(timeout: 5))
+
+        app.buttons["ongedaan"].tap()
+        XCTAssertTrue(jan.label.contains("501"), "Jan na ongedaan: \(jan.label)")
+        XCTAssertTrue(bot.label.contains("501"), "Dartbot na ongedaan: \(bot.label)")
+        XCTAssertFalse(bot.label.contains("vorige"))
+        XCTAssertFalse(app.buttons["ongedaan"].isEnabled)
+    }
 }

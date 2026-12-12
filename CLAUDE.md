@@ -26,10 +26,10 @@ Er is geen Mac. Alles bouwt bij GitHub:
 |---|---|
 | `Kern/Spel.swift` | Rekenkern zonder SwiftUI. `beurten` is de bron; `stand` speelt ze opnieuw af (rest, legs, sets, wie gooit, winnaar). Bust = 0 punten, 3 pijlen. Onmogelijke totalen worden geweigerd (`Invoerfout`). Wie de leg begint gaat om en om over het hele potje. |
 | `Kern/Uitgooi.swift` | Uitgooi-tips 2–170 (berekend: minste pijlen, dan voorkeur T20/T19 en D20/D16), `kanUitgooien`, `minstePijlen`, `mogelijkeTotalen`. |
-| `State/SpelModel.swift` | Cijferblok-invoer, vraag "met hoeveel pijlen uitgegooid?" (alleen als het met minder dan 3 kan), bewaart het lopende potje als JSON onder `darts.lopend`. |
+| `State/SpelModel.swift` | Cijferblok-invoer, vraag "met hoeveel pijlen uitgegooid?" (alleen als het met minder dan 3 kan), bewaart het lopende potje als JSON onder `darts.lopend`. Dartbot (speler 2 als `Instellingen.dartbot` gezet is): `botDenkt`, `botPijlen`, `wachtijd` (1,5 s; tests `.zero`), `botTaak` (wordt geannuleerd bij stoppen, ongedaan, nieuw potje, scherm weg). Ongedaan haalt jouw laatste beurt én de bot-beurt weg (`kanOngedaan`). De bot telt niet mee in de statistieken (`Uitslag.bot`). |
 | `State/Uitslag.swift` | SwiftData-model van een afgelopen potje (`Uitslag.van(spel)`), bewaard bij Revanche of Klaar. |
 | `State/Voorkeuren.swift` | Laatste 8 namen, legs, sets en aantal spelers. |
-| `State/Proef.swift` | `-dartsProef leeg|twee|een|einde`: voorbeeldpotjes in een eigen opslag (raakt echte gegevens niet). `-dartsScherm spel|nieuw|uitslagen` opent dat scherm. `-dartsLegs 1` voor de UI-test. |
+| `State/Proef.swift` | `-dartsProef leeg|twee|een|einde`: voorbeeldpotjes in een eigen opslag (raakt echte gegevens niet). `-dartsScherm spel|nieuw|uitslagen` opent dat scherm. `-dartsLegs 1` voor de UI-test. `-dartsProef bot|bot-denkt` (Dartbot-potje; de bot wacht dan een uur), `-dartsScherm nieuw-bot`, `-dartsBotWacht <ms>` (korte wachttijd voor de UI-test). |
 | `Views/StartScherm.swift` | Beginscherm: Verder spelen, Nieuw potje, laatste uitslagen. |
 | `Views/NieuwPotjeScherm.swift` | Venster: spelers, legs, sets, wie begint. |
 | `Views/SpelScherm.swift` | Spelers naast elkaar (`SpelerKaart`), invoerregel, `SnelKnoppen`, `Cijferblok`. Scherm blijft aan. |

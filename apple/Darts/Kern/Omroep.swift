@@ -3,12 +3,13 @@ import Foundation
 /// Bedenkt wat de stem na een beurt zegt. Zonder spraak zelf, zodat het op Linux te testen is.
 enum Omroep {
     static func naBeurt(_ g: Gebeurtenis, score: Int, naam: String,
-                        volgende: (naam: String, rest: Int)?, alleen: Bool) -> String {
+                        volgende: (naam: String, rest: Int)?, alleen: Bool,
+                        volgendeIsBot: Bool = false) -> String {
         switch g {
         case .beurt:
-            return deel(score: score) + rest(volgende, alleen: alleen)
+            return deel(score: score) + rest(volgende, alleen: alleen, bot: volgendeIsBot)
         case .bust:
-            return "Bust." + rest(volgende, alleen: alleen)
+            return "Bust." + rest(volgende, alleen: alleen, bot: volgendeIsBot)
         case .legGewonnen:
             return alleen ? "Uitgegooid!" : "\(naam) wint de leg."
         case .setGewonnen:
@@ -38,8 +39,9 @@ enum Omroep {
         }
     }
 
-    private static func rest(_ volgende: (naam: String, rest: Int)?, alleen: Bool) -> String {
+    private static func rest(_ volgende: (naam: String, rest: Int)?, alleen: Bool, bot: Bool) -> String {
         guard let v = volgende, Uitgooi.kanUitgooien(v.rest) else { return "" }
+        if bot { return " \(v.naam) staat op \(v.rest)." }
         return alleen ? " Je staat op \(v.rest)." : " \(v.naam), je staat op \(v.rest)."
     }
 }

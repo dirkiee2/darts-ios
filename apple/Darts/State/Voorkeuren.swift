@@ -64,6 +64,21 @@ struct Voorkeuren {
         nonmutating set { opslag.set(newValue, forKey: "darts.doubleIn") }
     }
 
+    /// Speelde je het laatst tegen Dartbot? Dan staat Nieuw potje (bij 1 speler) weer op Dartbot.
+    var dartbotAan: Bool {
+        get { opslag.bool(forKey: "darts.dartbotAan") }
+        nonmutating set { opslag.set(newValue, forKey: "darts.dartbotAan") }
+    }
+
+    /// Niveau van Dartbot, 1 tot 10 (standaard 5).
+    var dartbotNiveau: Int {
+        get {
+            let w = opslag.integer(forKey: "darts.dartbotNiveau")
+            return (1...10).contains(w) ? w : 5
+        }
+        nonmutating set { opslag.set(newValue, forKey: "darts.dartbotNiveau") }
+    }
+
     /// De stem die de score omroept (standaard aan).
     var stem: Bool {
         get { opslag.object(forKey: "darts.stem") as? Bool ?? true }

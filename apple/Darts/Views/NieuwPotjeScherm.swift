@@ -16,6 +16,8 @@ struct NieuwPotjeScherm: View {
     @State private var beginner = 0
     @State private var startScore: Int
     @State private var doubleIn: Bool
+    @State private var metBot: Bool
+    @State private var niveau: Int
 
     init(voorkeuren: Voorkeuren, start: @escaping (Instellingen) -> Void,
          startCricket: @escaping (CricketInstellingen) -> Void) {
@@ -30,6 +32,8 @@ struct NieuwPotjeScherm: View {
         _namen = State(initialValue: (0..<4).map { i in i < bekend.count ? bekend[i] : "Speler \(i + 1)" })
         _startScore = State(initialValue: voorkeuren.startScore)
         _doubleIn = State(initialValue: voorkeuren.doubleIn)
+        _metBot = State(initialValue: voorkeuren.dartbotAan)
+        _niveau = State(initialValue: voorkeuren.dartbotNiveau)
         _legs = State(initialValue: voorkeuren.legsPerSet)
         _sets = State(initialValue: voorkeuren.sets)
     }
@@ -72,19 +76,22 @@ struct NieuwPotjeScherm: View {
                     }
                 }
 
+                if botKeuze { tegenstander }
+
                 if cricket {
                     cricketPotje
                 } else {
                     x01Potje
                 }
 
-                if aantal > 1 {
+                if aantalDeelnemers > 1 {
                     Section("Wie begint") {
-                        if aantal == 2 {
+                        if aantalDeelnemers == 2 {
                             Picker("Wie begint", selection: $beginner) {
-                                ForEach(0..<2, id: \.self) { Text(naam($0)).tag($0) }
+                                ForEach(0..<2, id: \.self) { Text(deelnemer($0)).tag($0) }
                             }
                             .pickerStyle(.segmented)
+                            .accessibilityIdentifier("wieBegint")
                         } else {
                             Picker("Wie begint", selection: $beginner) {
                                 ForEach(0..<aantal, id: \.self) { Text(naam($0)).tag($0) }
@@ -94,8 +101,11 @@ struct NieuwPotjeScherm: View {
                     }
                 }
             }
-            .onChange(of: aantal) { _, nieuw in
-                if beginner >= nieuw { beginner = 0 }
+            .onChange(of: aantal) { _, _ in
+                if beginner >= aantalDeelnemers { beginner = 0 }
+            }
+            .onChange(of: metBot) { _, _ in
+                if beginner >= aantalDeelnemers { beginner = 0 }
             }
             .onChange(of: cricket) { _, metCricket in
                 // Cricket kent geen 1 speler.
@@ -116,6 +126,14 @@ struct NieuwPotjeScherm: View {
         }
     }
 
+    /// Tegen Dartbot spelen kan alleen bij X01 en 1 speler.
+    private var botKeuze: Bool { !cricket && aantal == 1 }
+
+    private var bot: Bool { botKeuze && metBot }
+
+    /// Aantal spelers aan het bord, Dartbot meegeteld.
+    private var aantalDeelnemers: Int { bot ? 2 : aantal }
+
     /// Tag van het Cricket-segment in de spelkeuze (de andere tags zijn de startscores).
     private static let cricketTag = 0
 
@@ -132,6 +150,30 @@ struct NieuwPotjeScherm: View {
             })
     }
 
+    private var tegenstander: some View {
+        Section {
+            Picker("Tegenstander", selection: $metBot) {
+                Text("Niemand").tag(false)
+                Text("Dartbot").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("tegenstander")
+            if metBot {
+                Stepper(value: $niveau, in: 1...10) {
+                    Text("Niveau \(niveau) · gem. ±\(Dartbot.verwachtGemiddelde(niveau))")
+                        .monospacedDigit()
+                }
+                .accessibilityIdentifier("botNiveau")
+            }
+        } header: {
+            Text("Tegenstander")
+        } footer: {
+            Text(metBot
+                 ? "Dartbot gooit zijn beurten zelf, na een korte pauze. Een hoger niveau gooit hoger."
+                 : "Wil je alleen oefenen of tegen de computer spelen? Kies dan Dartbot.")
+        }
+    }
+
     @ViewBuilder private var x01Potje: some View {
         Section {
             Stepper(value: $legs, in: 1...5) {
@@ -146,11 +188,13 @@ struct NieuwPotjeScherm: View {
             Text(uitleg)
         }
 
-        Section {
-            Toggle("Double-in", isOn: $doubleIn)
-                .accessibilityIdentifier("doubleIn")
-        } footer: {
-            Text("Aan: je punten tellen pas nadat je een dubbel hebt gegooid.")
+        if !bot {
+            Section {
+                Toggle("Double-in", isOn: $doubleIn)
+                    .accessibilityIdentifier("doubleIn")
+            } footer: {
+                Text("Aan: je punten tellen pas nadat je een dubbel hebt gegooid.")
+            }
         }
     }
 
@@ -176,13 +220,20 @@ struct NieuwPotjeScherm: View {
 
     private var uitleg: String {
         let legTekst = legs == 1 ? "1 leg" : "\(legs) legs"
-        let regel = doubleIn
+        let metDouble = doubleIn && !bot
+        let regel = metDouble
             ? "Iedere leg begint op \(startScore). Je begint op een dubbel en gooit uit op een dubbel."
             : "Iedere leg begint op \(startScore) en je gooit uit op een dubbel."
+        let tegen = bot ? " Je speelt tegen Dartbot." : ""
         if sets > 1 {
-            return "Wie het eerst \(sets) sets wint, wint het potje. Een set win je met \(legTekst). \(regel)"
+            return "Wie het eerst \(sets) sets wint, wint het potje. Een set win je met \(legTekst). \(regel)\(tegen)"
         }
-        return "Wie het eerst \(legTekst) wint, wint het potje. \(regel)"
+        return "Wie het eerst \(legTekst) wint, wint het potje. \(regel)\(tegen)"
+    }
+
+    /// Naam in de keuze "Wie begint": speler 2 is Dartbot als je tegen hem speelt.
+    private func deelnemer(_ i: Int) -> String {
+        bot && i == 1 ? "Dartbot" : naam(i)
     }
 
     private func naam(_ i: Int) -> String {
@@ -193,6 +244,7 @@ struct NieuwPotjeScherm: View {
     private func begin() {
         let spelers = (0..<aantal).map(naam)
         voorkeuren.onthoud(spelers)
+        if botKeuze { voorkeuren.dartbotAan = metBot }
         voorkeuren.laatsteIsCricket = cricket
         if cricket {
             voorkeuren.cricketLegs = cricketLegs
@@ -205,6 +257,13 @@ struct NieuwPotjeScherm: View {
         voorkeuren.sets = sets
         voorkeuren.aantalSpelers = aantal
         voorkeuren.startScore = startScore
+        if bot {
+            voorkeuren.dartbotNiveau = niveau
+            start(Instellingen(spelers: spelers + ["Dartbot"], legsPerSet: legs, sets: sets, beginner: beginner,
+                               startScore: startScore, doubleIn: false, dartbot: niveau))
+            dismiss()
+            return
+        }
         voorkeuren.doubleIn = doubleIn
         start(Instellingen(spelers: spelers, legsPerSet: legs, sets: sets, beginner: aantal > 1 ? beginner : 0,
                            startScore: startScore, doubleIn: doubleIn))

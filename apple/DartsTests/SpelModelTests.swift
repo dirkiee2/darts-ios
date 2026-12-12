@@ -90,4 +90,189 @@ final class SpelModelTests: XCTestCase {
         XCTAssertEqual(u.standTekst, "1–0")
         XCTAssertEqual(u.honderdTachtigs, [2, 0])
     }
+
+    // MARK: Dartbot
+
+    private func botSpel(beginner: Int = 0, legs: Int = 3) -> Spel {
+        Spel(Instellingen(spelers: ["Jan", "Dartbot"], legsPerSet: legs, beginner: beginner, dartbot: 5))
+    }
+
+    /// Een model waarin de bot meteen (zonder wachttijd) gooit.
+    private func botModel(_ spel: Spel? = nil, wachtijd: Duration = .zero) -> SpelModel {
+        let model = SpelModel(opslag: opslag, wachtijd: wachtijd)
+        if let spel { model.zet(spel) }
+        return model
+    }
+
+    func testBotGooitNaMens() async {
+        let model = botModel(botSpel())
+        model.snel(60)
+        XCTAssertTrue(model.botDenkt)
+        XCTAssertEqual(model.spel?.beurten.count, 1)
+        await model.botTaak?.value
+        XCTAssertFalse(model.botDenkt)
+        XCTAssertEqual(model.spel?.beurten.count, 2)
+        XCTAssertEqual(model.spel?.beurten.last?.speler, 1)
+        XCTAssertEqual(model.spel?.stand.aanBeurt, 0)
+        XCTAssertNotNil(model.botPijlen)
+        XCTAssertEqual(model.spel?.stand.rest[1], 501 - (model.spel?.beurten.last?.score ?? 0))
+    }
+
+    func testInvoerUitTijdensBotDenkt() {
+        let model = botModel(botSpel(), wachtijd: .seconds(3600))
+        model.snel(60)
+        XCTAssertTrue(model.botDenkt)
+        model.tik(5)
+        model.snel(100)
+        model.bevestig()
+        XCTAssertEqual(model.invoer, "")
+        XCTAssertEqual(model.spel?.beurten.count, 1)
+        model.stop()
+    }
+
+    func testOngedaanHaaltBeideWeg() async {
+        let model = botModel(botSpel())
+        model.snel(60)
+        await model.botTaak?.value
+        model.snel(45)
+        await model.botTaak?.value
+        XCTAssertEqual(model.spel?.beurten.count, 4)
+        model.ongedaan()
+        XCTAssertEqual(model.spel?.beurten.count, 2)
+        XCTAssertEqual(model.spel?.stand.aanBeurt, 0)
+        XCTAssertFalse(model.botDenkt)
+        XCTAssertNil(model.botTaak)
+    }
+
+    func testOngedaanTijdensBotDenktAnnuleertDeBot() async {
+        let model = botModel(botSpel(), wachtijd: .seconds(3600))
+        model.snel(60)
+        XCTAssertTrue(model.botDenkt)
+        model.ongedaan()
+        XCTAssertFalse(model.botDenkt)
+        XCTAssertNil(model.botTaak)
+        XCTAssertEqual(model.spel?.beurten.count, 0)
+        XCTAssertEqual(model.spel?.stand.aanBeurt, 0)
+        XCTAssertFalse(model.kanOngedaan)
+    }
+
+    func testBotBegint() async {
+        let model = botModel(botSpel(beginner: 1))
+        XCTAssertTrue(model.botDenkt)
+        XCTAssertFalse(model.kanOngedaan, "jij hebt nog niet gegooid")
+        await model.botTaak?.value
+        XCTAssertEqual(model.spel?.beurten.count, 1)
+        XCTAssertEqual(model.spel?.beurten.first?.speler, 1)
+        XCTAssertEqual(model.spel?.stand.aanBeurt, 0)
+        XCTAssertFalse(model.kanOngedaan, "alleen de bot heeft gegooid")
+        model.ongedaan()
+        XCTAssertEqual(model.spel?.beurten.count, 1)
+    }
+
+    /// Jij wint de leg, de bot begint de volgende en gooit; ongedaan maken geeft je de winnende beurt terug.
+    func testOngedaanOverLegGrens() async throws {
+        var spel = botSpel(legs: 2)
+        for score in [180, 0, 180, 0, 141] { try spel.gooi(score) }
+        XCTAssertEqual(spel.stand.aanBeurt, 1)
+        let model = botModel(spel)
+        XCTAssertTrue(model.botDenkt)
+        await model.botTaak?.value
+        XCTAssertEqual(model.spel?.beurten.count, 6)
+        model.ongedaan()
+        XCTAssertEqual(model.spel?.beurten.count, 4)
+        XCTAssertEqual(model.spel?.stand.aanBeurt, 0)
+        XCTAssertEqual(model.spel?.stand.rest, [141, 501])
+        XCTAssertEqual(model.spel?.stand.legsTotaal, [0, 0])
+    }
+
+    func testOngedaanOverLegGrensTerwijlBotDenkt() async throws {
+        var spel = botSpel(legs: 2)
+        for score in [180, 0, 180, 0, 141] { try spel.gooi(score) }
+        let model = botModel(spel, wachtijd: .seconds(3600))
+        XCTAssertTrue(model.botDenkt)
+        model.ongedaan()
+        XCTAssertFalse(model.botDenkt)
+        XCTAssertEqual(model.spel?.stand.rest, [141, 501])
+        XCTAssertEqual(model.spel?.stand.aanBeurt, 0)
+    }
+
+    /// Na een herstart staat de bot nog aan de beurt: hij gooit dan alsnog.
+    func testBotGooitNaHerstart() async {
+        let eerste = botModel(botSpel(beginner: 1), wachtijd: .seconds(3600))
+        eerste.pauzeBot()
+        let terug = SpelModel(opslag: opslag, wachtijd: .zero)
+        XCTAssertEqual(terug.spel?.instellingen.dartbot, 5)
+        XCTAssertTrue(terug.botDenkt)
+        await terug.botTaak?.value
+        XCTAssertEqual(terug.spel?.beurten.count, 1)
+        XCTAssertEqual(terug.spel?.stand.aanBeurt, 0)
+    }
+
+    func testStopAnnuleertDeBot() async {
+        let model = botModel(botSpel(beginner: 1), wachtijd: .milliseconds(50))
+        XCTAssertTrue(model.botDenkt)
+        model.stop()
+        XCTAssertNil(model.botTaak)
+        XCTAssertFalse(model.botDenkt)
+        try? await Task.sleep(for: .milliseconds(150))
+        XCTAssertNil(model.spel)
+        XCTAssertNil(model.botPijlen)
+    }
+
+    func testNieuwPotjeVervangtLopendeBotBeurt() async {
+        let model = botModel(botSpel(beginner: 1), wachtijd: .milliseconds(50))
+        model.zet(Spel(Instellingen(spelers: ["Jan", "Piet"])))
+        XCTAssertFalse(model.botDenkt)
+        try? await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(model.spel?.beurten.count, 0)
+    }
+
+    func testRevancheHoudtHetNiveau() async throws {
+        var spel = botSpel(legs: 1)
+        for score in [180, 0, 180, 0, 141] { try spel.gooi(score) }
+        let model = botModel(spel)
+        model.revanche()
+        XCTAssertEqual(model.spel?.instellingen.dartbot, 5)
+        XCTAssertEqual(model.spel?.instellingen.beginner, 1)
+        XCTAssertTrue(model.botDenkt, "de bot begint de revanche")
+        model.stop()
+    }
+
+    func testBotGooitNooitTweeKeerInEenBeurt() async {
+        let model = botModel(botSpel(beginner: 1))
+        await model.botTaak?.value
+        await model.botTaak?.value
+        XCTAssertEqual(model.spel?.beurten.count, 1)
+    }
+
+    func testUitslagMetBotTeltNiet() throws {
+        var spel = botSpel(legs: 1)
+        for score in [180, 0, 180, 0, 141] { try spel.gooi(score) }
+        let u = try XCTUnwrap(Uitslag.van(spel))
+        XCTAssertEqual(u.bot, 5)
+        XCTAssertEqual(Statistiek.namen([u]), ["Jan"])
+        XCTAssertEqual(Statistiek.speler("Dartbot", [u]).potjes, 0)
+        let jan = Statistiek.speler("Jan", [u])
+        XCTAssertEqual(jan.potjes, 1)
+        XCTAssertEqual(jan.gewonnen, 1)
+        XCTAssertEqual(jan.honderdTachtigs, 2)
+    }
+
+    func testUitslagZonderBotHeeftGeenNiveau() throws {
+        var spel = Spel(Instellingen(spelers: ["Jan", "Piet"], legsPerSet: 1))
+        for score in [180, 0, 180, 0, 141] { try spel.gooi(score) }
+        XCTAssertNil(try XCTUnwrap(Uitslag.van(spel)).bot)
+    }
+
+    func testDartbotVoorkeuren() {
+        let v = Voorkeuren(opslag: opslag)
+        XCTAssertEqual(v.dartbotNiveau, 5)
+        XCTAssertFalse(v.dartbotAan)
+        v.dartbotNiveau = 8
+        XCTAssertEqual(Voorkeuren(opslag: opslag).dartbotNiveau, 8)
+        v.dartbotNiveau = 40
+        XCTAssertEqual(v.dartbotNiveau, 5, "buiten 1 tot 10 valt terug op 5")
+        v.onthoud(["Jan"])
+        XCTAssertFalse(v.namen.contains("Dartbot"))
+    }
 }

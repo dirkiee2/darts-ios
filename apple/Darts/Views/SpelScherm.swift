@@ -22,8 +22,14 @@ struct SpelScherm: View {
                 Color.clear.dartsAchtergrond()
             }
         }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            model.hervatBot()
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            model.pauzeBot()
+        }
         .onChange(of: model.bezig) { _, bezig in
             if !bezig { dismiss() }
         }
@@ -44,11 +50,16 @@ struct SpelScherm: View {
             }
             invoerRegel(naam: spel.instellingen.spelers[stand.aanBeurt])
             SnelKnoppen { model.snel($0) }
+                .disabled(model.botDenkt)
+                .opacity(model.botDenkt ? 0.4 : 1)
             Cijferblok(okLabel: model.invoer.isEmpty ? "0" : "OK",
                        tik: { model.tik($0) },
                        wis: { model.wis() },
                        ok: { model.bevestig() })
+                .disabled(model.botDenkt)
+                .opacity(model.botDenkt ? 0.4 : 1)
         }
+        .animation(.easeOut(duration: 0.2), value: model.botDenkt)
         .padding(.horizontal)
         .padding(.bottom, 8)
         .dartsAchtergrond()
@@ -68,7 +79,7 @@ struct SpelScherm: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Ongedaan maken", systemImage: "arrow.uturn.backward") { model.ongedaan() }
-                    .disabled(spel.beurten.isEmpty)
+                    .disabled(!model.kanOngedaan)
                     .accessibilityIdentifier("ongedaan")
             }
         }
@@ -119,14 +130,14 @@ struct SpelScherm: View {
             }
         }
         .sensoryFeedback(.error, trigger: model.fouten)
-        .sensoryFeedback(.success, trigger: model.meldingen)
+        .sensoryFeedback(.success, trigger: model.successen)
         .sensoryFeedback(.selection, trigger: model.invoer)
         .onChange(of: model.meldingen) { _, _ in toonMelding(spel) }
         .onChange(of: model.fouten) { _, _ in toonFout() }
     }
 
     /// Eén kaart; bij 3 of 4 spelers kleiner (compact).
-    private func kaart(_ spel: Spel, _ stand: Stand, _ i: Int, metSets: Bool, compact: Bool) -> SpelerKaart {
+    private func kaart(_ spel: Spel, _ stand: Stand, _ i: Int, metSets: Bool, compact: Bool) -> some View {
         SpelerKaart(naam: spel.instellingen.spelers[i],
                     rest: stand.rest[i],
                     standTekst: Opmaak.legsEnSets(legs: stand.legs[i], sets: stand.sets[i], metSets: metSets),
@@ -135,7 +146,18 @@ struct SpelScherm: View {
                     aanBeurt: i == stand.aanBeurt && stand.winnaar == nil,
                     smal: spel.aantal > 1,
                     isIn: i < stand.isIn.count ? stand.isIn[i] : true,
-                    compact: compact)
+                    compact: compact,
+                    bot: botStatus(spel, i))
+            .accessibilityIdentifier("kaart\(i)")
+    }
+
+    /// Wat de kaart van Dartbot onder de rest laat zien; `nil` voor een gewone speler.
+    private func botStatus(_ spel: Spel, _ i: Int) -> BotStatus? {
+        guard spel.instellingen.dartbot != nil, i == 1 else { return nil }
+        if let pijlen = model.botPijlen {
+            return .pijlen(pijlen, score: model.botScore, bust: model.botBust)
+        }
+        return model.botDenkt ? .denkt : .leeg
     }
 
     /// 2 kolommen; bij 3 spelers twee boven en één onder.
@@ -250,6 +272,8 @@ struct SpelerKaart: View {
     var isIn: Bool = true
     /// Kleinere kaart voor 3 of 4 spelers.
     var compact: Bool = false
+    /// Alleen voor Dartbot: zijn laatste pijlen of "Dartbot gooit…" in plaats van de uitgooi-tip.
+    var bot: BotStatus?
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 2 : 6) {
@@ -274,7 +298,7 @@ struct SpelerKaart: View {
                 .animation(.snappy, value: rest)
                 .frame(maxWidth: .infinity, alignment: .leading)
             gemiddeldeRegel
-            if !compact || aanBeurt { tip }
+            if let bot { botRegel(bot) } else if !compact || aanBeurt { tip }
         }
         .padding(compact ? 12 : 16)
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -307,6 +331,33 @@ struct SpelerKaart: View {
         .lineLimit(1)
     }
 
+    @ViewBuilder private func botRegel(_ status: BotStatus) -> some View {
+        switch status {
+        case .denkt:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Dartbot gooit…")
+            }
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.vertical, 4)
+            .lineLimit(1)
+        case .pijlen(let pijlen, let score, let bust):
+            Text(BotStatus.tekst(pijlen, score: score, bust: bust))
+                .font(.callout.weight(.semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Color.accentColor.opacity(0.15), in: Capsule())
+                .foregroundStyle(Color.accentColor)
+        case .leeg:
+            // Houdt de hoogte gelijk, zodat de kaart niet verspringt.
+            Text(" ").font(.callout.weight(.semibold)).padding(.vertical, 4)
+        }
+    }
+
     @ViewBuilder private var tip: some View {
         let route = isIn ? Uitgooi.route(rest) : nil
         let tekst = isIn ? (route?.joined(separator: " ") ?? "–") : "Nog niet in"
@@ -321,6 +372,18 @@ struct SpelerKaart: View {
             .foregroundStyle(Color.accentColor)
             .opacity(isIn && route == nil ? 0 : 1)
             .accessibilityLabel(isIn ? (route == nil ? "" : "Uitgooi: \(route!.joined(separator: ", "))") : "Nog niet in")
+    }
+}
+
+/// Wat de kaart van Dartbot laat zien.
+enum BotStatus: Equatable {
+    case denkt
+    case pijlen([String], score: Int, bust: Bool)
+    case leeg
+
+    /// "T20 · 20 · 5 = 85", of "20 · 20 · 20 = bust".
+    static func tekst(_ pijlen: [String], score: Int, bust: Bool) -> String {
+        pijlen.joined(separator: " · ") + " = " + (bust ? "bust" : "\(score)")
     }
 }
 

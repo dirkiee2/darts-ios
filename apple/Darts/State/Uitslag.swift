@@ -31,6 +31,8 @@ final class Uitslag {
     // "x01" of "cricket". Oude uitslagen zijn allemaal X01; bij Cricket zijn de X01-cijfers nullen.
     var soort: String = "x01"
     var marksPerRonde: [Double] = []
+    // Niveau van Dartbot als speler 2 de computer was; anders nil (ook bij oude uitslagen).
+    var bot: Int? = nil
 
     init(datum: Date, namen: [String], winnaar: Int, sets: [Int], legs: [Int], gemiddeldes: [Double],
          hoogste: [Int], honderdTachtigs: [Int], hoogsteUitgooi: [Int], setsNodig: Int, legsPerSet: Int,
@@ -73,6 +75,7 @@ final class Uitslag {
         u.uitgooiBenut = kansen.map(\.benut)
         u.toernooiID = toernooi
         u.toernooiWedstrijd = wedstrijd
+        u.bot = spel.instellingen.dartbot
         return u
     }
 

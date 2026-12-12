@@ -17,7 +17,14 @@ struct DartsApp: App {
             let toernooiModel = ToernooiModel(opslag: opslag)
             if let t = Proef.toernooi(modus) { toernooiModel.begin(t) }
             _toernooiModel = State(initialValue: toernooiModel)
+            if Proef.isBotModus(modus) {
+                model.wachtijd = .seconds(3600)
+                model.zichttijd = .seconds(3600)
+            }
+            let botWacht = UserDefaults.standard.integer(forKey: "dartsBotWacht")
+            if botWacht > 0 { model.wachtijd = .milliseconds(botWacht) }
             model.zet(Proef.spel(modus))
+            if modus == "bot" { model.toonBotBeurt(pijlen: Proef.botBeurt, score: 85) }
             _model = State(initialValue: model)
             let cricketModel = CricketModel(opslag: opslag)
             cricketModel.zet(Proef.cricket(modus))

@@ -34,8 +34,8 @@ enum Statistiek {
         naam.trimmingCharacters(in: .whitespaces).lowercased()
     }
 
-    /// Telt deze speler in dit potje mee? Nu altijd; later valt de dartbot hier af.
-    static func telt(_ u: Uitslag, _ i: Int) -> Bool { true }
+    /// Telt deze speler in dit potje mee? Alleen Dartbot (speler 2 in een potje met een bot) telt niet mee.
+    static func telt(_ u: Uitslag, _ i: Int) -> Bool { !(u.bot != nil && i == 1) }
 
     /// Alle namen, de spelling van de nieuwste uitslag, meeste potjes eerst.
     static func namen(_ uitslagen: [Uitslag]) -> [String] {

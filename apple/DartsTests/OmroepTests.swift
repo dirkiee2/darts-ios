@@ -51,4 +51,14 @@ final class OmroepTests: XCTestCase {
         XCTAssertEqual(Omroep.cricket(.potjeGewonnen(0), namen: namen), "Jan wint het potje.")
         XCTAssertNil(Omroep.cricket(.potjeGewonnen(5), namen: namen), "onbekende speler: liever stil dan crashen")
     }
+
+    func testBotZegtGeenJe() {
+        let bot = (naam: "Dartbot", rest: 100)
+        XCTAssertEqual(Omroep.naBeurt(.beurt, score: 85, naam: "Jan", volgende: bot, alleen: false, volgendeIsBot: true),
+                       "85. Dartbot staat op 100.")
+        XCTAssertEqual(Omroep.naBeurt(.bust, score: 0, naam: "Jan", volgende: bot, alleen: false, volgendeIsBot: true),
+                       "Bust. Dartbot staat op 100.")
+        XCTAssertEqual(Omroep.naBeurt(.legGewonnen(1), score: 40, naam: "Dartbot", volgende: nil, alleen: false),
+                       "Dartbot wint de leg.")
+    }
 }

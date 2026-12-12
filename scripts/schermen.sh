@@ -83,3 +83,7 @@ shot 9g-uitslag-cricket light -dartsProef twee -dartsScherm uitslag-cricket
 shot 9h-start-cricket light -dartsProef cricket
 shot 9i-statistieken-cricket light -dartsProef twee -dartsScherm statistieken-cricket
 shot 9j-cricket-treble light -dartsProef cricket -dartsScherm cricket -dartsKeer 3
+shot 2-nieuw-bot light -dartsProef leeg -dartsScherm nieuw-bot
+shot 3f-spel-bot light -dartsProef bot -dartsScherm spel
+shot 3g-spel-bot-denkt light -dartsProef bot-denkt -dartsScherm spel
+shot 3h-spel-bot-donker dark -dartsProef bot -dartsScherm spel

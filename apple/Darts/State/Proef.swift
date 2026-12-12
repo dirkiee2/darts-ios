@@ -23,6 +23,12 @@ enum Proef {
             v.laatsteIsCricket = true
             v.cricketLegs = 3
         }
+        if UserDefaults.standard.string(forKey: "dartsScherm") == "nieuw-bot" {
+            let v = Voorkeuren(opslag: d)
+            v.onthoud(["Jan"])
+            v.aantalSpelers = 1
+            v.dartbotAan = true
+        }
         if modus?.hasPrefix("toernooi") == true {
             Voorkeuren(opslag: d).onthoud(["Jan", "Piet", "Klaas", "Mark", "Kees", "Bartholomeus"])
         }
@@ -44,6 +50,14 @@ enum Proef {
             var s = Spel(Instellingen(spelers: ["Jan", "Bartholomeus", "Klaas", "Mark"], legsPerSet: 3, sets: 1, beginner: 0))
             speel(&s, [100, 60, 180, 45, 85, 140, 140, 81, 60, 41, 141, 100, 100, 85]) // Klaas gooit
             return s
+        case "bot": // Jan aan de beurt; Dartbot gooide net T20 · 20 · 5 (zie `botBeurt`)
+            var s = Spel(Instellingen(spelers: ["Jan", "Dartbot"], legsPerSet: 3, sets: 1, beginner: 0, dartbot: 5))
+            speel(&s, [100, 85, 60, 85])
+            return s
+        case "bot-denkt": // Dartbot is aan de beurt en denkt (de wachttijd is hier een uur)
+            var s = Spel(Instellingen(spelers: ["Jan", "Dartbot"], legsPerSet: 3, sets: 1, beginner: 0, dartbot: 5))
+            speel(&s, [100, 85, 60])
+            return s
         case "einde":
             var s = Spel(Instellingen(spelers: ["Jan", "Piet"], legsPerSet: 1, sets: 1))
             speel(&s, [180, 100, 180, 60, 141])
@@ -56,6 +70,12 @@ enum Proef {
             return nil
         }
     }
+
+    /// `bot` en `bot-denkt` kijken niet naar de klok: Dartbot wacht een uur, zodat de schermafbeelding niet verandert.
+    static func isBotModus(_ modus: String) -> Bool { modus == "bot" || modus == "bot-denkt" }
+
+    /// De pijlen die bij de proefstand `bot` op de kaart van Dartbot staan (samen 85).
+    static let botBeurt = ["T20", "20", "5"]
 
     // MARK: Cricket
 

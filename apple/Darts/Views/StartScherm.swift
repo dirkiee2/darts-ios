@@ -180,14 +180,14 @@ struct StartScherm: View {
         }
     }
 
-    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|cricket|nieuw|nieuw-cricket|uitslag-cricket|uitslagen|statistieken|statistieken-cricket|toernooi|toernooinieuw|toernooieinde|oefenen|oefen-bobs27|oefen-shanghai|oefen-halveit`.
+    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|cricket|nieuw|nieuw-bot|nieuw-cricket|uitslag-cricket|uitslagen|statistieken|statistieken-cricket|toernooi|toernooinieuw|toernooieinde|oefenen|oefen-bobs27|oefen-shanghai|oefen-halveit`.
     private func opstartScherm() {
         switch UserDefaults.standard.string(forKey: "dartsScherm") {
         case "spel": toonSpel = model.spel != nil
         case "cricket": toonCricket = cricketModel.bezig
         case "nieuw-cricket": toonNieuw = true
         case "uitslag-cricket": toonProefUitslag = true
-        case "nieuw": toonNieuw = true
+        case "nieuw", "nieuw-bot": toonNieuw = true
         case "uitslagen": toonUitslagen = true
         case "statistieken": toonStatistieken = true
         case "toernooi": toonToernooi = toernooiModel.toernooi != nil
