@@ -65,7 +65,7 @@ final class SpelCijfersTests: XCTestCase {
     func testUitgooiKansenDoubleIn() throws {
         var s = een(doubleIn: true)
         try s.gooi(0)
-        try s.gooi(180)
+        try s.gooi(40) // in met D20: rest 461
         let k = s.uitgooiKansen(0)
         XCTAssertEqual(k.kansen, 0)
         XCTAssertEqual(k.benut, 0)

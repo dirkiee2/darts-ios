@@ -168,9 +168,28 @@ final class SpelTests: XCTestCase {
         XCTAssertEqual(spel.stand.rest, [461])
     }
 
+    func testDoubleInWeigertOnmogelijkeEersteBeurt() throws {
+        var spel = Spel(Instellingen(spelers: ["A"], doubleIn: true))
+        for score in [1, 159, 162, 165, 168, 171, 174, 177, 180] {
+            XCTAssertThrowsError(try spel.gooi(score)) { XCTAssertEqual($0 as? Invoerfout, .onmogelijk) }
+        }
+        XCTAssertTrue(spel.beurten.isEmpty)
+        XCTAssertEqual(spel.stand.isIn, [false])
+        for score in [0, 2, 50, 160, 170] {
+            var vers = Spel(Instellingen(spelers: ["A"], doubleIn: true))
+            XCTAssertNoThrow(try vers.gooi(score))
+        }
+    }
+
+    func testDoubleInOnmogelijkeTotalenGeldenNietAlsJeErInZit() throws {
+        var spel = Spel(Instellingen(spelers: ["A"], doubleIn: true))
+        try spel.gooi(40)
+        XCTAssertNoThrow(try spel.gooi(180))
+    }
+
     func testDoubleInResetPerLeg() throws {
         var spel = Spel(Instellingen(spelers: ["A", "B"], legsPerSet: 2, doubleIn: true))
-        _ = try legVoorAanBeurt(&spel)
+        for score in [40, 0, 180, 0, 180, 0, 101] { try spel.gooi(score) }
         XCTAssertEqual(spel.stand.legs, [1, 0])
         XCTAssertEqual(spel.stand.isIn, [false, false])
     }

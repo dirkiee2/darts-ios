@@ -86,4 +86,15 @@ enum Uitgooi {
         for a in waarden { for b in waarden { for c in waarden { s.insert(a + b + c) } } }
         return s
     }()
+
+    /// Totalen die kunnen als je nog niet "in" bent (double-in): de eerste pijl die scoort is een dubbel of de Bull,
+    /// daarna nog hooguit twee pijlen. 0 hoort er ook bij (de dubbel gemist).
+    static let mogelijkeDoubleInTotalen: Set<Int> = {
+        let open = Set([0] + allePijlen.map(\.waarde))
+        var s: Set<Int> = [0]
+        for d in allePijlen where d.isDubbel {
+            for a in open { for b in open { s.insert(d.waarde + a + b) } }
+        }
+        return s
+    }()
 }

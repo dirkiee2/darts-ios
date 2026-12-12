@@ -140,6 +140,8 @@ struct Spel: Codable, Equatable, Sendable {
         guard score <= 180 else { throw Invoerfout.teHoog }
         guard score >= 0, Spel.mogelijk(score) else { throw Invoerfout.onmogelijk }
         let wie = s.aanBeurt
+        // Nog niet "in" (double-in): alleen totalen die met een dubbel of de Bull als eerste pijl kunnen.
+        if !s.isIn[wie], !Uitgooi.mogelijkeDoubleInTotalen.contains(score) { throw Invoerfout.onmogelijk }
         let rest = s.rest[wie]
         let na = rest - score
         if na == 0 {
