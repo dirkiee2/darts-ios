@@ -355,7 +355,7 @@ struct SpelerKaart: View {
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .overlay(Capsule().strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1))
+                .overlay { Capsule().strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1) }
                 .foregroundStyle(.secondary)
                 .accessibilityLabel("Dartbot gooide \(pijlen.joined(separator: ", ")): \(bust ? "bust" : "\(score)")")
         case .leeg:

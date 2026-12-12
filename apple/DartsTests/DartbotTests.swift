@@ -10,7 +10,7 @@ final class DartbotTests: XCTestCase {
 
     /// Gemiddelde = punten / pijlen × 3; een bust telt als 3 pijlen en 0 punten.
     func testGemiddeldePerNiveau() {
-        for niveau in [1, 3, 5, 7, 10] {
+        for niveau in 1...10 {
             var rng = VasteToeval(zaad: 42)
             let bot = Dartbot(niveau: niveau)
             var punten = 0
@@ -26,7 +26,6 @@ final class DartbotTests: XCTestCase {
             }
             let gemiddelde = Double(punten) / Double(pijlen) * 3
             let verwacht = Double(Dartbot.verwachtGemiddelde(niveau))
-            print("dartbot niveau \(niveau): gemiddelde \(gemiddelde), verwacht \(verwacht)")
             XCTAssertEqual(gemiddelde, verwacht, accuracy: 5, "niveau \(niveau)")
         }
     }

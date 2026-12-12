@@ -52,8 +52,8 @@ struct Dartbot: Sendable {
         var over = rest
         var pijlen: [String] = []
         var totaal = 0
-        for gooi in 0..<3 {
-            let doel = Self.doel(rest: over, pijlenOver: 3 - gooi)
+        for _ in 0..<3 {
+            let doel = Self.doel(rest: over)
             let (tekst, waarde, isDubbel) = Self.gooi(doel: doel, kansen: kansen, rng: &rng)
             pijlen.append(tekst)
             let nieuw = over - waarde
@@ -68,7 +68,7 @@ struct Dartbot: Sendable {
     }
 
     /// Het doel voor de volgende pijl, als tekst zoals in `Uitgooi`.
-    private static func doel(rest: Int, pijlenOver: Int) -> String {
+    private static func doel(rest: Int) -> String {
         // Is er een route, dan gaat de eerste pijl daarvan voor (ook als er te weinig pijlen voor zijn).
         if rest <= 170, let route = Uitgooi.route(rest), let eerste = route.first { return eerste }
         // Geen route en laag: een enkel dat een even rest van hooguit 40 overlaat.

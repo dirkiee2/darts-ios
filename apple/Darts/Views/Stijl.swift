@@ -217,6 +217,7 @@ struct CijferKaart: View {
                     let waarden = smal ? (rij.kortWaarden ?? rij.waarden) : rij.waarden
                     ForEach(waarden.indices, id: \.self) { i in
                         Text(waarden[i]).monospacedDigit().fontWeight(.semibold)
+                            .lineLimit(1).minimumScaleFactor(0.7)
                             .gridColumnAlignment(.trailing)
                     }
                 }
