@@ -36,6 +36,20 @@ final class UitslagTests: XCTestCase {
         XCTAssertEqual(Opmaak.besteLeg(0), "–")
     }
 
+    func testGetallenEnDatumsAltijdNederlands() throws {
+        XCTAssertEqual(Opmaak.gemiddelde(100.2), "100,2")
+        XCTAssertEqual(Opmaak.gemiddelde(0), "0,0")
+        XCTAssertEqual(Opmaak.marks(6.25), Opmaak.decimaal(6.25))
+        var delen = DateComponents()
+        delen.year = 2026; delen.month = 11; delen.day = 30; delen.hour = 0; delen.minute = 53
+        let datum = try XCTUnwrap(Calendar.current.date(from: delen))
+        let tekst = Opmaak.datumTijd(datum)
+        XCTAssertTrue(tekst.contains("00:53"), tekst)
+        XCTAssertTrue(tekst.contains("nov"), tekst)
+        XCTAssertFalse(tekst.uppercased().contains("AM"), tekst)
+        XCTAssertFalse(tekst.uppercased().contains("PM"), tekst)
+    }
+
     func testLijstVerbergtAlleenPotjesVanBekendeToernooien() throws {
         func potje(_ dag: Double, toernooi: UUID?) -> Uitslag {
             let u = Uitslag(datum: Date(timeIntervalSince1970: dag), namen: ["Jan", "Piet"], winnaar: 0,

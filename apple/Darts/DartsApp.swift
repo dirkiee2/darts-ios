@@ -66,6 +66,7 @@ struct DartsApp: App {
                 .environment(model)
                 .environment(cricketModel)
                 .environment(toernooiModel)
+                .environment(\.locale, Opmaak.nl)
         }
         .modelContainer(container)
     }

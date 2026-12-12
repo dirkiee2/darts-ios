@@ -117,7 +117,7 @@ struct ToernooiRij: View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
                 Text(titel).font(.body.weight(.semibold)).foregroundStyle(.primary)
-                Text(toernooi.datum.formatted(date: .abbreviated, time: .shortened))
+                Text(Opmaak.datumTijd(toernooi.datum))
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Spacer()
@@ -139,7 +139,7 @@ struct UitslagRij: View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
                 Text(titel).font(.body.weight(.semibold)).foregroundStyle(.primary)
-                Text(uitslag.datum.formatted(date: .abbreviated, time: .shortened))
+                Text(Opmaak.datumTijd(uitslag.datum))
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Spacer()
@@ -181,7 +181,7 @@ struct UitslagDetail: View {
             .padding()
         }
         .dartsAchtergrond()
-        .navigationTitle(uitslag.datum.formatted(date: .abbreviated, time: .omitted))
+        .navigationTitle(Opmaak.datum(uitslag.datum))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -221,7 +221,7 @@ struct ToernooiDetail: View {
             .padding()
         }
         .dartsAchtergrond()
-        .navigationTitle(toernooi.datum.formatted(date: .abbreviated, time: .omitted))
+        .navigationTitle(Opmaak.datum(toernooi.datum))
         .navigationBarTitleDisplayMode(.inline)
     }
 

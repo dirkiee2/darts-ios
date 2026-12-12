@@ -50,8 +50,26 @@ struct DrukStijl: ButtonStyle {
 }
 
 enum Opmaak {
+    /// De app is alleen Nederlands: getallen en datums altijd in het Nederlands, wat de regio van de telefoon ook is.
+    static let nl = Locale(identifier: "nl_NL")
+
+    /// Eén cijfer achter de komma: "100,2".
+    static func decimaal(_ g: Double) -> String {
+        g.formatted(.number.precision(.fractionLength(1)).locale(nl))
+    }
+
     static func gemiddelde(_ g: Double) -> String {
-        g.formatted(.number.precision(.fractionLength(1)))
+        decimaal(g)
+    }
+
+    /// "30 nov 2026, 00:53" (24 uur).
+    static func datumTijd(_ d: Date) -> String {
+        d.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: nl))
+    }
+
+    /// "30 nov 2026".
+    static func datum(_ d: Date) -> String {
+        d.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: nl))
     }
 
     /// "9 pijlen"; "–" als er geen leg gewonnen is.
@@ -83,7 +101,7 @@ enum Opmaak {
 
     /// Marks per ronde met een komma: "2,4".
     static func marks(_ m: Double) -> String {
-        String(format: "%.1f", m).replacingOccurrences(of: ".", with: ",")
+        decimaal(m)
     }
 
     /// Eén Cricket-pijl kort: "T20", "D16", "19", "Bull", "D-Bull" of "mis".
