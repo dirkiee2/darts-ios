@@ -8,7 +8,6 @@ struct ToernooiScherm: View {
     @Environment(CricketModel.self) private var cricket
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @Query private var uitslagen: [Uitslag]
 
     /// Opent het spelscherm (staat op het beginscherm).
     let openSpel: () -> Void
@@ -186,6 +185,7 @@ struct ToernooiScherm: View {
     private func voerUit(_ a: Aanvraag) {
         switch a {
         case .start(let id, let beginner):
+            Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel, context: context)
             guard let t = toernooiModel.toernooi else { return }
             cricket.stop()
             model.start(t.instellingen(id, beginner: beginner), toernooiWedstrijd: id)
@@ -197,9 +197,9 @@ struct ToernooiScherm: View {
 
     /// Haalt het potje terug uit de uitslagen en zet het weer open op het moment waarop het eindigde.
     private func heropen(_ id: Int) {
-        guard let t = toernooiModel.toernooi, let spel = toernooiModel.heropen(id) else { return }
-        for u in uitslagen where u.toernooiID == t.id && u.toernooiWedstrijd == id { context.delete(u) }
-        try? context.save()
+        Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel, context: context)
+        guard let spel = toernooiModel.heropen(id) else { return }
+        // De bewaarde uitslag blijft staan tot het potje opnieuw is uitgespeeld (zie SpelScherm.terugNaarToernooi).
         cricket.stop()
         model.zet(spel, toernooiWedstrijd: id)
         openSpel()

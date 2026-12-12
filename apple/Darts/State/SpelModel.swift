@@ -74,6 +74,7 @@ final class SpelModel {
     /// Zet een nieuw open potje (of wist het met nil). Dit begint steeds een nieuw potje: voor een
     /// toernooipotje, ook als je een wedstrijd heropent, moet `toernooiWedstrijd` opnieuw meegegeven worden.
     func zet(_ nieuw: Spel?, toernooiWedstrijd: Int? = nil) {
+        stem?.stil()
         stopBot()
         botPijlen = nil
         spel = nieuw

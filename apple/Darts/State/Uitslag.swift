@@ -94,6 +94,17 @@ final class Uitslag {
         return u
     }
 
+    /// Bewaart een afgerond toernooipotje. Een eerdere uitslag van dezelfde wedstrijd (na "Uitslag aanpassen")
+    /// verdwijnt pas nu, vlak voor de nieuwe erbij komt; zo staat een wedstrijd nooit dubbel in de opslag.
+    @MainActor
+    static func bewaarToernooipotje(_ spel: Spel, toernooi: UUID, wedstrijd: Int, in context: ModelContext) {
+        guard let nieuw = Uitslag.van(spel, toernooi: toernooi, wedstrijd: wedstrijd) else { return }
+        let bestaand = (try? context.fetch(FetchDescriptor<Uitslag>())) ?? []
+        for u in bestaand where u.toernooiID == toernooi && u.toernooiWedstrijd == wedstrijd { context.delete(u) }
+        context.insert(nieuw)
+        try? context.save()
+    }
+
     var isCricket: Bool { soort == "cricket" }
 
     /// "2–1" in sets, of in legs als er alleen legs gespeeld zijn.

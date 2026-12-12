@@ -250,10 +250,7 @@ struct SpelScherm: View {
     /// Bewaart het potje bij het toernooi en gaat terug naar het toernooischerm.
     private func terugNaarToernooi(_ spel: Spel) {
         if let id = model.toernooiWedstrijd, let t = toernooiModel.toernooi {
-            if let u = Uitslag.van(spel, toernooi: t.id, wedstrijd: id) {
-                context.insert(u)
-                try? context.save()
-            }
+            Uitslag.bewaarToernooipotje(spel, toernooi: t.id, wedstrijd: id, in: context)
             toernooiModel.verwerk(id, spel)
         }
         model.stop()

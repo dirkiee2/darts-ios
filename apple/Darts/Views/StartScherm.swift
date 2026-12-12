@@ -108,10 +108,12 @@ struct StartScherm: View {
                 }
             }) {
                 NieuwPotjeScherm(voorkeuren: voorkeuren, start: { instellingen in
-                    OpenPotje.startX01(instellingen, x01: model, cricket: cricketModel)
+                    OpenPotje.startX01(instellingen, x01: model, cricket: cricketModel,
+                                       toernooi: toernooiModel, context: context)
                     startNaVenster = true
                 }, startCricket: { instellingen in
-                    OpenPotje.startCricket(instellingen, x01: model, cricket: cricketModel)
+                    OpenPotje.startCricket(instellingen, x01: model, cricket: cricketModel,
+                                           toernooi: toernooiModel, context: context)
                     cricketNaVenster = true
                 })
             }
@@ -329,13 +331,17 @@ struct OpenPotje {
 
     /// Er staat hooguit één potje open: een nieuw potje vervangt het andere soort.
     @MainActor
-    static func startX01(_ i: Instellingen, x01: SpelModel, cricket: CricketModel) {
+    static func startX01(_ i: Instellingen, x01: SpelModel, cricket: CricketModel,
+                         toernooi: ToernooiModel, context: ModelContext) {
+        Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context)
         cricket.stop()
         x01.start(i)
     }
 
     @MainActor
-    static func startCricket(_ i: CricketInstellingen, x01: SpelModel, cricket: CricketModel) {
+    static func startCricket(_ i: CricketInstellingen, x01: SpelModel, cricket: CricketModel,
+                             toernooi: ToernooiModel, context: ModelContext) {
+        Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context)
         x01.stop()
         cricket.start(i)
     }
