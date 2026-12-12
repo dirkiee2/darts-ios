@@ -83,6 +83,10 @@ struct SpelScherm: View {
                     .accessibilityIdentifier("ongedaan")
             }
         }
+        .onChange(of: vraagStop) { _, open in
+            // Terwijl de vraag openstaat wacht Dartbot, zodat er niets onder de vraag verandert.
+            if open { model.pauzeBot() } else { model.hervatBot() }
+        }
         .confirmationDialog("Potje stoppen?", isPresented: $vraagStop, titleVisibility: .visible) {
             Button("Later verder") { dismiss() }
             Button("Potje beëindigen", role: .destructive) { model.stop() }
@@ -115,6 +119,8 @@ struct SpelScherm: View {
                         revanche: { bewaarUitslag(spel); model.revanche() },
                         klaar: { bewaarUitslag(spel); model.stop() },
                         terug: { model.ongedaan() },
+                        terugTekst: spel.instellingen.dartbot == nil
+                            ? "Laatste beurt terugdraaien" : "Jouw laatste beurt terugdraaien",
                         naarToernooi: { terugNaarToernooi(spel) })
                 .interactiveDismissDisabled()
         }
@@ -182,7 +188,7 @@ struct SpelScherm: View {
 
     private func invoerRegel(naam: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("\(naam) gooit")
+            Text(model.botDenkt ? "Even wachten…" : "\(naam) gooit")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -194,6 +200,7 @@ struct SpelScherm: View {
                 .font(.system(size: 40, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(model.invoer.isEmpty ? HierarchicalShapeStyle.tertiary : HierarchicalShapeStyle.primary)
+                .opacity(model.botDenkt ? 0 : 1)
                 .accessibilityIdentifier("invoer")
         }
         .padding(.horizontal, 4)
@@ -343,6 +350,7 @@ struct SpelerKaart: View {
             .padding(.vertical, 4)
             .lineLimit(1)
         case .pijlen(let pijlen, let score, let bust):
+            // Rustiger dan de uitgooi-tip: dit is geschiedenis, geen advies.
             Text(BotStatus.tekst(pijlen, score: score, bust: bust))
                 .font(.callout.weight(.semibold))
                 .monospacedDigit()
@@ -350,8 +358,9 @@ struct SpelerKaart: View {
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(Color.accentColor.opacity(0.15), in: Capsule())
-                .foregroundStyle(Color.accentColor)
+                .overlay(Capsule().strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1))
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Dartbot gooide \(pijlen.joined(separator: ", ")): \(bust ? "bust" : "\(score)")")
         case .leeg:
             // Houdt de hoogte gelijk, zodat de kaart niet verspringt.
             Text(" ").font(.callout.weight(.semibold)).padding(.vertical, 4)

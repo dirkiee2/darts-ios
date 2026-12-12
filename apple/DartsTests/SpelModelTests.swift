@@ -100,6 +100,7 @@ final class SpelModelTests: XCTestCase {
     /// Een model waarin de bot meteen (zonder wachttijd) gooit.
     private func botModel(_ spel: Spel? = nil, wachtijd: Duration = .zero) -> SpelModel {
         let model = SpelModel(opslag: opslag, wachtijd: wachtijd)
+        model.hervatBot() // het spelscherm is in beeld
         if let spel { model.zet(spel) }
         return model
     }
@@ -196,16 +197,64 @@ final class SpelModelTests: XCTestCase {
         XCTAssertEqual(model.spel?.stand.aanBeurt, 0)
     }
 
-    /// Na een herstart staat de bot nog aan de beurt: hij gooit dan alsnog.
-    func testBotGooitNaHerstart() async {
+    /// Na een herstart gebeurt er niets zolang het spelscherm er niet is; daarna gooit hij na de volle wachttijd.
+    func testBotGooitNaHerstartPasAlsHetSchermErIs() async {
         let eerste = botModel(botSpel(beginner: 1), wachtijd: .seconds(3600))
         eerste.pauzeBot()
-        let terug = SpelModel(opslag: opslag, wachtijd: .zero)
+        let terug = SpelModel(opslag: opslag, wachtijd: .milliseconds(50))
         XCTAssertEqual(terug.spel?.instellingen.dartbot, 5)
+        XCTAssertFalse(terug.botDenkt)
+        try? await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(terug.spel?.beurten.count, 0, "geen worp op het beginscherm")
+        terug.hervatBot()
         XCTAssertTrue(terug.botDenkt)
         await terug.botTaak?.value
         XCTAssertEqual(terug.spel?.beurten.count, 1)
         XCTAssertEqual(terug.spel?.stand.aanBeurt, 0)
+    }
+
+    /// Een nieuw potje waarin de bot begint, wacht tot het scherm er is.
+    func testNieuwPotjeBotBegintPasMetScherm() async {
+        let model = SpelModel(opslag: opslag, wachtijd: .zero)
+        model.zet(botSpel(beginner: 1))
+        XCTAssertFalse(model.botDenkt)
+        model.hervatBot()
+        XCTAssertTrue(model.botDenkt)
+        await model.botTaak?.value
+        XCTAssertEqual(model.spel?.beurten.count, 1)
+    }
+
+    func testPauzeStaatDeBotStil() async {
+        let model = botModel(botSpel(beginner: 1), wachtijd: .milliseconds(50))
+        model.pauzeBot()
+        XCTAssertFalse(model.botDenkt)
+        try? await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(model.spel?.beurten.count, 0)
+        model.hervatBot()
+        await model.botTaak?.value
+        XCTAssertEqual(model.spel?.beurten.count, 1)
+    }
+
+    /// De bot gooit het potje uit; ongedaan geeft jou de beurt terug en het potje is weer open.
+    func testOngedaanNaUitgooiVanDeBot() async throws {
+        var spel = Spel(Instellingen(spelers: ["Jan", "Dartbot"], legsPerSet: 1, startScore: 301, dartbot: 10))
+        for score in [0, 180, 0, 119] { try spel.gooi(score) }
+        XCTAssertEqual(spel.stand.rest, [301, 2])
+        let model = botModel()
+        var gewonnen = false
+        for zaad in UInt64(1)...400 {
+            model.toeval = VasteToeval(zaad: zaad)
+            model.zet(spel)
+            model.snel(0)
+            await model.botTaak?.value
+            if model.spel?.stand.winnaar == 1 { gewonnen = true; break }
+        }
+        XCTAssertTrue(gewonnen, "de bot gooit binnen 400 pogingen uit")
+        model.ongedaan()
+        XCTAssertNil(model.spel?.stand.winnaar)
+        XCTAssertEqual(model.spel?.stand.aanBeurt, 0)
+        XCTAssertEqual(model.spel?.beurten.count, 4)
+        XCTAssertFalse(model.botDenkt)
     }
 
     func testStopAnnuleertDeBot() async {
@@ -238,11 +287,12 @@ final class SpelModelTests: XCTestCase {
         model.stop()
     }
 
-    func testBotGooitNooitTweeKeerInEenBeurt() async {
+    func testBotGooitEenKeerPerBeurt() async {
         let model = botModel(botSpel(beginner: 1))
         await model.botTaak?.value
-        await model.botTaak?.value
-        XCTAssertEqual(model.spel?.beurten.count, 1)
+        try? await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(model.spel?.beurten.count, 1, "na zijn beurt is jouw beurt; hij gooit niet nog eens")
+        XCTAssertNil(model.botTaak)
     }
 
     func testUitslagMetBotTeltNiet() throws {

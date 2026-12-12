@@ -24,7 +24,7 @@ struct DartsApp: App {
             let botWacht = UserDefaults.standard.integer(forKey: "dartsBotWacht")
             if botWacht > 0 { model.wachtijd = .milliseconds(botWacht) }
             model.zet(Proef.spel(modus))
-            if modus == "bot" { model.toonBotBeurt(pijlen: Proef.botBeurt, score: 85) }
+            if modus == "bot" || modus == "bot-uitgooi" { model.toonBotBeurt(pijlen: Proef.botBeurt, score: 85) }
             _model = State(initialValue: model)
             let cricketModel = CricketModel(opslag: opslag)
             cricketModel.zet(Proef.cricket(modus))

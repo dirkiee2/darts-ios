@@ -8,6 +8,7 @@ struct EindeScherm: View {
     let revanche: () -> Void
     let klaar: () -> Void
     let terug: () -> Void
+    var terugTekst = "Laatste beurt terugdraaien"
     var naarToernooi: () -> Void = {}
 
     var body: some View {
@@ -35,7 +36,7 @@ struct EindeScherm: View {
 
                 knoppen
 
-                Button("Laatste beurt terugdraaien", action: terug)
+                Button(terugTekst, action: terug)
                     .font(.footnote)
             }
             .padding()

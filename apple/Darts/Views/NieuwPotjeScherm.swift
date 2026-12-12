@@ -169,8 +169,8 @@ struct NieuwPotjeScherm: View {
             Text("Tegenstander")
         } footer: {
             Text(metBot
-                 ? "Dartbot gooit zijn beurten zelf, na een korte pauze. Een hoger niveau gooit hoger."
-                 : "Wil je alleen oefenen of tegen de computer spelen? Kies dan Dartbot.")
+                 ? "Hoe hoger het niveau, hoe beter Dartbot gooit."
+                 : "Wil je tegen de computer spelen? Kies dan Dartbot.")
         }
     }
 

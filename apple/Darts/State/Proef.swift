@@ -54,6 +54,10 @@ enum Proef {
             var s = Spel(Instellingen(spelers: ["Jan", "Dartbot"], legsPerSet: 3, sets: 1, beginner: 0, dartbot: 5))
             speel(&s, [100, 85, 60, 85])
             return s
+        case "bot-uitgooi": // Jan staat op 141 (uitgooi-tip); Dartbot gooide net T20 · 20 · 5
+            var s = Spel(Instellingen(spelers: ["Jan", "Dartbot"], legsPerSet: 3, sets: 1, beginner: 0, dartbot: 5))
+            speel(&s, [180, 85, 180, 85])
+            return s
         case "bot-denkt": // Dartbot is aan de beurt en denkt (de wachttijd is hier een uur)
             var s = Spel(Instellingen(spelers: ["Jan", "Dartbot"], legsPerSet: 3, sets: 1, beginner: 0, dartbot: 5))
             speel(&s, [100, 85, 60])
@@ -72,7 +76,7 @@ enum Proef {
     }
 
     /// `bot` en `bot-denkt` kijken niet naar de klok: Dartbot wacht een uur, zodat de schermafbeelding niet verandert.
-    static func isBotModus(_ modus: String) -> Bool { modus == "bot" || modus == "bot-denkt" }
+    static func isBotModus(_ modus: String) -> Bool { modus == "bot" || modus == "bot-denkt" || modus == "bot-uitgooi" }
 
     /// De pijlen die bij de proefstand `bot` op de kaart van Dartbot staan (samen 85).
     static let botBeurt = ["T20", "20", "5"]

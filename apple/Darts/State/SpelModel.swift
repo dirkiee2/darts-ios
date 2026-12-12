@@ -44,6 +44,8 @@ final class SpelModel {
     /// De lopende bot-beurt (wachten, dan gooien); `nil` als hij niets te doen heeft.
     @ObservationIgnored private(set) var botTaak: Task<Void, Never>?
     @ObservationIgnored private var zichtTaak: Task<Void, Never>?
+    /// Dartbot plant en gooit alleen zolang het spelscherm in beeld is.
+    @ObservationIgnored private var zichtbaar = false
     @ObservationIgnored var toeval = VasteToeval(zaad: UInt64.random(in: 0...UInt64.max))
 
     init(opslag: UserDefaults = .standard, stem: Stem? = nil,
@@ -60,7 +62,6 @@ final class SpelModel {
             if opslag.object(forKey: SpelModel.toernooiSleutel) != nil {
                 toernooiWedstrijd = opslag.integer(forKey: SpelModel.toernooiSleutel)
             }
-            planBot()
         }
     }
 
@@ -126,7 +127,7 @@ final class SpelModel {
     }
 
     func gooi(_ score: Int) {
-        guard var spel, !botDenkt else { return }
+        guard var spel, !botDenkt, !botIsAanBeurt else { return }
         let stand = spel.stand
         let rest = stand.rest[stand.aanBeurt]
         if score == rest, let minst = Uitgooi.minstePijlen(rest), minst < 3 {
@@ -204,7 +205,7 @@ final class SpelModel {
 
     /// Laat Dartbot na `wachtijd` gooien als hij aan de beurt is (en er niet al een beurt loopt).
     private func planBot() {
-        guard botIsAanBeurt, vraagPijlen == nil, botTaak == nil, let spel else { return }
+        guard zichtbaar, botIsAanBeurt, vraagPijlen == nil, botTaak == nil, let spel else { return }
         let aantalBeurten = spel.beurten.count
         let instellingen = spel.instellingen
         botDenkt = true
@@ -213,7 +214,13 @@ final class SpelModel {
             do { try await Task.sleep(for: wacht) } catch { return }
             guard !Task.isCancelled, let self else { return }
             // Alleen als het potje nog precies zo staat als toen hij ging nadenken.
-            guard let nu = self.spel, nu.beurten.count == aantalBeurten, nu.instellingen == instellingen else { return }
+            guard let nu = self.spel, nu.beurten.count == aantalBeurten, nu.instellingen == instellingen else {
+                // Het potje staat anders dan toen hij ging nadenken: opnieuw beginnen, niet blijven hangen.
+                self.botTaak = nil
+                self.botDenkt = false
+                self.planBot()
+                return
+            }
             self.speelBot()
         }
     }
@@ -228,10 +235,16 @@ final class SpelModel {
     }
 
     /// Het scherm gaat weg ("Later verder"): Dartbot gooit pas weer als je terugkomt.
-    func pauzeBot() { stopBot() }
+    func pauzeBot() {
+        zichtbaar = false
+        stopBot()
+    }
 
-    /// Het scherm komt terug: Dartbot gooit als hij aan de beurt is.
-    func hervatBot() { planBot() }
+    /// Het scherm komt terug: Dartbot gooit na de volle wachttijd, als hij aan de beurt is.
+    func hervatBot() {
+        zichtbaar = true
+        planBot()
+    }
 
     private func speelBot() {
         botTaak = nil
@@ -247,7 +260,11 @@ final class SpelModel {
             gooi = try? spel.gooiBust()
             bust = true
         }
-        guard let gebeurtenis = gooi else { return }
+        guard let gebeurtenis = gooi else {
+            // Zou niet kunnen; de bot blijft aan de beurt maar de invoer weigert (zie `gooi`).
+            assertionFailure("Dartbot kan geen beurt zetten")
+            return
+        }
         self.spel = spel
         botPijlen = beurt.pijlen
         botScore = bust ? 0 : beurt.score
