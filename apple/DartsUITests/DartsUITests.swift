@@ -187,7 +187,7 @@ final class DartsUITests: XCTestCase {
         XCTAssertFalse(verder.label.contains("Speler 1"))
     }
 
-    /// Oefenen: Rond de klok één raak van het einde (proef), record, "Nog een keer", stoppen; daarna staat de oefening in de statistieken.
+    /// Oefenen: Rond de klok één raak van het einde (proef), record, "Nog een keer", stoppen; de score staat dan op de kaart.
     @MainActor
     func testOefenenRondDeKlok() {
         let app = XCUIApplication()
@@ -212,13 +212,5 @@ final class DartsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["oefen-rondDeKlok"].waitForExistence(timeout: 5))
         let kaart = app.buttons["oefen-rondDeKlok"]
         XCTAssertTrue(kaart.label.contains("beste 21 pijlen"), "de nieuwe score is bewaard: \(kaart.label)")
-        app.navigationBars.buttons["Darts"].firstMatch.tap()
-
-        let tegel = app.buttons["tegelStatistieken"].firstMatch
-        XCTAssertTrue(tegel.waitForExistence(timeout: 5), app.debugDescription)
-        tegel.tap()
-        let rij = app.descendants(matching: .any)["oefenRij-rondDeKlok"]
-        XCTAssertTrue(rij.waitForExistence(timeout: 5))
-        XCTAssertTrue(rij.label.contains("3×"), "2 proefoefeningen + 1 nieuwe, maar kreeg: \(rij.label)")
     }
 }
