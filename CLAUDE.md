@@ -1,9 +1,10 @@
 # Darts — iPhone-app: uitleg voor Claude
 
-Darts-teller (501, legs en sets, 1 of 2 spelers) in SwiftUI. Dirk is de eigenaar. Hij is geen programmeur:
+Darts-app in SwiftUI: X01 (301/501/701, double-in, legs en sets, 1–4 spelers, stem en statistieken), toernooi, oefenspellen, Cricket (2–4 spelers) en een Dartbot-tegenstander. Dirk is de eigenaar. Hij is geen programmeur:
 **praat Nederlands met hem, leg dingen simpel uit en houd technische details kort.**
 
 Ontwerp: `docs/superpowers/specs/2026-12-11-darts-design.md`. Plan: `docs/superpowers/plans/2026-12-11-darts-app.md`.
+Uitbreidingen (301/701, toernooi, oefenen, Cricket, Dartbot): `docs/superpowers/specs/2026-12-11-uitbreidingen-design.md` en `docs/superpowers/plans/2026-12-11-uitbreidingen.md`.
 
 ## Spelregels (altijd)
 - Deze repository is **openbaar**: geen geheimen, geen persoonlijke gegevens. Voorbeeldnamen zijn verzonnen (Jan, Piet).
@@ -22,20 +23,28 @@ Er is geen Mac. Alles bouwt bij GitHub:
 - `naar-testflight.yml` met de hand: naar TestFlight (geheimen `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`). Buildnummer = runnummer.
 
 ## Opbouw
+Alles onder `apple/Darts/`. Bewaard op het toestel: `darts.lopend` (X01), `darts.cricket`, `darts.toernooi` (lopende potjes, JSON; hooguit één potje tegelijk open, `OpenPotje` vraagt eerst) en SwiftData (`Uitslag`, `ToernooiUitslag`, `OefenUitslag`).
 | Pad | Wat |
 |---|---|
-| `Kern/Spel.swift` | Rekenkern zonder SwiftUI. `beurten` is de bron; `stand` speelt ze opnieuw af (rest, legs, sets, wie gooit, winnaar). Bust = 0 punten, 3 pijlen. Onmogelijke totalen worden geweigerd (`Invoerfout`). Wie de leg begint gaat om en om over het hele potje. |
+| `Kern/Spel.swift`, `SpelCijfers.swift` | Rekenkern zonder SwiftUI. `Instellingen` (startscore 301/501/701, legs, sets, beginner, double-in, dartbot-niveau). `beurten` is de bron; `stand` speelt ze opnieuw af (rest, legs, sets, wie gooit, winnaar). Bust = 0 punten, 3 pijlen. Onmogelijke totalen worden geweigerd (`Invoerfout`). Beginner gaat om en om over het hele potje. `SpelCijfers`: extra cijfers per speler uit de beurten (eerste-9-gemiddelde, kansen en benut, minste pijlen, scorebereiken). |
 | `Kern/Uitgooi.swift` | Uitgooi-tips 2–170 (berekend: minste pijlen, dan voorkeur T20/T19 en D20/D16), `kanUitgooien`, `minstePijlen`, `mogelijkeTotalen`. |
-| `State/SpelModel.swift` | Cijferblok-invoer, vraag "met hoeveel pijlen uitgegooid?" (alleen als het met minder dan 3 kan), bewaart het lopende potje als JSON onder `darts.lopend`. Dartbot (speler 2 als `Instellingen.dartbot` gezet is): `botDenkt`, `botPijlen`, `wachtijd` (1,5 s; tests `.zero`), `botTaak` (wordt geannuleerd bij stoppen, ongedaan, nieuw potje, scherm weg of het stopvenster open). De bot plant en gooit alleen zolang het spelscherm in beeld is (`hervatBot`/`pauzeBot`, volle `wachtijd` na het openen). Ongedaan maken stopt ook de stem (ook zonder bot). Ongedaan haalt jouw laatste beurt én de bot-beurt weg (`kanOngedaan`). De bot telt niet mee in de statistieken (`Uitslag.bot`). |
-| `State/Uitslag.swift` | SwiftData-model van een afgelopen potje (`Uitslag.van(spel)`), bewaard bij Revanche of Klaar. |
-| `State/Voorkeuren.swift` | Laatste 8 namen, legs, sets en aantal spelers. |
-| `State/Proef.swift` | `-dartsProef leeg|twee|een|einde`: voorbeeldpotjes in een eigen opslag (raakt echte gegevens niet). `-dartsScherm spel|nieuw|uitslagen` opent dat scherm. `-dartsLegs 1` voor de UI-test. `-dartsProef bot|bot-denkt|bot-uitgooi` (Dartbot-potje; de bot wacht dan een uur), `-dartsScherm nieuw-bot`, `-dartsBotWacht <ms>` (korte wachttijd voor de UI-test). |
-| `Views/StartScherm.swift` | Beginscherm: Verder spelen, Nieuw potje, laatste uitslagen. |
-| `Views/NieuwPotjeScherm.swift` | Venster: spelers, legs, sets, wie begint; bij X01 met 1 speler ook Tegenstander (Niemand/Dartbot, niveau 1–10, double-in dan weg). |
-| `Views/SpelScherm.swift` | Spelers naast elkaar (`SpelerKaart`), invoerregel, `SnelKnoppen`, `Cijferblok`. Scherm blijft aan. |
-| `Kern/Cricket.swift`, `State/CricketModel.swift` | Cricket (2–4 spelers): `pijlen` is de bron. Het model bewaart het lopende potje onder `darts.cricket` (los van `darts.lopend`; hooguit één potje tegelijk open, `OpenPotje` vraagt eerst). `keer` springt na elke pijl terug naar enkel. |
-| `Views/CricketScherm.swift`, `CricketBord.swift`, `CricketEindeScherm.swift` | Krijtbord met kolommen per speler en de getallen in het midden; knoppen minstens 64 pt, het bord krimpt mee. Proefstanden `-dartsProef cricket|cricket-drie|cricket-vier|cricket-einde`, `-dartsScherm cricket|nieuw-cricket|uitslag-cricket|statistieken-cricket`, `-dartsKeer 3` (Treble voorgekozen). `ProefSchermen.swift` is alleen voor schermafbeeldingen. |
-| `Views/EindeScherm.swift`, `Views/UitslagenScherm.swift` | Einde van het potje met cijfers; lijst en detail van uitslagen. |
+| `Kern/Cricket.swift`, `State/CricketModel.swift` | Cricket (2–4 spelers): `pijlen` is de bron. Het model bewaart het potje onder `darts.cricket`. `keer` springt na elke pijl terug naar enkel. |
+| `Kern/Toernooi.swift`, `State/ToernooiModel.swift`, `ToernooiUitslag.swift` | Toernooi: poule (alle paren, vanaf 4 spelers nooit twee potjes achter elkaar), `NaPoule` (niets/finale/halve finales), ranglijst met onderlinge vergelijking. Model bewaart onder `darts.toernooi`; afgelopen toernooi als `ToernooiUitslag`, de potjes als `Uitslag` met `toernooiID`. |
+| `Kern/Oefenen.swift`, `State/OefenModel.swift`, `OefenUitslag.swift` | Vijf oefenspellen (`OefenSoort`): Bob's 27, Rond de klok, Uitgooi-training (bereiken), Shanghai, Halve It. Score en record per naam en spel; bewaard bij "Nog een keer" of "Klaar", niet na ongedaan maken. |
+| `Kern/Dartbot.swift`, `Toeval.swift` | Dartbot niveau 1–10 (gemiddelde 20…100): kiest per pijl een doel, kansen lopen lineair met het niveau. `Toeval` is een zaadbare generator (SplitMix64) zodat tests vast staan. |
+| `Kern/Omroep.swift`, `State/Stem.swift` | `Omroep` bedenkt wat de stem zegt (Linux-testbaar); `Stem` spreekt het uit (nl-NL, onderbreekt een lopende zin, stopt bij ongedaan). Eén schakelaar voor X01 en Cricket (`darts.stem`). |
+| `State/SpelModel.swift` | Cijferblok-invoer, vraag "met hoeveel pijlen uitgegooid?" (alleen als het met minder dan 3 kan), bewaart het potje als JSON onder `darts.lopend`; `toernooiNummer` als het een toernooipotje is. Dartbot (speler 2 als `Instellingen.dartbot` gezet is): `botDenkt`, `botPijlen`, `wachtijd` (1,5 s; tests `.zero`), `botTaak` (geannuleerd bij stoppen, ongedaan, nieuw potje, scherm weg of stopvenster open). De bot plant en gooit alleen zolang het spelscherm in beeld is (`hervatBot`/`pauzeBot`). Ongedaan haalt jouw laatste beurt én de bot-beurt weg (`kanOngedaan`). De bot telt niet mee in de statistieken (`Uitslag.bot`). |
+| `State/Uitslag.swift`, `Statistiek.swift` | SwiftData-model van een afgelopen potje (X01 of Cricket; `Uitslag.van(spel)`), bewaard bij Revanche of Klaar. `Statistiek`: cijfers per speler over alle potjes (naam zonder hoofdletters/spaties aan het eind), laatste 30 potjes in de grafiek, Cricket-regel. |
+| `State/Voorkeuren.swift` | Laatste 8 namen (+ aparte oefennaam), startscore, legs, sets, aantal spelers, double-in, Cricket-instellingen, Dartbot aan/niveau, stem; `darts.*`-sleutels in UserDefaults. |
+| `State/Proef.swift`, `Views/ProefSchermen.swift` | Alleen voor tests en schermafbeeldingen, in een eigen opslag (raakt echte gegevens niet). `-dartsProef leeg|twee|een|vier|einde|eindevier|bot|bot-denkt|bot-uitgooi|cricket|cricket-drie|cricket-vier|cricket-einde|toernooi|toernooiklaar` (de bot wacht dan een uur). `-dartsScherm spel|cricket|nieuw|nieuw-bot|nieuw-cricket|uitslagen|uitslag-cricket|statistieken|statistieken-cricket|statistieken-oefenen|toernooi|toernooinieuw|toernooieinde|oefenen|oefen-bobs27|oefen-klok|oefen-klokbijna|oefen-uitgooi|oefen-shanghai|oefen-halveit|oefen-eerste|oefen-einde`. Verder `-dartsLegs 1`, `-dartsKeer 3` (Treble voorgekozen), `-dartsBotWacht <ms>` (UI-test). Nieuwe schermen: voeg hier én in `StartScherm` (`-dartsScherm`) en `scripts/schermen.sh` toe. |
+| `Views/StartScherm.swift`, `StartTegels.swift` | Beginscherm: Verder spelen (X01, Cricket, toernooi), tegels onder Nieuw potje (potje, toernooi, oefenen), laatste uitslagen, statistieken. |
+| `Views/NieuwPotjeScherm.swift`, `NieuwToernooiScherm.swift` | Vensters: spel (X01 301/501/701 of Cricket), spelers, legs, sets, wie begint, double-in; bij X01 met 1 speler ook Tegenstander (Niemand/Dartbot, niveau 1–10, double-in dan weg). Toernooi: spelers, potje-instellingen, na de poule. |
+| `Views/SpelScherm.swift`, `EindeScherm.swift` | Spelers naast elkaar (`SpelerKaart`, kleiner bij 3–4), invoerregel, `SnelKnoppen`, `Cijferblok`. Scherm blijft aan. Einde van het potje met cijfers; bij een toernooipotje één knop terug naar het toernooi. |
+| `Views/CricketScherm.swift`, `CricketBord.swift`, `CricketEindeScherm.swift` | Krijtbord met kolommen per speler en de getallen in het midden; knoppen minstens 64 pt, het bord krimpt mee. |
+| `Views/ToernooiScherm.swift`, `ToernooiEindeScherm.swift` | Stand, volgende potje ("Wie begint?"), programma, knock-out; eindscherm met winnaar en eindstand. |
+| `Views/OefenenScherm.swift`, `OefenSpelScherm.swift`, `OefenEindeScherm.swift` | Lijst van de vijf spellen met je beste score; schermvullend spel met grote knoppen; resultaat met record. |
+| `Views/UitslagenScherm.swift`, `StatistiekenScherm.swift` | Lijst en detail van uitslagen (toernooi neemt zijn potjes mee); statistieken met grafiek, overzicht, Cricket en oefenen. |
+| `Views/Stijl.swift` | Kleuren, kaarten, kopjes, knopstijl en cijferopmaak. |
 
 Swift-compiler bij GitHub: houd uitdrukkingen klein, anders "unable to type-check".
 Icoon opnieuw maken: `python3 scripts/maak-icoon.py apple/Darts/Assets.xcassets/AppIcon.appiconset/AppIcon.png`.
