@@ -208,10 +208,11 @@ final class DartsUITests: XCTestCase {
 
         app.buttons["stop"].tap()
         app.buttons["Stoppen"].tap()
+        XCTAssertTrue(app.buttons["stop"].waitForNonExistence(timeout: 10), "het spelscherm sluit")
         XCTAssertTrue(app.buttons["oefen-rondDeKlok"].waitForExistence(timeout: 5))
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars.buttons["Darts"].firstMatch.tap()
 
-        let tegel = app.buttons["tegelStatistieken"]
+        let tegel = app.buttons["tegelStatistieken"].firstMatch
         XCTAssertTrue(tegel.waitForExistence(timeout: 5))
         tegel.tap()
         let rij = app.descendants(matching: .any)["oefenRij-rondDeKlok"]
