@@ -23,11 +23,12 @@ struct CricketStand: Equatable, Sendable {
     var punten: [Int]
     var legs: [Int]
     var aanBeurt: Int
-    /// Hoeveelste pijl van de beurt (0…2).
+    /// Hoeveelste pijl van de beurt (0…2). Na de beslissende pijl van het potje blijft de winnende
+    /// beurt staan, dan kan het ook 1…3 zijn.
     var pijlInBeurt: Int
     var legNummer: Int
     var winnaar: Int?
-    /// Pijlen van de lopende beurt.
+    /// Pijlen van de lopende beurt (na de winst: de winnende beurt).
     var laatsteBeurt: [CricketPijl]
 }
 
@@ -39,10 +40,34 @@ struct CricketSpel: Codable, Equatable, Sendable {
     private(set) var pijlen: [CricketPijl] = []
 
     init(_ i: CricketInstellingen) {
-        precondition((2...4).contains(i.spelers.count), "Cricket heeft 2 tot 4 spelers")
-        precondition((1...5).contains(i.legs), "Cricket: 1 tot 5 legs")
-        precondition(i.spelers.indices.contains(i.beginner), "Cricket: beginner bestaat niet")
+        precondition(Self.geldig(i), "Cricket: 2 tot 4 spelers, 1 tot 5 legs, beginner bestaat")
         instellingen = i
+    }
+
+    private static func geldig(_ i: CricketInstellingen) -> Bool {
+        (2...4).contains(i.spelers.count) && (1...5).contains(i.legs) && i.spelers.indices.contains(i.beginner)
+    }
+
+    private static func geldig(_ p: CricketPijl, spelers: Int) -> Bool {
+        guard (0..<spelers).contains(p.speler) else { return false }
+        guard let d = p.doel else { return p.keer == 0 }
+        return doelen.contains(d) && (1...3).contains(p.keer) && !(d == 25 && p.keer == 3)
+    }
+
+    private enum CodingKeys: String, CodingKey { case instellingen, pijlen }
+
+    /// Opgeslagen gegevens kunnen kapot zijn: dan een fout gooien in plaats van crashen.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let i = try c.decode(CricketInstellingen.self, forKey: .instellingen)
+        let p = try c.decode([CricketPijl].self, forKey: .pijlen)
+        func fout(_ tekst: String) -> DecodingError {
+            .dataCorrupted(.init(codingPath: c.codingPath, debugDescription: tekst))
+        }
+        guard Self.geldig(i) else { throw fout("Ongeldige Cricket-instellingen") }
+        guard p.allSatisfy({ Self.geldig($0, spelers: i.spelers.count) }) else { throw fout("Ongeldige pijl") }
+        instellingen = i
+        pijlen = p
     }
 
     private var aantal: Int { instellingen.spelers.count }
