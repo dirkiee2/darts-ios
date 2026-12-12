@@ -70,3 +70,15 @@ shot 8h2-oefen-einde-record-donker dark -dartsProef twee -dartsScherm oefen-eind
 shot 8i-oefen-einde-eerste light -dartsProef twee -dartsScherm oefen-eerste
 shot 6e-statistieken-oefenen light -dartsProef twee -dartsScherm statistieken-oefenen
 shot 1c-start-toernooi light -dartsProef toernooi
+shot 9-cricket light -dartsProef cricket -dartsScherm cricket
+shot 9b-cricket-donker dark -dartsProef cricket -dartsScherm cricket
+shot 9c-cricket-vier light -dartsProef cricket-vier -dartsScherm cricket
+shot 9c2-cricket-vier-donker dark -dartsProef cricket-vier -dartsScherm cricket
+shot 9c3-cricket-vier-xxl light -dartsProef cricket-vier -dartsScherm cricket -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
+shot 9c4-cricket-drie light -dartsProef cricket-drie -dartsScherm cricket
+shot 9d-cricket-einde light -dartsProef cricket-einde -dartsScherm cricket
+shot 9e-nieuw-cricket light -dartsProef leeg -dartsScherm nieuw-cricket
+shot 9f-cricket-xxl light -dartsProef cricket -dartsScherm cricket -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
+shot 9g-uitslag-cricket light -dartsProef twee -dartsScherm uitslag-cricket
+shot 9h-start-cricket light -dartsProef cricket
+shot 9i-statistieken-cricket light -dartsProef twee -dartsScherm statistieken-cricket

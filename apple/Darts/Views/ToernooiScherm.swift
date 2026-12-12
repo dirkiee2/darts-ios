@@ -5,6 +5,7 @@ import SwiftData
 struct ToernooiScherm: View {
     @Environment(ToernooiModel.self) private var toernooiModel
     @Environment(SpelModel.self) private var model
+    @Environment(CricketModel.self) private var cricket
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Query private var uitslagen: [Uitslag]
@@ -51,7 +52,7 @@ struct ToernooiScherm: View {
         } message: { _ in
             Text("Het potje gaat weer open. Draai de laatste beurt terug en speel het opnieuw uit.")
         }
-        .openPotjeVraag(isPresented: $vraagOpen, spel: model.spel) {
+        .openPotjeVraag(isPresented: $vraagOpen, open: OpenPotje.huidig(x01: model.spel, cricket: cricket.spel)) {
             if let aanvraag { voerUit(aanvraag) }
         }
         .confirmationDialog("Toernooi stoppen?", isPresented: $vraagStop, titleVisibility: .visible) {
@@ -170,7 +171,7 @@ struct ToernooiScherm: View {
 
     /// Staat er een ander potje open, dan eerst vragen of dat gestopt mag worden.
     private func vraag(_ a: Aanvraag) {
-        guard model.bezig else {
+        guard model.bezig || cricket.bezig else {
             voerUit(a)
             return
         }
@@ -186,6 +187,7 @@ struct ToernooiScherm: View {
         switch a {
         case .start(let id, let beginner):
             guard let t = toernooiModel.toernooi else { return }
+            cricket.stop()
             model.start(t.instellingen(id, beginner: beginner), toernooiWedstrijd: id)
             openSpel()
         case .heropen(let id):
@@ -198,6 +200,7 @@ struct ToernooiScherm: View {
         guard let t = toernooiModel.toernooi, let spel = toernooiModel.heropen(id) else { return }
         for u in uitslagen where u.toernooiID == t.id && u.toernooiWedstrijd == id { context.delete(u) }
         try? context.save()
+        cricket.stop()
         model.zet(spel, toernooiWedstrijd: id)
         openSpel()
     }

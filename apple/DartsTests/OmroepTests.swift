@@ -43,4 +43,12 @@ final class OmroepTests: XCTestCase {
         XCTAssertEqual(zeg(.setGewonnen(0), alleen: true), "Uitgegooid!")
         XCTAssertEqual(zeg(.potjeGewonnen(0), alleen: true), "Uitgegooid!")
     }
+
+    func testCricketZegtAlleenLegEnPotje() {
+        let namen = ["Jan", "Piet"]
+        XCTAssertNil(Omroep.cricket(.beurt, namen: namen))
+        XCTAssertEqual(Omroep.cricket(.legGewonnen(1), namen: namen), "Piet wint de leg.")
+        XCTAssertEqual(Omroep.cricket(.potjeGewonnen(0), namen: namen), "Jan wint het potje.")
+        XCTAssertNil(Omroep.cricket(.potjeGewonnen(5), namen: namen), "onbekende speler: liever stil dan crashen")
+    }
 }

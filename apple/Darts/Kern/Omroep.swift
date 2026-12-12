@@ -18,6 +18,18 @@ enum Omroep {
         }
     }
 
+    /// Bij Cricket zegt de stem alleen wie de leg of het potje wint; een gewone pijl blijft stil.
+    static func cricket(_ g: Gebeurtenis, namen: [String]) -> String? {
+        switch g {
+        case .legGewonnen(let i):
+            return namen.indices.contains(i) ? "\(namen[i]) wint de leg." : nil
+        case .potjeGewonnen(let i):
+            return namen.indices.contains(i) ? "\(namen[i]) wint het potje." : nil
+        case .beurt, .bust, .setGewonnen:
+            return nil
+        }
+    }
+
     private static func deel(score: Int) -> String {
         switch score {
         case 180: return "Honderdtachtig!"

@@ -143,12 +143,19 @@ struct UitslagRij: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Spacer()
-            Text(uitslag.namen.count > 1 ? uitslag.standTekst : "gem. \(Opmaak.gemiddelde(uitslag.gemiddeldes.first ?? 0))")
+            Text(rechts)
                 .font(.body.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
         }
         .contentShape(Rectangle())
+    }
+
+    /// "2–1", bij Cricket "Cricket · 2–1"; alleen gespeeld: het gemiddelde.
+    private var rechts: String {
+        if uitslag.isCricket { return "Cricket · \(uitslag.standTekst)" }
+        if uitslag.namen.count > 1 { return uitslag.standTekst }
+        return "gem. \(Opmaak.gemiddelde(uitslag.gemiddeldes.first ?? 0))"
     }
 
     private var titel: String {
@@ -179,6 +186,9 @@ struct UitslagDetail: View {
     }
 
     private var spelvorm: String {
+        if uitslag.isCricket {
+            return "Cricket · \(uitslag.legsPerSet) \(uitslag.legsPerSet == 1 ? "leg" : "legs") om te winnen"
+        }
         let start = uitslag.doubleIn ? "\(uitslag.startScore) met double-in" : "\(uitslag.startScore)"
         if uitslag.setsNodig > 1 { return "\(start) · \(uitslag.setsNodig) sets om te winnen, \(uitslag.legsPerSet) legs per set" }
         return "\(start) · \(uitslag.legsPerSet) legs om te winnen"

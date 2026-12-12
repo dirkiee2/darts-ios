@@ -213,4 +213,77 @@ final class DartsUITests: XCTestCase {
         let kaart = app.buttons["oefen-rondDeKlok"]
         XCTAssertTrue(kaart.label.contains("beste 21 pijlen"), "de nieuwe score is bewaard: \(kaart.label)")
     }
+
+    // MARK: Cricket
+
+    /// Eén pijl: kies enkel (1), dubbel (2) of treble (3) en tik dan het doel.
+    private func pijl(_ app: XCUIApplication, _ keer: String, _ doel: String) {
+        if keer != "Enkel" { app.buttons["cricketKeer-\(keer)"].tap() }
+        app.buttons["cricketKnop-\(doel)"].tap()
+    }
+
+    private func mis(_ app: XCUIApplication, _ aantal: Int = 3) {
+        for _ in 0..<aantal { app.buttons["cricketKnop-Mis"].tap() }
+    }
+
+    /// Een heel Cricket-potje: Nieuw potje, Cricket, 2 spelers, 1 leg; speler 1 sluit alles, speler 2 gooit mis.
+    @MainActor
+    func testCricketKort() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "leeg", "-dartsLegs", "1"]
+        app.launch()
+
+        app.buttons["nieuwPotje"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        let cricket = app.buttons["Cricket"].firstMatch
+        XCTAssertTrue(cricket.waitForExistence(timeout: 5))
+        cricket.tap()
+        XCTAssertFalse(app.segmentedControls["aantalSpelers"].buttons["1"].exists, "Cricket kent geen 1 speler")
+        app.buttons["start"].tap()
+
+        XCTAssertTrue(app.buttons["cricketKnop-20"].waitForExistence(timeout: 5))
+        for doel in ["20", "19", "18"] { pijl(app, "Treble", doel) }
+        mis(app)
+        for doel in ["17", "16", "15"] { pijl(app, "Treble", doel) }
+        mis(app)
+        pijl(app, "Dubbel", "Bull")
+        pijl(app, "Enkel", "Bull")
+
+        let winnaar = app.staticTexts["winnaar"]
+        XCTAssertTrue(winnaar.waitForExistence(timeout: 5))
+        XCTAssertEqual(winnaar.label, "Speler 1 wint!")
+
+        app.buttons["klaar"].tap()
+        XCTAssertTrue(app.buttons["nieuwPotje"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Laatste uitslagen"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Cricket · 1–0"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["verderSpelen"].exists)
+    }
+
+    /// Bij een open Cricket-potje vraagt "Nieuw potje" eerst of het gestopt mag worden; de kaart zegt wat er openstaat.
+    @MainActor
+    func testCricketOpenPotjeVraag() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "cricket"]
+        app.launch()
+
+        let verder = app.buttons["verderSpelen"].firstMatch
+        XCTAssertTrue(verder.waitForExistence(timeout: 5))
+        XCTAssertTrue(verder.label.contains("Cricket"), "Open potje: \(verder.label)")
+        XCTAssertTrue(verder.label.contains("Jan"))
+
+        app.buttons["nieuwPotje"].tap()
+        let stoppen = app.buttons["stoppenEnBeginnen"].firstMatch
+        XCTAssertTrue(stoppen.waitForExistence(timeout: 5))
+        stoppen.tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        app.buttons["annuleerNieuw"].tap()
+        XCTAssertTrue(app.buttons["verderSpelen"].waitForExistence(timeout: 5))
+
+        // Het potje openen, een pijl terugdraaien en weer stoppen.
+        app.buttons["verderSpelen"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["cricketKnop-15"].waitForExistence(timeout: 5))
+        app.buttons["ongedaan"].tap()
+        XCTAssertTrue(app.buttons["stop"].exists)
+    }
 }

@@ -28,15 +28,17 @@ struct StatistiekenScherm: View {
         let naam = gekozen.flatMap { g in namen.first { Statistiek.sleutel($0) == Statistiek.sleutel(g) } } ?? namen[0]
         let cijfers = Statistiek.speler(naam, uitslagen)
         let oefenen = Statistiek.oefenen(naam, oefeningen)
+        let cricket = Statistiek.cricket(naam, uitslagen)
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 kiezer(namen, naam: naam)
                 if cijfers.potjes > 0 {
                     GrafiekKaart(cijfers: cijfers)
                     OverzichtKaart(cijfers: cijfers)
-                } else {
+                } else if cricket == nil {
                     Text("Nog geen potjes gespeeld.").foregroundStyle(.secondary)
                 }
+                if let cricket { CricketKaart(cijfers: cricket) }
                 if !oefenen.isEmpty { OefenKaart(rijen: oefenen) }
             }
             .padding()
@@ -129,6 +131,31 @@ private struct OverzichtKaart: View {
             rij("Beste leg", cijfers.besteLeg.map { Opmaak.besteLeg($0) } ?? "–")
         }
         .kaartStijl()
+    }
+
+    private func rij(_ label: String, _ waarde: String, eerste: Bool = false) -> some View {
+        VStack(spacing: 0) {
+            if !eerste { Divider() }
+            LabeledContent(label) {
+                Text(waarde).monospacedDigit().fontWeight(.semibold).foregroundStyle(.primary)
+            }
+            .padding(.vertical, 11)
+        }
+    }
+}
+
+/// De Cricket-regel: potjes, gewonnen en de beste marks per ronde.
+private struct CricketKaart: View {
+    let cijfers: CricketStatistiek
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Bovenkop("Cricket").padding(.bottom, 8)
+            rij("Potjes", "\(cijfers.potjes) · \(cijfers.gewonnen) gewonnen", eerste: true)
+            rij("Beste marks per ronde", Opmaak.marks(cijfers.besteMarks))
+        }
+        .kaartStijl()
+        .accessibilityIdentifier("cricketKaart")
     }
 
     private func rij(_ label: String, _ waarde: String, eerste: Bool = false) -> some View {

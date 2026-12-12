@@ -8,7 +8,7 @@ let package = Package(
     targets: [
         .target(name: "Darts", path: "apple/Darts/Kern"),
         .testTarget(name: "DartsKernTests", dependencies: ["Darts"], path: "apple/DartsTests",
-                    exclude: ["ToernooiModelTests.swift", "ProefTests.swift", "SpelModelTests.swift", "StatistiekTests.swift", "UitslagTests.swift", "OefenUitslagTests.swift"],
+                    exclude: ["ToernooiModelTests.swift", "ProefTests.swift", "SpelModelTests.swift", "StatistiekTests.swift", "UitslagTests.swift", "OefenUitslagTests.swift", "CricketModelTests.swift"],
                     sources: ["SpelTests.swift", "UitgooiTests.swift", "SpelCijfersTests.swift", "OmroepTests.swift", "ToernooiTests.swift", "OefenenTests.swift", "CricketTests.swift"]),
     ]
 )

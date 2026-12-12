@@ -28,6 +28,9 @@ final class Uitslag {
     // Hoort dit potje bij een toernooi? Oude uitslagen hebben dit niet (nil).
     var toernooiID: UUID? = nil
     var toernooiWedstrijd: Int? = nil
+    // "x01" of "cricket". Oude uitslagen zijn allemaal X01; bij Cricket zijn de X01-cijfers nullen.
+    var soort: String = "x01"
+    var marksPerRonde: [Double] = []
 
     init(datum: Date, namen: [String], winnaar: Int, sets: [Int], legs: [Int], gemiddeldes: [Double],
          hoogste: [Int], honderdTachtigs: [Int], hoogsteUitgooi: [Int], setsNodig: Int, legsPerSet: Int,
@@ -72,6 +75,23 @@ final class Uitslag {
         u.toernooiWedstrijd = wedstrijd
         return u
     }
+
+    /// Uitslag van een gewonnen Cricket-potje; `nil` als het nog niet klaar is.
+    static func van(_ c: CricketSpel, datum: Date = .now) -> Uitslag? {
+        let stand = c.stand
+        guard let winnaar = stand.winnaar else { return nil }
+        let n = c.instellingen.spelers.count
+        let nullen = Array(repeating: 0, count: n)
+        let u = Uitslag(datum: datum, namen: c.instellingen.spelers, winnaar: winnaar, sets: nullen,
+                        legs: stand.legs, gemiddeldes: Array(repeating: 0, count: n), hoogste: nullen,
+                        honderdTachtigs: nullen, hoogsteUitgooi: nullen, setsNodig: 1,
+                        legsPerSet: c.instellingen.legs, startScore: 0)
+        u.soort = "cricket"
+        u.marksPerRonde = (0..<n).map { c.marksPerRonde($0) }
+        return u
+    }
+
+    var isCricket: Bool { soort == "cricket" }
 
     /// "2–1" in sets, of in legs als er alleen legs gespeeld zijn.
     var standTekst: String {

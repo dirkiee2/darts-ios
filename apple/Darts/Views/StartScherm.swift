@@ -3,6 +3,7 @@ import SwiftData
 
 struct StartScherm: View {
     @Environment(SpelModel.self) private var model
+    @Environment(CricketModel.self) private var cricketModel
     @Environment(ToernooiModel.self) private var toernooiModel
     @Environment(\.modelContext) private var context
     @Query(sort: \Uitslag.datum, order: .reverse) private var uitslagen: [Uitslag]
@@ -13,6 +14,9 @@ struct StartScherm: View {
     @State private var vraagOpenPotje = false
     @State private var startNaVenster = false
     @State private var toonSpel = false
+    @State private var toonCricket = false
+    @State private var cricketNaVenster = false
+    @State private var toonProefUitslag = false
     @State private var toonUitslagen = false
     @State private var toonStatistieken = false
     @State private var toonToernooi = false
@@ -30,13 +34,16 @@ struct StartScherm: View {
                     if let spel = model.spel {
                         VerderKaart(spel: spel) { toonSpel = true }
                     }
+                    if let cricket = cricketModel.spel {
+                        VerderCricketKaart(spel: cricket) { toonCricket = true }
+                    }
                     if let t = toernooiModel.toernooi {
                         VerderToernooiKaart(toernooi: t) {
                             if t.klaar { eindToernooi = t } else { openToernooi() }
                         }
                     }
                     Button {
-                        if model.bezig { vraagOpenPotje = true } else { toonNieuw = true }
+                        if openPotje != nil { vraagOpenPotje = true } else { toonNieuw = true }
                     } label: {
                         Label("Nieuw potje", systemImage: "plus")
                             .font(.headline)
@@ -62,12 +69,13 @@ struct StartScherm: View {
             }
             .dartsAchtergrond()
             .navigationTitle("Darts")
-            .openPotjeVraag(isPresented: $vraagOpenPotje, spel: model.spel) {
+            .openPotjeVraag(isPresented: $vraagOpenPotje, open: openPotje) {
                 // Het oude potje blijft bewaard tot het nieuwe echt start (Annuleer in het venster houdt het).
                 toonNieuw = true
             }
             .navigationDestination(for: UitslagItem.self) { UitslagBestemming(item: $0) }
             .navigationDestination(isPresented: $toonUitslagen) { UitslagenScherm() }
+            .navigationDestination(isPresented: $toonProefUitslag) { ProefCricketUitslag() }
             .navigationDestination(isPresented: $toonStatistieken) { StatistiekenScherm(naam: statistiekNaam) }
             .navigationDestination(isPresented: $toonOefenen) {
                 OefenenScherm(voorkeuren: voorkeuren, proefRoute: proefOefening)
@@ -94,11 +102,24 @@ struct StartScherm: View {
                     startNaVenster = false
                     toonSpel = true
                 }
+                if cricketNaVenster {
+                    cricketNaVenster = false
+                    toonCricket = true
+                }
             }) {
-                NieuwPotjeScherm(voorkeuren: voorkeuren) { instellingen in
+                NieuwPotjeScherm(voorkeuren: voorkeuren, start: { instellingen in
+                    // Er staat hooguit één potje open: het nieuwe vervangt het andere soort.
+                    cricketModel.stop()
                     model.start(instellingen)
                     startNaVenster = true
-                }
+                }, startCricket: { instellingen in
+                    model.stop()
+                    cricketModel.start(instellingen)
+                    cricketNaVenster = true
+                })
+            }
+            .fullScreenCover(isPresented: $toonCricket) {
+                CricketScherm()
             }
             .fullScreenCover(isPresented: $toonSpel, onDismiss: {
                 // Was dit de laatste wedstrijd van het toernooi? Dan meteen de eindstand.
@@ -108,6 +129,11 @@ struct StartScherm: View {
             }
             .task { opstartScherm() }
         }
+    }
+
+    /// Het potje dat nu openstaat (X01 of Cricket), voor de vraag of dat gestopt mag worden.
+    private var openPotje: OpenPotje? {
+        OpenPotje.huidig(x01: model.spel, cricket: cricketModel.spel)
     }
 
     /// Het toernooi dat loopt, of het venster om er een te beginnen.
@@ -157,10 +183,13 @@ struct StartScherm: View {
         }
     }
 
-    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|nieuw|uitslagen|statistieken|toernooi|toernooinieuw|toernooieinde|oefenen|oefen-bobs27|oefen-shanghai|oefen-halveit`.
+    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|cricket|nieuw|nieuw-cricket|uitslag-cricket|uitslagen|statistieken|toernooi|toernooinieuw|toernooieinde|oefenen|oefen-bobs27|oefen-shanghai|oefen-halveit`.
     private func opstartScherm() {
         switch UserDefaults.standard.string(forKey: "dartsScherm") {
         case "spel": toonSpel = model.spel != nil
+        case "cricket": toonCricket = cricketModel.bezig
+        case "nieuw-cricket": toonNieuw = true
+        case "uitslag-cricket": toonProefUitslag = true
         case "nieuw": toonNieuw = true
         case "uitslagen": toonUitslagen = true
         case "statistieken": toonStatistieken = true
@@ -168,6 +197,9 @@ struct StartScherm: View {
         case "toernooinieuw": toonNieuwToernooi = true
         case "toernooieinde": eindToernooi = toernooiModel.toernooi
         case "oefenen": toonOefenen = true
+        case "statistieken-cricket":
+            statistiekNaam = "Klaas"
+            toonStatistieken = true
         case "statistieken-oefenen":
             statistiekNaam = "Wim"
             toonStatistieken = true
@@ -200,6 +232,39 @@ struct VerderKaart: View {
                         .foregroundStyle(i == stand.aanBeurt ? HierarchicalShapeStyle.primary : HierarchicalShapeStyle.secondary)
                     }
                 }
+                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+            }
+            .kaartStijl()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(DrukStijl())
+        .tint(.primary)
+        .accessibilityIdentifier("verderSpelen")
+    }
+}
+
+/// Kaart bovenaan als er een Cricket-potje openstaat: zegt dat het Cricket is en wie er gooit.
+struct VerderCricketKaart: View {
+    let spel: CricketSpel
+    let actie: () -> Void
+
+    var body: some View {
+        let stand = spel.stand
+        let namen = spel.instellingen.spelers
+        Button(action: actie) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Verder spelen").font(.headline)
+                    Text("Cricket · " + namen.joined(separator: " – "))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Text("\(namen[stand.aanBeurt]) gooit")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 8)
                 Image(systemName: "chevron.right").foregroundStyle(.tertiary)
             }
             .kaartStijl()
@@ -249,10 +314,22 @@ struct VerderToernooiKaart: View {
     }
 }
 
+/// Welk potje er openstaat, voor de vraag of dat gestopt mag worden.
+struct OpenPotje {
+    let namen: [String]
+    let cricket: Bool
+
+    static func huidig(x01: Spel?, cricket: CricketSpel?) -> OpenPotje? {
+        if let x01 { return OpenPotje(namen: x01.instellingen.spelers, cricket: false) }
+        if let cricket { return OpenPotje(namen: cricket.instellingen.spelers, cricket: true) }
+        return nil
+    }
+}
+
 /// "Er staat nog een potje open": vraagt of dat potje gestopt mag worden voordat er een nieuw begint.
 struct OpenPotjeVraag: ViewModifier {
     @Binding var isPresented: Bool
-    let spel: Spel?
+    let open: OpenPotje?
     let stoppen: () -> Void
 
     func body(content: Content) -> some View {
@@ -261,19 +338,37 @@ struct OpenPotjeVraag: ViewModifier {
                 .accessibilityIdentifier("stoppenEnBeginnen")
             Button("Annuleer", role: .cancel) {}
         } message: {
-            Text("\(namen) – dat potje stoppen?")
+            Text(bericht)
         }
     }
 
+    private var bericht: String {
+        let tekst = "\(namen) – dat potje stoppen?"
+        return open?.cricket == true ? "Cricket met " + tekst : tekst
+    }
+
     private var namen: String {
-        let lijst = spel?.instellingen.spelers ?? []
+        let lijst = open?.namen ?? []
         guard let laatste = lijst.last, lijst.count > 1 else { return lijst.first ?? "Het potje" }
         return lijst.dropLast().joined(separator: ", ") + " en " + laatste
     }
 }
 
 extension View {
-    func openPotjeVraag(isPresented: Binding<Bool>, spel: Spel?, stoppen: @escaping () -> Void) -> some View {
-        modifier(OpenPotjeVraag(isPresented: isPresented, spel: spel, stoppen: stoppen))
+    func openPotjeVraag(isPresented: Binding<Bool>, open: OpenPotje?, stoppen: @escaping () -> Void) -> some View {
+        modifier(OpenPotjeVraag(isPresented: isPresented, open: open, stoppen: stoppen))
+    }
+}
+
+/// Alleen voor de schermafbeelding `-dartsScherm uitslag-cricket`: het detail van de nieuwste Cricket-uitslag.
+struct ProefCricketUitslag: View {
+    @Query(sort: \Uitslag.datum, order: .reverse) private var uitslagen: [Uitslag]
+
+    var body: some View {
+        if let u = uitslagen.first(where: \.isCricket) {
+            UitslagDetail(uitslag: u)
+        } else {
+            Color.clear
+        }
     }
 }

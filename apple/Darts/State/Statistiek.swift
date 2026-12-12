@@ -17,6 +17,14 @@ struct SpelerStatistiek {
     var verloop: [(datum: Date, gemiddelde: Double)]
 }
 
+/// De Cricket-regel van één speler.
+struct CricketStatistiek: Equatable {
+    var potjes: Int
+    var gewonnen: Int
+    /// Beste marks per ronde in één potje.
+    var besteMarks: Double
+}
+
 enum Statistiek {
     /// Hoeveel potjes in de grafiek.
     static let verloopMax = 30
@@ -90,9 +98,20 @@ enum Statistiek {
         lijst.isEmpty ? 0 : lijst.reduce(0, +) / Double(lijst.count)
     }
 
+    /// Cricket-potjes van deze speler; `nil` als hij er geen speelde.
+    static func cricket(_ naam: String, _ uitslagen: [Uitslag]) -> CricketStatistiek? {
+        let k = sleutel(naam)
+        let potjes = uitslagen.filter(\.isCricket).compactMap { u in plek(k, in: u).map { (u, $0) } }
+        guard !potjes.isEmpty else { return nil }
+        let marks = potjes.compactMap { waarde($0.0.marksPerRonde, $0.1) }
+        return CricketStatistiek(potjes: potjes.count,
+                                 gewonnen: potjes.filter { $0.0.winnaar == $0.1 }.count,
+                                 besteMarks: marks.max() ?? 0)
+    }
+
     static func speler(_ naam: String, _ uitslagen: [Uitslag]) -> SpelerStatistiek {
         let k = sleutel(naam)
-        let potjes = uitslagen
+        let potjes = uitslagen.filter { !$0.isCricket }
             .compactMap { u in plek(k, in: u).map { (u, $0) } }
             .sorted { $0.0.datum < $1.0.datum }
 

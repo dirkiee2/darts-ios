@@ -28,6 +28,11 @@ final class Stem: NSObject, AVSpeechSynthesizerDelegate {
         synthesizer.speak(zin)
     }
 
+    /// Stopt meteen wat er nog wordt uitgesproken (bij ongedaan maken en stoppen).
+    func stil() {
+        synthesizer.stopSpeaking(at: .immediate)
+    }
+
     private func klaar() {
         // Na stopSpeaking komt er een didCancel voor de afgebroken zin; dan praat de nieuwe al.
         guard !synthesizer.isSpeaking else { return }

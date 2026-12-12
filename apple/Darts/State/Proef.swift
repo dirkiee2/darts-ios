@@ -16,6 +16,13 @@ enum Proef {
         if UserDefaults.standard.string(forKey: "dartsScherm")?.hasPrefix("oefen") == true {
             Voorkeuren(opslag: d).onthoud(["Jan", "Piet"])
         }
+        if legs > 0 { d.set(legs, forKey: "darts.cricketLegs") }
+        if UserDefaults.standard.string(forKey: "dartsScherm") == "nieuw-cricket" {
+            let v = Voorkeuren(opslag: d)
+            v.onthoud(["Jan", "Piet"])
+            v.laatsteIsCricket = true
+            v.cricketLegs = 3
+        }
         if modus?.hasPrefix("toernooi") == true {
             Voorkeuren(opslag: d).onthoud(["Jan", "Piet", "Klaas", "Mark", "Kees", "Bartholomeus"])
         }
@@ -48,6 +55,116 @@ enum Proef {
         default:
             return nil
         }
+    }
+
+    // MARK: Cricket
+
+    /// Eén pijl voor het voorbeeld: doel (nil = mis) en keer.
+    typealias Dart = (doel: Int?, keer: Int)
+
+    /// `cricket`: Jan en Piet halverwege (Jan won de eerste leg), `cricket-vier`: vier spelers, `cricket-einde`: een afgelopen potje.
+    static func cricket(_ modus: String) -> CricketSpel? {
+        switch modus {
+        case "cricket": return cricketTwee()
+        case "cricket-drie": return cricketDrie()
+        case "cricket-vier": return cricketVier()
+        case "cricket-einde": return cricketEinde()
+        default: return nil
+        }
+    }
+
+    /// Jan wint de eerste leg; in de tweede leg begint Piet en staat Jan midden in zijn beurt.
+    private static func cricketTwee() -> CricketSpel {
+        var s = CricketSpel(CricketInstellingen(spelers: ["Jan", "Piet"], legs: 3, beginner: 0))
+        cricketLeg(&s, wint: 0, tegen: [(nil, 0)])
+        let beurten: [[Dart]] = [
+            [(20, 3), (19, 2), (18, 1)], [(20, 1), (20, 2), (19, 1)], // Piet, Jan
+            [(19, 3), (18, 1), (18, 1)], [(17, 2), (17, 1), (17, 3)],
+            [(17, 2), (16, 1), (16, 2)], [(15, 1)],
+        ]
+        speelCricket(&s, beurten)
+        return s
+    }
+
+    /// Drie spelers, één leg.
+    private static func cricketDrie() -> CricketSpel {
+        var s = CricketSpel(CricketInstellingen(spelers: ["Jan", "Piet", "Klaas"], legs: 1, beginner: 0))
+        let beurten: [[Dart]] = [
+            [(20, 3), (19, 1), (19, 1)], [(20, 2), (18, 2), (17, 1)], [(19, 3), (20, 1), (nil, 0)],
+            [(18, 3), (19, 2), (17, 1)], [(16, 1)],
+        ]
+        speelCricket(&s, beurten)
+        return s
+    }
+
+    /// Vier spelers, een lange naam, in de eerste leg van twee.
+    private static func cricketVier() -> CricketSpel {
+        var s = CricketSpel(CricketInstellingen(spelers: ["Jan", "Bartholomeus", "Klaas", "Kees"], legs: 2, beginner: 0))
+        let beurten: [[Dart]] = [
+            [(20, 3), (19, 1), (19, 1)], [(20, 1), (20, 1), (20, 1)],
+            [(20, 2), (18, 1), (17, 1)], [(19, 3), (19, 1), (18, 1)],
+            [(20, 1), (19, 2), (18, 1)], [(16, 2), (15, 1), (nil, 0)],
+            [(18, 3), (17, 1), (17, 1)], [(15, 2), (15, 1), (19, 1)],
+            [(17, 3), (16, 1), (nil, 0)], [(20, 1)],
+        ]
+        speelCricket(&s, beurten)
+        return s
+    }
+
+    /// Jan wint met 2–1 van Piet.
+    private static func cricketEinde() -> CricketSpel {
+        var s = CricketSpel(CricketInstellingen(spelers: ["Jan", "Piet"], legs: 2, beginner: 0))
+        cricketLeg(&s, wint: 0, tegen: [(20, 1), (nil, 0), (19, 1)])
+        cricketLeg(&s, wint: 1, tegen: [(20, 1), (19, 1), (nil, 0)])
+        cricketLeg(&s, wint: 0, tegen: [(nil, 0), (20, 1), (18, 1), (nil, 0)])
+        return s
+    }
+
+    /// Elke rij is één beurt van de speler die aan de beurt is; wat ontbreekt tot drie pijlen wordt niet gegooid.
+    private static func speelCricket(_ s: inout CricketSpel, _ beurten: [[Dart]]) {
+        for (i, beurt) in beurten.enumerated() {
+            for d in beurt { _ = try? s.gooi(doel: d.doel, keer: d.keer) }
+            // Een volle beurt is klaar; een kortere wordt aangevuld met missers, behalve de laatste (die blijft open).
+            let laatste = i == beurten.count - 1
+            if !laatste { for _ in beurt.count..<3 { _ = try? s.gooi(doel: nil, keer: 0) } }
+        }
+    }
+
+    /// Speelt één leg uit: `w` sluit 20 tot 15 met treble en daarna de bull, de ander gooit de pijlen uit `tegen` (steeds opnieuw).
+    private static func cricketLeg(_ s: inout CricketSpel, wint w: Int, tegen: [Dart]) {
+        let eigen: [Dart] = [(20, 3), (19, 3), (18, 3), (17, 3), (16, 3), (15, 3), (25, 2), (25, 1)]
+        let legs = s.stand.legs[w]
+        var e = 0
+        var t = 0
+        while s.stand.winnaar == nil && s.stand.legs[w] == legs && e + t < 400 {
+            let d: Dart
+            if s.stand.aanBeurt == w {
+                d = eigen[min(e, eigen.count - 1)]
+                e += 1
+            } else {
+                d = tegen[t % tegen.count]
+                t += 1
+            }
+            _ = try? s.gooi(doel: d.doel, keer: d.keer)
+        }
+    }
+
+    /// Drie afgelopen Cricket-potjes voor in de lijst en de statistieken (nieuwste eerst).
+    static func cricketUitslagen() -> [Uitslag] {
+        var a = CricketSpel(CricketInstellingen(spelers: ["Jan", "Piet"], legs: 2, beginner: 0))
+        cricketLeg(&a, wint: 0, tegen: [(20, 1), (nil, 0), (19, 1)])
+        cricketLeg(&a, wint: 1, tegen: [(20, 1), (19, 1), (nil, 0)])
+        cricketLeg(&a, wint: 0, tegen: [(nil, 0), (20, 1), (18, 1), (nil, 0)])
+        var b = CricketSpel(CricketInstellingen(spelers: ["Jan", "Klaas", "Kees"], legs: 1, beginner: 1))
+        cricketLeg(&b, wint: 1, tegen: [(nil, 0), (19, 1), (nil, 0)])
+        var c = CricketSpel(CricketInstellingen(spelers: ["Jan", "Piet"], legs: 1, beginner: 0))
+        cricketLeg(&c, wint: 1, tegen: [(20, 1), (nil, 0), (nil, 0)])
+        var lijst: [Uitslag] = []
+        for (i, s) in [a, b, c].enumerated() {
+            let dag = 43_200 + Double(i) * 86_400 * 2
+            if let u = Uitslag.van(s, datum: Date(timeIntervalSince1970: 1_796_000_000 - dag)) { lijst.append(u) }
+        }
+        return lijst
     }
 
     static func speel(_ s: inout Spel, _ scores: [Int]) {

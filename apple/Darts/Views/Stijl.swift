@@ -81,6 +81,19 @@ enum Opmaak {
         }
     }
 
+    /// Marks per ronde met een komma: "2,4".
+    static func marks(_ m: Double) -> String {
+        String(format: "%.1f", m).replacingOccurrences(of: ".", with: ",")
+    }
+
+    /// Eén Cricket-pijl kort: "T20", "D16", "19", "Bull", "D-Bull" of "mis".
+    static func cricketPijl(_ p: CricketPijl) -> String {
+        guard let doel = p.doel else { return "mis" }
+        if doel == 25 { return p.keer == 2 ? "D-Bull" : "Bull" }
+        let voor = p.keer == 3 ? "T" : (p.keer == 2 ? "D" : "")
+        return "\(voor)\(doel)"
+    }
+
     static func legsEnSets(legs: Int, sets: Int, metSets: Bool) -> String {
         metSets ? "Sets \(sets) · Legs \(legs)" : "Legs \(legs)"
     }
@@ -95,7 +108,16 @@ struct CijferRij: Identifiable {
     var kortWaarden: [String]? = nil
     var id: String { label }
 
+    /// Cijfers van een Cricket-potje: marks per ronde en gewonnen legs, per speler.
+    static func cricket(marks: [Double], legs: [Int], aantal n: Int) -> [CijferRij] {
+        [
+            CijferRij(label: "Marks per ronde", waarden: per(marks, n, Opmaak.marks), kortLabel: "Marks/ronde"),
+            CijferRij(label: "Legs gewonnen", waarden: per(legs, n) { String($0) }, kortLabel: "Legs"),
+        ]
+    }
+
     static func rijen(uitslag u: Uitslag) -> [CijferRij] {
+        if u.isCricket { return cricket(marks: u.marksPerRonde, legs: u.legs, aantal: u.namen.count) }
         let n = u.namen.count
         return samenstellen(
             gemiddeldes: u.gemiddeldes, eerste: u.eersteNegen, legs: u.legs,

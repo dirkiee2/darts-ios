@@ -70,6 +70,27 @@ struct Voorkeuren {
         nonmutating set { opslag.set(newValue, forKey: "darts.stem") }
     }
 
+    /// Was het laatste potje dat je startte Cricket? Dan opent Nieuw potje weer op Cricket.
+    var laatsteIsCricket: Bool {
+        get { opslag.bool(forKey: "darts.laatsteIsCricket") }
+        nonmutating set { opslag.set(newValue, forKey: "darts.laatsteIsCricket") }
+    }
+
+    /// Legs om te winnen bij Cricket (1 tot 5, standaard 1).
+    var cricketLegs: Int {
+        get { geldig(opslag.integer(forKey: "darts.cricketLegs"), anders: 1) }
+        nonmutating set { opslag.set(newValue, forKey: "darts.cricketLegs") }
+    }
+
+    /// Aantal spelers bij Cricket (2 tot 4, standaard 2).
+    var cricketSpelers: Int {
+        get {
+            let w = opslag.integer(forKey: "darts.cricketSpelers")
+            return (2...4).contains(w) ? w : 2
+        }
+        nonmutating set { opslag.set(newValue, forKey: "darts.cricketSpelers") }
+    }
+
     private func geldig(_ w: Int, anders: Int, max: Int = 5) -> Int {
         (1...max).contains(w) ? w : anders
     }

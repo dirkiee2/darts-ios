@@ -4,6 +4,7 @@ import SwiftData
 @main
 struct DartsApp: App {
     @State private var model: SpelModel
+    @State private var cricketModel: CricketModel
     @State private var toernooiModel: ToernooiModel
     private let voorkeuren: Voorkeuren
     private let container: ModelContainer
@@ -18,11 +19,15 @@ struct DartsApp: App {
             _toernooiModel = State(initialValue: toernooiModel)
             model.zet(Proef.spel(modus))
             _model = State(initialValue: model)
+            let cricketModel = CricketModel(opslag: opslag)
+            cricketModel.zet(Proef.cricket(modus))
+            _cricketModel = State(initialValue: cricketModel)
             // swiftlint:disable:next force_try
             container = try! ModelContainer(for: Uitslag.self, ToernooiUitslag.self, OefenUitslag.self,
                                             configurations: ModelConfiguration(isStoredInMemoryOnly: true))
             if modus != "leeg" {
                 for u in Proef.uitslagen() { container.mainContext.insert(u) }
+                for u in Proef.cricketUitslagen() { container.mainContext.insert(u) }
                 for o in Proef.oefenUitslagen() { container.mainContext.insert(o) }
                 if modus == "twee", let t = Proef.toernooiUitslag(datum: Date(timeIntervalSince1970: 1_796_000_000 - 43_200)) {
                     container.mainContext.insert(t)
@@ -33,6 +38,7 @@ struct DartsApp: App {
             let stem = Stem(aan: voorkeuren.stem)
             self.voorkeuren = voorkeuren
             _model = State(initialValue: SpelModel(stem: stem))
+            _cricketModel = State(initialValue: CricketModel(stem: stem))
             _toernooiModel = State(initialValue: ToernooiModel())
             do {
                 container = try ModelContainer(for: Uitslag.self, ToernooiUitslag.self, OefenUitslag.self)
@@ -49,6 +55,7 @@ struct DartsApp: App {
         WindowGroup {
             StartScherm(voorkeuren: voorkeuren)
                 .environment(model)
+                .environment(cricketModel)
                 .environment(toernooiModel)
         }
         .modelContainer(container)
