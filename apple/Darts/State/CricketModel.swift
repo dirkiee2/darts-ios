@@ -16,7 +16,9 @@ final class CricketModel {
     private(set) var melding: Gebeurtenis?
     private(set) var meldingen = 0
     /// Of de stem de winnaar van een leg of potje omroept (onthouden in de voorkeuren).
-    private(set) var stemAan = true
+    private var eigenStemAan = true
+    /// De stem-instelling staat in de gedeelde `Stem`, zodat X01 en Cricket dezelfde waarde zien.
+    var stemAan: Bool { stem?.aan ?? eigenStemAan }
 
     @ObservationIgnored private let opslag: UserDefaults
     @ObservationIgnored private let stem: Stem?
@@ -24,8 +26,8 @@ final class CricketModel {
     init(opslag: UserDefaults = .standard, stem: Stem? = nil) {
         self.opslag = opslag
         self.stem = stem
-        stemAan = Voorkeuren(opslag: opslag).stem
-        stem?.aan = stemAan
+        eigenStemAan = Voorkeuren(opslag: opslag).stem
+        stem?.aan = eigenStemAan
         if let data = opslag.data(forKey: CricketModel.sleutel) {
             if let spel = try? JSONDecoder().decode(CricketSpel.self, from: data) {
                 self.spel = spel
@@ -62,7 +64,7 @@ final class CricketModel {
     }
 
     func zetStem(_ aan: Bool) {
-        stemAan = aan
+        eigenStemAan = aan
         stem?.aan = aan
         Voorkeuren(opslag: opslag).stem = aan
     }

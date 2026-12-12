@@ -1,15 +1,16 @@
 import AVFoundation
+import Observation
 
 /// Laat de iPhone-stem de score omroepen. Een nieuwe zin onderbreekt een lopende,
 /// muziek op de achtergrond gaat zachter tijdens het praten.
-@MainActor
+@MainActor @Observable
 final class Stem: NSObject, AVSpeechSynthesizerDelegate {
     var aan: Bool {
         didSet { if !aan { synthesizer.stopSpeaking(at: .immediate) } }
     }
 
-    private let synthesizer = AVSpeechSynthesizer()
-    private let stemKeuze = AVSpeechSynthesisVoice(language: "nl-NL")
+    @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
+    @ObservationIgnored private let stemKeuze = AVSpeechSynthesisVoice(language: "nl-NL")
 
     init(aan: Bool) {
         self.aan = aan

@@ -82,3 +82,4 @@ shot 9f-cricket-xxl light -dartsProef cricket -dartsScherm cricket -UIPreferredC
 shot 9g-uitslag-cricket light -dartsProef twee -dartsScherm uitslag-cricket
 shot 9h-start-cricket light -dartsProef cricket
 shot 9i-statistieken-cricket light -dartsProef twee -dartsScherm statistieken-cricket
+shot 9j-cricket-treble light -dartsProef cricket -dartsScherm cricket -dartsKeer 3

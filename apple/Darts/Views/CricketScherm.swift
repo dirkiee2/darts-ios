@@ -58,6 +58,10 @@ struct CricketScherm: View {
         .sensoryFeedback(.success, trigger: model.meldingen)
         .sensoryFeedback(.selection, trigger: spel.pijlen.count)
         .onChange(of: model.meldingen) { _, _ in toonMelding(spel) }
+        .onChange(of: spel.pijlen.count) { oud, nieuw in
+            // Een pijl teruggedraaid: de melding over de gewonnen leg klopt niet meer.
+            if nieuw < oud { withAnimation { meldingTekst = nil } }
+        }
     }
 
     @ToolbarContentBuilder private func werkbalk(_ spel: CricketSpel) -> some ToolbarContent {
@@ -154,9 +158,9 @@ struct CricketPijlRegel: View {
                 .fixedSize()
             Spacer(minLength: 8)
             Text(pijlenTekst)
-                .font(.subheadline.weight(.semibold))
+                .font(.headline)
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .accessibilityIdentifier("cricketPijlen")
@@ -177,7 +181,7 @@ struct CricketInvoer: View {
     let kiesKeer: (Int) -> Void
     let gooi: (Int?) -> Void
 
-    static let knopHoogte: CGFloat = 64
+    static let knopHoogte: CGFloat = 72
     private struct Keuze: Identifiable {
         let keer: Int
         let titel: String
@@ -251,13 +255,12 @@ struct CricketInvoer: View {
     private var bullKnop: some View {
         Button { gooi(25) } label: {
             Text(keer == 2 ? "D-Bull" : "Bull")
-                .font(.system(size: 26, weight: .bold, design: .rounded))
+                .font(.system(size: 30, weight: .bold, design: .rounded))
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .foregroundStyle(Color.accentColor)
+                .minimumScaleFactor(0.5)
+                .foregroundStyle(.primary)
                 .frame(maxWidth: .infinity, minHeight: Self.knopHoogte, maxHeight: Self.knopHoogte)
-                .background(Color.accentColor.opacity(0.15),
-                            in: RoundedRectangle(cornerRadius: KaartHoek.binnen, style: .continuous))
+                .background(Color.kaart, in: RoundedRectangle(cornerRadius: KaartHoek.binnen, style: .continuous))
         }
         .buttonStyle(DrukStijl())
         .disabled(keer == 3)

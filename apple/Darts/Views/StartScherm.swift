@@ -108,13 +108,10 @@ struct StartScherm: View {
                 }
             }) {
                 NieuwPotjeScherm(voorkeuren: voorkeuren, start: { instellingen in
-                    // Er staat hooguit één potje open: het nieuwe vervangt het andere soort.
-                    cricketModel.stop()
-                    model.start(instellingen)
+                    OpenPotje.startX01(instellingen, x01: model, cricket: cricketModel)
                     startNaVenster = true
                 }, startCricket: { instellingen in
-                    model.stop()
-                    cricketModel.start(instellingen)
+                    OpenPotje.startCricket(instellingen, x01: model, cricket: cricketModel)
                     cricketNaVenster = true
                 })
             }
@@ -183,7 +180,7 @@ struct StartScherm: View {
         }
     }
 
-    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|cricket|nieuw|nieuw-cricket|uitslag-cricket|uitslagen|statistieken|toernooi|toernooinieuw|toernooieinde|oefenen|oefen-bobs27|oefen-shanghai|oefen-halveit`.
+    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|cricket|nieuw|nieuw-cricket|uitslag-cricket|uitslagen|statistieken|statistieken-cricket|toernooi|toernooinieuw|toernooieinde|oefenen|oefen-bobs27|oefen-shanghai|oefen-halveit`.
     private func opstartScherm() {
         switch UserDefaults.standard.string(forKey: "dartsScherm") {
         case "spel": toonSpel = model.spel != nil
@@ -216,12 +213,23 @@ struct VerderKaart: View {
     let spel: Spel
     let actie: () -> Void
 
+    /// "501 · Jan – Piet", bij double-in "501 double-in · Jan – Piet".
+    private var soortTekst: String {
+        let i = spel.instellingen
+        let vorm = i.doubleIn ? "\(i.startScore) double-in" : "\(i.startScore)"
+        return vorm + " · " + i.spelers.joined(separator: " – ")
+    }
+
     var body: some View {
         let stand = spel.stand
         Button(action: actie) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Verder spelen").font(.headline)
+                    Text(soortTekst)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                     ForEach(0..<spel.aantal, id: \.self) { i in
                         HStack {
                             Text(spel.instellingen.spelers[i])
@@ -259,7 +267,7 @@ struct VerderCricketKaart: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
-                    Text("\(namen[stand.aanBeurt]) gooit")
+                    Text(stand.winnaar.map { "Afgelopen · \(namen[$0]) wint" } ?? "\(namen[stand.aanBeurt]) gooit")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -319,6 +327,19 @@ struct OpenPotje {
     let namen: [String]
     let cricket: Bool
 
+    /// Er staat hooguit één potje open: een nieuw potje vervangt het andere soort.
+    @MainActor
+    static func startX01(_ i: Instellingen, x01: SpelModel, cricket: CricketModel) {
+        cricket.stop()
+        x01.start(i)
+    }
+
+    @MainActor
+    static func startCricket(_ i: CricketInstellingen, x01: SpelModel, cricket: CricketModel) {
+        x01.stop()
+        cricket.start(i)
+    }
+
     static func huidig(x01: Spel?, cricket: CricketSpel?) -> OpenPotje? {
         if let x01 { return OpenPotje(namen: x01.instellingen.spelers, cricket: false) }
         if let cricket { return OpenPotje(namen: cricket.instellingen.spelers, cricket: true) }
@@ -357,18 +378,5 @@ struct OpenPotjeVraag: ViewModifier {
 extension View {
     func openPotjeVraag(isPresented: Binding<Bool>, open: OpenPotje?, stoppen: @escaping () -> Void) -> some View {
         modifier(OpenPotjeVraag(isPresented: isPresented, open: open, stoppen: stoppen))
-    }
-}
-
-/// Alleen voor de schermafbeelding `-dartsScherm uitslag-cricket`: het detail van de nieuwste Cricket-uitslag.
-struct ProefCricketUitslag: View {
-    @Query(sort: \Uitslag.datum, order: .reverse) private var uitslagen: [Uitslag]
-
-    var body: some View {
-        if let u = uitslagen.first(where: \.isCricket) {
-            UitslagDetail(uitslag: u)
-        } else {
-            Color.clear
-        }
     }
 }

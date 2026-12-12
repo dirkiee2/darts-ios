@@ -257,6 +257,8 @@ final class DartsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["nieuwPotje"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Laatste uitslagen"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Cricket · 1–0"].firstMatch.waitForExistence(timeout: 5))
+        let rijen = app.staticTexts.matching(NSPredicate(format: "label == %@", "Cricket · 1–0"))
+        XCTAssertEqual(rijen.count, 1, "de uitslag is precies één keer bewaard")
         XCTAssertFalse(app.buttons["verderSpelen"].exists)
     }
 
@@ -283,7 +285,9 @@ final class DartsUITests: XCTestCase {
         // Het potje openen, een pijl terugdraaien en weer stoppen.
         app.buttons["verderSpelen"].firstMatch.tap()
         XCTAssertTrue(app.buttons["cricketKnop-15"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Pijl 2 van 3"].exists)
         app.buttons["ongedaan"].tap()
+        XCTAssertTrue(app.staticTexts["Pijl 1 van 3"].waitForExistence(timeout: 5), "de laatste pijl is teruggedraaid")
         XCTAssertTrue(app.buttons["stop"].exists)
     }
 }

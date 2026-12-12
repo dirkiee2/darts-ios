@@ -21,6 +21,8 @@ struct DartsApp: App {
             _model = State(initialValue: model)
             let cricketModel = CricketModel(opslag: opslag)
             cricketModel.zet(Proef.cricket(modus))
+            let keer = UserDefaults.standard.integer(forKey: "dartsKeer")
+            if (2...3).contains(keer) { cricketModel.keer = keer }
             _cricketModel = State(initialValue: cricketModel)
             // swiftlint:disable:next force_try
             container = try! ModelContainer(for: Uitslag.self, ToernooiUitslag.self, OefenUitslag.self,

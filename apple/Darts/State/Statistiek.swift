@@ -111,7 +111,7 @@ enum Statistiek {
 
     static func speler(_ naam: String, _ uitslagen: [Uitslag]) -> SpelerStatistiek {
         let k = sleutel(naam)
-        let potjes = uitslagen.filter { !$0.isCricket }
+        let potjes = uitslagen.filter { $0.soort == "x01" }
             .compactMap { u in plek(k, in: u).map { (u, $0) } }
             .sorted { $0.0.datum < $1.0.datum }
 

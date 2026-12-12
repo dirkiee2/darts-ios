@@ -34,7 +34,7 @@ Er is geen Mac. Alles bouwt bij GitHub:
 | `Views/NieuwPotjeScherm.swift` | Venster: spelers, legs, sets, wie begint. |
 | `Views/SpelScherm.swift` | Spelers naast elkaar (`SpelerKaart`), invoerregel, `SnelKnoppen`, `Cijferblok`. Scherm blijft aan. |
 | `Kern/Cricket.swift`, `State/CricketModel.swift` | Cricket (2–4 spelers): `pijlen` is de bron. Het model bewaart het lopende potje onder `darts.cricket` (los van `darts.lopend`; hooguit één potje tegelijk open, `OpenPotje` vraagt eerst). `keer` springt na elke pijl terug naar enkel. |
-| `Views/CricketScherm.swift`, `CricketBord.swift`, `CricketEindeScherm.swift` | Krijtbord met kolommen per speler en de getallen in het midden; knoppen minstens 64 pt, het bord krimpt mee. Proefstanden `-dartsProef cricket|cricket-drie|cricket-vier|cricket-einde`, `-dartsScherm cricket|nieuw-cricket|uitslag-cricket`. |
+| `Views/CricketScherm.swift`, `CricketBord.swift`, `CricketEindeScherm.swift` | Krijtbord met kolommen per speler en de getallen in het midden; knoppen minstens 64 pt, het bord krimpt mee. Proefstanden `-dartsProef cricket|cricket-drie|cricket-vier|cricket-einde`, `-dartsScherm cricket|nieuw-cricket|uitslag-cricket|statistieken-cricket`, `-dartsKeer 3` (Treble voorgekozen). `ProefSchermen.swift` is alleen voor schermafbeeldingen. |
 | `Views/EindeScherm.swift`, `Views/UitslagenScherm.swift` | Einde van het potje met cijfers; lijst en detail van uitslagen. |
 
 Swift-compiler bij GitHub: houd uitdrukkingen klein, anders "unable to type-check".

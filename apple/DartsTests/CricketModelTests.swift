@@ -198,4 +198,43 @@ final class CricketModelTests: XCTestCase {
         XCTAssertTrue(uitslagen.allSatisfy { $0.soort == "cricket" })
         XCTAssertEqual(uitslagen[0].standTekst, "2–1")
     }
+
+    func testStemInstellingIsGedeeld() {
+        let stem = Stem(aan: true)
+        let x01 = SpelModel(opslag: opslag, stem: stem)
+        let cricket = CricketModel(opslag: opslag, stem: stem)
+        XCTAssertTrue(x01.stemAan)
+        XCTAssertTrue(cricket.stemAan)
+        cricket.zetStem(false)
+        XCTAssertFalse(x01.stemAan, "uit in Cricket is ook uit in X01")
+        XCTAssertFalse(stem.aan)
+        x01.zetStem(true)
+        XCTAssertTrue(cricket.stemAan)
+        XCTAssertTrue(Voorkeuren(opslag: opslag).stem)
+    }
+
+    func testNieuwPotjeVervangtHetAndereSoort() throws {
+        let x01 = SpelModel(opslag: opslag)
+        let cricket = CricketModel(opslag: opslag)
+        OpenPotje.startCricket(CricketInstellingen(spelers: ["Jan", "Piet"]), x01: x01, cricket: cricket)
+        XCTAssertTrue(cricket.bezig)
+        XCTAssertFalse(x01.bezig)
+        OpenPotje.startX01(Instellingen(spelers: ["Jan", "Piet"]), x01: x01, cricket: cricket)
+        XCTAssertTrue(x01.bezig)
+        XCTAssertFalse(cricket.bezig)
+        XCTAssertNil(opslag.data(forKey: CricketModel.sleutel))
+        OpenPotje.startCricket(CricketInstellingen(spelers: ["Jan", "Piet"]), x01: x01, cricket: cricket)
+        XCTAssertFalse(x01.bezig)
+        XCTAssertNil(opslag.data(forKey: SpelModel.sleutel))
+        let open = OpenPotje.huidig(x01: x01.spel, cricket: cricket.spel)
+        XCTAssertEqual(open?.cricket, true)
+    }
+
+    func testStatistiekAlleenSoortX01() throws {
+        let u = Uitslag(datum: .now, namen: ["Jan", "Piet"], winnaar: 0, sets: [1, 0], legs: [1, 0],
+                        gemiddeldes: [50, 40], hoogste: [100, 60], honderdTachtigs: [0, 0],
+                        hoogsteUitgooi: [81, 0], setsNodig: 1, legsPerSet: 1)
+        u.soort = "iets-anders"
+        XCTAssertEqual(Statistiek.speler("Jan", [u]).potjes, 0)
+    }
 }

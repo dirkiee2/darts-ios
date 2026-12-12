@@ -43,7 +43,7 @@ struct NieuwPotjeScherm: View {
                         Text("Cricket").tag(Self.cricketTag)
                     }
                     .pickerStyle(.segmented)
-                    .accessibilityIdentifier("startScore")
+                    .accessibilityIdentifier("spelSoort")
                 }
 
                 Section("Spelers") {
