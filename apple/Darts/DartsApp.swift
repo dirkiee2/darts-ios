@@ -32,8 +32,7 @@ struct DartsApp: App {
             if (2...3).contains(keer) { cricketModel.keer = keer }
             _cricketModel = State(initialValue: cricketModel)
             // swiftlint:disable:next force_try
-            container = try! ModelContainer(for: Uitslag.self, ToernooiUitslag.self, OefenUitslag.self,
-                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+            container = try! Opslag.inGeheugen()
             if modus != "leeg" {
                 for u in Proef.uitslagen() { container.mainContext.insert(u) }
                 for u in Proef.cricketUitslagen() { container.mainContext.insert(u) }
@@ -49,14 +48,7 @@ struct DartsApp: App {
             _model = State(initialValue: SpelModel(stem: stem))
             _cricketModel = State(initialValue: CricketModel(stem: stem))
             _toernooiModel = State(initialValue: ToernooiModel())
-            do {
-                container = try ModelContainer(for: Uitslag.self, ToernooiUitslag.self, OefenUitslag.self)
-            } catch {
-                // Kan de opslag niet openen: liever zonder bewaren spelen dan niet starten.
-                // swiftlint:disable:next force_try
-                container = try! ModelContainer(for: Uitslag.self, ToernooiUitslag.self, OefenUitslag.self,
-                                                configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-            }
+            container = Opslag.openMetTerugval()
         }
     }
 
