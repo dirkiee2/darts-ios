@@ -1,5 +1,17 @@
 import Foundation
 
+enum ScoreInvoer: String, CaseIterable {
+    case totaal, finish, perPijl
+
+    var titel: String {
+        switch self {
+        case .totaal: return "Totaal"
+        case .finish: return "Alleen bij finish"
+        case .perPijl: return "Elke pijl"
+        }
+    }
+}
+
 /// Onthoudt namen en de laatste instellingen van een nieuw potje.
 struct Voorkeuren {
     let opslag: UserDefaults
@@ -59,9 +71,14 @@ struct Voorkeuren {
         nonmutating set { opslag.set(newValue, forKey: "darts.startScore") }
     }
 
-    var perPijl: Bool {
-        get { opslag.bool(forKey: "darts.perPijl") }
-        nonmutating set { opslag.set(newValue, forKey: "darts.perPijl") }
+    var scoreInvoer: ScoreInvoer {
+        get {
+            if let waarde = opslag.string(forKey: "darts.scoreInvoer"),
+               let keuze = ScoreInvoer(rawValue: waarde) { return keuze }
+            // De oorspronkelijke schakelaar uit build 5.
+            return opslag.bool(forKey: "darts.perPijl") ? .perPijl : .totaal
+        }
+        nonmutating set { opslag.set(newValue.rawValue, forKey: "darts.scoreInvoer") }
     }
 
     var doubleIn: Bool {

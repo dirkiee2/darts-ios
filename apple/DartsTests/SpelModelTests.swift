@@ -14,6 +14,63 @@ final class SpelModelTests: XCTestCase {
         for c in tekst { model.tik(Int(String(c))!) }
     }
 
+    func testFinishInvoerPerSpelerEnNaOngedaan() {
+        let model = SpelModel(opslag: opslag)
+        model.start(Instellingen(spelers: ["A", "B"], startScore: 301))
+        model.zetScoreInvoer(.finish)
+        XCTAssertFalse(model.perPijl)
+        model.snel(141) // A heeft 160
+        model.snel(132) // B heeft 169, geen finish
+        XCTAssertTrue(model.perPijl)
+        model.gooiPijl(20, keer: 1) // 140 kan niet meer met twee pijlen
+        XCTAssertTrue(model.perPijl)
+        model.gooiPijl(20, keer: 1)
+        let terug = SpelModel(opslag: opslag)
+        XCTAssertEqual(terug.scoreInvoer, .finish)
+        XCTAssertTrue(terug.perPijl)
+        terug.gooiPijl(20, keer: 1)
+        XCTAssertFalse(terug.perPijl)
+        XCTAssertTrue(terug.corrigeertPijl)
+        terug.ongedaan()
+        XCTAssertTrue(terug.perPijl)
+        XCTAssertEqual(terug.spel?.worpen.count, 2)
+        terug.gooiPijl(20, keer: 3)
+        terug.snel(60)
+        XCTAssertTrue(terug.perPijl)
+        XCTAssertFalse(terug.corrigeertPijl)
+        terug.ongedaan()
+        XCTAssertFalse(terug.perPijl)
+        XCTAssertEqual(terug.spel?.stand.rest, [60, 169])
+    }
+
+    func testFinishNaUitgooiEnBijBot() {
+        let model = SpelModel(opslag: opslag)
+        model.zetScoreInvoer(.finish)
+        model.start(Instellingen(spelers: ["A"], startScore: 301))
+        model.snel(131)
+        XCTAssertTrue(model.perPijl)
+        model.gooiPijl(20, keer: 3)
+        model.gooiPijl(20, keer: 3)
+        model.gooiPijl(25, keer: 2)
+        XCTAssertFalse(model.perPijl)
+        XCTAssertEqual(model.spel?.stand.legNummer, 1)
+        model.ongedaan()
+        XCTAssertTrue(model.perPijl)
+        XCTAssertEqual(model.spel?.stand.rest, [50])
+        model.start(Instellingen(spelers: ["A", "Dartbot"], beginner: 1, startScore: 40, dartbot: 5))
+        XCTAssertFalse(model.perPijl)
+        model.start(Instellingen(spelers: ["A"], startScore: 40, doubleIn: true))
+        XCTAssertFalse(model.perPijl)
+    }
+
+    func testOudePijlVoorkeurBlijftBewaard() {
+        opslag.set(true, forKey: "darts.perPijl")
+        let model = SpelModel(opslag: opslag)
+        XCTAssertEqual(model.scoreInvoer, .perPijl)
+        model.zetScoreInvoer(.totaal)
+        XCTAssertEqual(SpelModel(opslag: opslag).scoreInvoer, .totaal)
+    }
+
     func testPijlenBewarenEnWisselen() {
         let model = SpelModel(opslag: opslag)
         model.start(Instellingen(spelers: ["A", "B"]))

@@ -19,6 +19,7 @@ struct StartScherm: View {
     @State private var toonProefUitslag = false
     @State private var proefUitslagCricket = true
     @State private var toonUitslagen = false
+    @State private var teVerwijderen: UitslagItem?
     @State private var toonStatistieken = false
     @State private var toonToernooi = false
     @State private var toonNieuwToernooi = false
@@ -73,6 +74,7 @@ struct StartScherm: View {
                     ])
 
                     laatsteUitslagen
+                        .modifier(VerwijderUitslag(keuze: $teVerwijderen))
                 }
                 .padding()
             }
@@ -208,6 +210,12 @@ struct StartScherm: View {
                             UitslagItemRij(item: item).padding(.horizontal, 16).padding(.vertical, 12)
                         }
                         .buttonStyle(DrukStijl())
+                        .accessibilityIdentifier("laatsteUitslag\(i)")
+                        .contextMenu {
+                            Button("Verwijderen", systemImage: "trash", role: .destructive) {
+                                teVerwijderen = item
+                            }
+                        }
                     }
                 }
                 .background(Color.kaart, in: RoundedRectangle(cornerRadius: KaartHoek.buiten, style: .continuous))

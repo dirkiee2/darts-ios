@@ -15,7 +15,7 @@ struct NieuwPotjeScherm: View {
     @State private var sets: Int
     @State private var beginner = 0
     @State private var startScore: Int
-    @State private var perPijl: Bool
+    @State private var scoreInvoer: ScoreInvoer
     @State private var doubleIn: Bool
     @State private var metBot: Bool
     @State private var niveau: Int
@@ -32,7 +32,7 @@ struct NieuwPotjeScherm: View {
         _aantal = State(initialValue: metCricket ? voorkeuren.cricketSpelers : voorkeuren.aantalSpelers)
         _namen = State(initialValue: (0..<4).map { i in i < bekend.count ? bekend[i] : "Speler \(i + 1)" })
         _startScore = State(initialValue: voorkeuren.startScore)
-        _perPijl = State(initialValue: voorkeuren.perPijl)
+        _scoreInvoer = State(initialValue: voorkeuren.scoreInvoer)
         _doubleIn = State(initialValue: voorkeuren.doubleIn)
         _metBot = State(initialValue: voorkeuren.dartbotAan)
         _niveau = State(initialValue: voorkeuren.dartbotNiveau)
@@ -51,8 +51,16 @@ struct NieuwPotjeScherm: View {
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("spelSoort")
                     if !cricket {
-                        Toggle("Per pijl invoeren", isOn: $perPijl)
-                            .accessibilityIdentifier("perPijlNieuw")
+                        Picker("Invoer", selection: $scoreInvoer) {
+                            ForEach(ScoreInvoer.allCases, id: \.self) { keuze in
+                                Text(keuze.titel).tag(keuze)
+                            }
+                        }
+                        .accessibilityIdentifier("scoreInvoerNieuw")
+                        if scoreInvoer == .finish {
+                            Text("Voer het totaal in. Kun je uitgooien, dan voer je elke pijl apart in.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
                     }
                 }
 
@@ -259,7 +267,7 @@ struct NieuwPotjeScherm: View {
             dismiss()
             return
         }
-        voorkeuren.perPijl = perPijl
+        voorkeuren.scoreInvoer = scoreInvoer
         voorkeuren.legsPerSet = legs
         voorkeuren.sets = sets
         voorkeuren.aantalSpelers = aantal

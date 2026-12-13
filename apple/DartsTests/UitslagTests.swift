@@ -1,7 +1,49 @@
 import XCTest
+import SwiftData
 @testable import Darts
 
 final class UitslagTests: XCTestCase {
+    @MainActor
+    func testVerwijderenWerktStatistiekenBijEnLaatAnderePotjesStaan() throws {
+        let opslag = try Opslag.inGeheugen()
+        let context = opslag.mainContext
+        let x01 = Proef.uitslagen()[0]
+        let cricket = Proef.cricketUitslagen()[0]
+        context.insert(x01)
+        context.insert(cricket)
+        try context.save()
+        try UitslagItem.potje(x01).verwijder(in: context)
+        let over = try context.fetch(FetchDescriptor<Uitslag>())
+        XCTAssertEqual(over.count, 1)
+        XCTAssertEqual(Statistiek.speler("Jan", over).potjes, 0)
+        XCTAssertEqual(Statistiek.cricket("Jan", over)?.potjes, 1)
+        try UitslagItem.potje(cricket).verwijder(in: context)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Uitslag>()), 0)
+    }
+
+    @MainActor
+    func testEenToernooipotjeOfHeelToernooiVerwijderen() throws {
+        let opslag = try Opslag.inGeheugen()
+        let context = opslag.mainContext
+        let t = ToernooiUitslag(id: UUID(), datum: .now, namen: ["A", "B"], volgorde: [0, 1], startScore: 501)
+        context.insert(t)
+        let lijst = Proef.uitslagen()
+        for i in 0...2 {
+            if i < 2 { lijst[i].toernooiID = t.id }
+            context.insert(lijst[i])
+        }
+        try context.save()
+        try UitslagItem.potje(lijst[0]).verwijder(in: context)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Uitslag>()), 2)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<ToernooiUitslag>()), 1)
+        XCTAssertEqual(t.volgorde, [0, 1])
+        try UitslagItem.toernooi(t).verwijder(in: context)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<ToernooiUitslag>()), 0)
+        let over = try context.fetch(FetchDescriptor<Uitslag>())
+        XCTAssertEqual(over.count, 1)
+        XCTAssertNil(over.first?.toernooiID)
+    }
+
     func testUitslagBewaartNieuweCijfers() throws {
         let spel = try XCTUnwrap(Proef.spel("eindevier"))
         let u = try XCTUnwrap(Uitslag.van(spel))

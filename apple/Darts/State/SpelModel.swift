@@ -12,7 +12,21 @@ final class SpelModel {
     private(set) var toernooiWedstrijd: Int?
     /// Wat er nu op het cijferblok is ingetikt.
     private(set) var invoer = ""
-    private(set) var perPijl = false
+    private(set) var scoreInvoer: ScoreInvoer = .totaal
+    var perPijl: Bool {
+        // Maak de beurt altijd af, ook als na een misser geen finish meer mogelijk is.
+        if spel?.worpen.isEmpty == false { return true }
+        switch scoreInvoer {
+        case .totaal: return false
+        case .perPijl: return true
+        case .finish:
+            guard let spel else { return false }
+            let stand = spel.stand
+            let wie = stand.aanBeurt
+            return stand.winnaar == nil && (spel.instellingen.dartbot == nil || wie != 1)
+                && stand.isIn[wie] && Uitgooi.kanUitgooien(stand.rest[wie])
+        }
+    }
     var keer = 1
     /// Wacht op het antwoord "met hoeveel pijlen uitgegooid?" (score en het minste aantal pijlen).
     private(set) var vraagPijlen: (score: Int, minst: Int)?
@@ -56,13 +70,12 @@ final class SpelModel {
         self.stem = stem
         self.wachtijd = wachtijd
         self.zichttijd = zichttijd
-        perPijl = Voorkeuren(opslag: opslag).perPijl
+        scoreInvoer = Voorkeuren(opslag: opslag).scoreInvoer
         eigenStemAan = Voorkeuren(opslag: opslag).stem
         stem?.aan = eigenStemAan
         if let data = opslag.data(forKey: SpelModel.sleutel),
            let spel = try? JSONDecoder().decode(Spel.self, from: data) {
             self.spel = spel
-            if !spel.worpen.isEmpty { perPijl = true }
             if opslag.object(forKey: SpelModel.toernooiSleutel) != nil {
                 toernooiWedstrijd = opslag.integer(forKey: SpelModel.toernooiSleutel)
             }
@@ -83,7 +96,7 @@ final class SpelModel {
         botPijlen = nil
         spel = nieuw
         keer = 1
-        perPijl = nieuw?.worpen.isEmpty == false || Voorkeuren(opslag: opslag).perPijl
+        scoreInvoer = Voorkeuren(opslag: opslag).scoreInvoer
         self.toernooiWedstrijd = nieuw == nil ? nil : toernooiWedstrijd
         invoer = ""
         vraagPijlen = nil
@@ -116,12 +129,16 @@ final class SpelModel {
     var heeftInvoer: Bool { !invoer.isEmpty || spel?.worpen.isEmpty == false }
 
     func zetPerPijl(_ aan: Bool, wisInvoer: Bool = false) {
-        guard aan != perPijl, vraagPijlen == nil, !heeftInvoer || wisInvoer else { return }
+        zetScoreInvoer(aan ? .perPijl : .totaal, wisInvoer: wisInvoer)
+    }
+
+    func zetScoreInvoer(_ keuze: ScoreInvoer, wisInvoer: Bool = false) {
+        guard keuze != scoreInvoer, vraagPijlen == nil, !heeftInvoer || wisInvoer else { return }
         spel?.wisLopendePijlen()
         invoer = ""
         keer = 1
-        perPijl = aan
-        Voorkeuren(opslag: opslag).perPijl = aan
+        scoreInvoer = keuze
+        Voorkeuren(opslag: opslag).scoreInvoer = keuze
         bewaar()
     }
 
@@ -214,7 +231,7 @@ final class SpelModel {
     }
 
     var corrigeertPijl: Bool {
-        guard perPijl, let spel else { return false }
+        guard let spel, scoreInvoer != .totaal || !spel.worpen.isEmpty else { return false }
         if !spel.worpen.isEmpty { return true }
         let laatste = spel.beurten.last { spel.instellingen.dartbot == nil || $0.speler == 0 }
         return laatste?.worpen != nil
@@ -230,7 +247,8 @@ final class SpelModel {
         if spel.worpen.isEmpty, spel.instellingen.dartbot != nil {
             while spel.beurten.last?.speler == 1 { spel.ongedaan() }
         }
-        spel.ongedaan(perPijl: perPijl)
+        // De volgende speler kan in totaalstand staan, terwijl de vorige per pijl gooide.
+        spel.ongedaan(perPijl: corrigeertPijl)
         self.spel = spel
         invoer = ""
         melding = nil

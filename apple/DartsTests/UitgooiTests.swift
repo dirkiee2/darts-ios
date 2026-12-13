@@ -30,6 +30,31 @@ final class UitgooiTests: XCTestCase {
         XCTAssertNil(Uitgooi.route(501))
     }
 
+    func testAdviesNaElkePijl() {
+        XCTAssertEqual(Uitgooi.advies(160, over: 3), .finish(["T20", "T20", "D20"]))
+        XCTAssertEqual(Uitgooi.advies(100, over: 2), .finish(["T20", "D20"]))
+        XCTAssertEqual(Uitgooi.advies(40, over: 1), .finish(["D20"]))
+        XCTAssertEqual(Uitgooi.advies(100, over: 1), .klaarzetten(pijl: "T20", laatOver: 40))
+        XCTAssertNil(Uitgooi.advies(169, over: 3))
+        XCTAssertNil(Uitgooi.advies(40, over: 0))
+        for rest in 2...170 {
+            for over in 1...3 {
+                switch Uitgooi.advies(rest, over: over) {
+                case .finish(let route):
+                    XCTAssertLessThanOrEqual(route.count, over)
+                    XCTAssertEqual(route.map(waarde).reduce(0, +), rest)
+                case .klaarzetten(let pijl, let na):
+                    XCTAssertGreaterThan(Uitgooi.minstePijlen(rest) ?? 4, over)
+                    XCTAssertEqual(rest - waarde(pijl), na)
+                    XCTAssertTrue(Uitgooi.kanUitgooien(na))
+                case nil:
+                    XCTAssertEqual(over, 3)
+                    XCTAssertFalse(Uitgooi.kanUitgooien(rest))
+                }
+            }
+        }
+    }
+
     func testVasteVoorbeelden() {
         XCTAssertEqual(Uitgooi.route(170), ["T20", "T20", "Bull"])
         XCTAssertEqual(Uitgooi.route(100), ["T20", "D20"])

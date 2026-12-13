@@ -39,6 +39,54 @@ final class DartsUITests: XCTestCase {
     }
 
     @MainActor
+    func testUitslagVerwijderenMetBevestiging() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "twee"]
+        app.launch()
+        let eerste = app.descendants(matching: .any)["laatsteUitslag0"].firstMatch
+        XCTAssertTrue(eerste.waitForExistence(timeout: 8))
+        eerste.tap()
+        let prullenbak = app.buttons["verwijderUitslag"].firstMatch
+        XCTAssertTrue(prullenbak.waitForExistence(timeout: 5))
+        prullenbak.tap()
+        let vraag = app.alerts.firstMatch
+        XCTAssertTrue(vraag.waitForExistence(timeout: 5))
+        vraag.buttons["Annuleer"].tap()
+        XCTAssertTrue(vraag.waitForNonExistence(timeout: 5))
+        prullenbak.tap()
+        XCTAssertTrue(vraag.waitForExistence(timeout: 5))
+        vraag.buttons["Verwijderen"].tap()
+        XCTAssertTrue(app.buttons["nieuwPotje"].waitForExistence(timeout: 5))
+        XCTAssertFalse(prullenbak.exists)
+        XCTAssertTrue(app.buttons["verderSpelen"].exists)
+    }
+
+    @MainActor
+    func testAlleenBijFinishPastAdviesAan() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "twee", "-dartsScherm", "spel"]
+        app.launch()
+        let menu = app.buttons["kiesInvoer"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 8))
+        menu.tap()
+        let keuze = app.buttons["Alleen bij finish"].firstMatch
+        XCTAssertTrue(keuze.waitForExistence(timeout: 5))
+        keuze.tap()
+        let treble = app.buttons["pijlKeer-Treble"]
+        XCTAssertTrue(treble.waitForExistence(timeout: 5))
+        let piet = app.descendants(matching: .any)["kaart1"].firstMatch
+        for (totaal, tip) in [(60, "T20, D20"), (120, "D20")] {
+            treble.tap()
+            app.buttons["pijl-20"].tap()
+            XCTAssertTrue(app.staticTexts["pijlTotaal"].wait(for: \.label, toEqual: "Totaal \(totaal)", timeout: 5))
+            XCTAssertTrue(piet.label.contains("Uitgooi: \(tip)"), piet.label)
+        }
+        app.buttons["pijlKeer-Dubbel"].tap()
+        app.buttons["pijl-20"].tap()
+        XCTAssertTrue(app.buttons["toetsOK"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testVoorbeeldEnSnelknoppen() {
         let app = XCUIApplication()
         app.launchArguments = ["-dartsProef", "twee", "-dartsScherm", "spel"]

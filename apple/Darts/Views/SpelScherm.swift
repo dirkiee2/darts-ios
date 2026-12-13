@@ -10,7 +10,7 @@ struct SpelScherm: View {
     @Environment(\.dismiss) private var dismiss
 
     @Environment(\.accessibilityReduceMotion) private var minderBeweging
-    @State private var vraagWissel = false
+    @State private var wisselNaar: ScoreInvoer?
     @State private var vraagStop = false
     @State private var vraagPijlen = false
     @State private var meldingTekst: String?
@@ -203,25 +203,54 @@ struct SpelScherm: View {
         .frame(height: hoogte)
     }
 
+    private func kiesInvoer(_ keuze: ScoreInvoer) {
+        guard keuze != model.scoreInvoer else { return }
+        if model.heeftInvoer { wisselNaar = keuze } else { model.zetScoreInvoer(keuze) }
+    }
+
     private var schakelaar: some View {
-        Toggle("Per pijl", isOn: Binding(get: { model.perPijl }, set: { aan in
-            if model.heeftInvoer { vraagWissel = true } else { model.zetPerPijl(aan) }
-        }))
-        .font(.subheadline.weight(.medium))
+        HStack(spacing: 6) {
+            Menu {
+                Picker("Invoer", selection: Binding(get: { model.scoreInvoer }, set: kiesInvoer)) {
+                    ForEach(ScoreInvoer.allCases, id: \.self) { keuze in
+                        Text(keuze.titel).tag(keuze)
+                    }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                HStack(spacing: 4) {
+                    Text(model.scoreInvoer == .finish ? "Bij finish" : "Per pijl")
+                    Image(systemName: "chevron.down").font(.caption2.bold())
+                }
+                .font(.subheadline.weight(.medium))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Invoer kiezen")
+            .accessibilityIdentifier("kiesInvoer")
+            Toggle("Per pijl", isOn: Binding(
+                get: { model.scoreInvoer != .totaal },
+                set: { kiesInvoer($0 ? .perPijl : .totaal) }
+            ))
+            .labelsHidden()
+            .accessibilityLabel(model.scoreInvoer == .finish ? "Per pijl bij een finish" : "Per pijl")
+            .accessibilityIdentifier("perPijl")
+        }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .fixedSize()
         .disabled(model.botDenkt)
-        .accessibilityIdentifier("perPijl")
-        .confirmationDialog("Invoer wisselen?", isPresented: $vraagWissel, titleVisibility: .visible) {
+        .confirmationDialog("Invoer wisselen?", isPresented: Binding(
+            get: { wisselNaar != nil }, set: { if !$0 { wisselNaar = nil } }
+        ), titleVisibility: .visible, presenting: wisselNaar) { keuze in
             Button("Invoer wissen en wisselen", role: .destructive) {
-                model.zetPerPijl(!model.perPijl, wisInvoer: true)
+                model.zetScoreInvoer(keuze, wisInvoer: true)
             }
             .accessibilityIdentifier("wisselInvoer")
             Button("Annuleer", role: .cancel) {}
-        } message: {
+        } message: { _ in
             Text("Alleen de invoer van deze beurt wordt gewist. De vorige beurten blijven staan.")
         }
-        .onChange(of: model.perPijl) { _, _ in foutTekst = nil }
+        .onChange(of: model.scoreInvoer) { _, _ in foutTekst = nil }
     }
 
     private func pijlRegel(_ spel: Spel, _ stand: Stand) -> some View {
@@ -490,8 +519,21 @@ struct SpelerKaart: View {
     }
 
     @ViewBuilder private var tip: some View {
-        let route = isIn ? Uitgooi.route(rest).flatMap { $0.count <= resterendePijlen ? $0 : nil } : nil
-        let pijlen = route ?? [isIn ? "–" : "Nog niet in"]
+        if !isIn {
+            tipVakjes(["Nog niet in"], label: "Nog niet in")
+        } else {
+            switch Uitgooi.advies(rest, over: resterendePijlen) {
+            case .finish(let route):
+                tipVakjes(route, label: "Uitgooi: \(route.joined(separator: ", "))")
+            case .klaarzetten(let pijl, let over):
+                tipVakjes(["\(pijl) → \(over)"], label: "Klaarzetten met \(pijl), dan blijft \(over) over")
+            case nil:
+                tipVakjes(["–"], label: "").hidden()
+            }
+        }
+    }
+
+    private func tipVakjes(_ pijlen: [String], label: String) -> some View {
         HStack(spacing: 4) {
             ForEach(pijlen.indices, id: \.self) { index in
                 Text(pijlen[index])
@@ -506,10 +548,8 @@ struct SpelerKaart: View {
         }
         .foregroundStyle(aanBeurt ? Color.primary : Color.secondary)
         .padding(.top, compact ? 1 : 3)
-        .opacity(isIn && route == nil ? 0 : 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(isIn ? "Uitgooi: \(pijlen.joined(separator: ", "))" : "Nog niet in")
-        .accessibilityHidden(isIn && route == nil)
+        .accessibilityLabel(label)
     }
 }
 

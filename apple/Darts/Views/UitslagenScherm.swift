@@ -34,20 +34,103 @@ enum UitslagItem: Hashable, Identifiable {
     }
 }
 
-struct UitslagenScherm: View {
+extension UitslagItem {
+    var verwijderTitel: String {
+        switch self {
+        case .potje: return "Potje verwijderen?"
+        case .toernooi: return "Toernooi en alle potjes verwijderen?"
+        }
+    }
+
+    var verwijderUitleg: String {
+        switch self {
+        case .potje(let u):
+            let spelers = u.namen.joined(separator: " – ")
+            let vorm = u.isCricket ? "Cricket" : "\(u.startScore)"
+            let extra = u.toernooiID == nil ? "" : " De eindstand van het toernooi blijft gelijk."
+            return "\(spelers) · \(vorm) · \(Opmaak.datumTijd(u.datum))\n\nDit potje verdwijnt uit je uitslagen en statistieken." + extra
+        case .toernooi(let t):
+            return "Toernooi van \(Opmaak.datumTijd(t.datum))\n\nAlle potjes van dit toernooi verdwijnen ook uit je statistieken."
+        }
+    }
+
+    @MainActor
+    func verwijder(in context: ModelContext) throws {
+        // Bewaar eventuele andere wijzigingen vóór de verwijdering, ook in de proefopslag.
+        if context.hasChanges { try context.save() }
+        do {
+            switch self {
+            case .potje(let u):
+                context.delete(u)
+            case .toernooi(let t):
+                let uitslagen = try context.fetch(FetchDescriptor<Uitslag>())
+                for u in uitslagen where u.toernooiID == t.id { context.delete(u) }
+                context.delete(t)
+            }
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+}
+
+/// Eén bevestiging voor vegen, ingedrukt houden en de prullenbak op de detailpagina.
+struct VerwijderUitslag: ViewModifier {
     @Environment(\.modelContext) private var context
+    @Binding var keuze: UitslagItem?
+    var naVerwijderen: () -> Void = {}
+    @State private var mislukt = false
+
+    func body(content: Content) -> some View {
+        content
+            .alert(keuze?.verwijderTitel ?? "Verwijderen?", isPresented: Binding(
+                get: { keuze != nil }, set: { if !$0 { keuze = nil } }
+            ), presenting: keuze) { item in
+                Button("Annuleer", role: .cancel) {}
+                Button("Verwijderen", role: .destructive) {
+                    keuze = nil
+                    do {
+                        try item.verwijder(in: context)
+                        naVerwijderen()
+                    } catch {
+                        mislukt = true
+                    }
+                }
+            } message: { item in
+                Text(item.verwijderUitleg)
+            }
+            .alert("Verwijderen mislukt", isPresented: $mislukt) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("De uitslag is bewaard. Probeer het opnieuw.")
+            }
+    }
+}
+
+struct UitslagenScherm: View {
     @Environment(ToernooiModel.self) private var toernooiModel
     @Query(sort: \Uitslag.datum, order: .reverse) private var uitslagen: [Uitslag]
     @Query(sort: \ToernooiUitslag.datum, order: .reverse) private var toernooien: [ToernooiUitslag]
-    @State private var teVerwijderen: ToernooiUitslag?
+    @State private var teVerwijderen: UitslagItem?
 
     var body: some View {
         let items = UitslagItem.lijst(uitslagen, toernooien, lopend: toernooiModel.toernooi?.id)
         List {
-            ForEach(items) { item in
-                NavigationLink(value: item) { UitslagItemRij(item: item) }
+            Section {
+                ForEach(items) { item in
+                    NavigationLink(value: item) { UitslagItemRij(item: item) }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button("Verwijderen", systemImage: "trash", role: .destructive) {
+                                teVerwijderen = item
+                            }
+                        }
+                }
+            } footer: {
+                if !items.isEmpty {
+                    Text("Veeg naar links of open een uitslag om die te verwijderen.")
+                }
             }
-            .onDelete { verwijder(items, $0) }
         }
         .overlay {
             if items.isEmpty {
@@ -56,33 +139,7 @@ struct UitslagenScherm: View {
             }
         }
         .navigationTitle("Uitslagen")
-        .confirmationDialog("Toernooi en alle potjes verwijderen?", isPresented: Binding(
-            get: { teVerwijderen != nil }, set: { if !$0 { teVerwijderen = nil } }
-        ), titleVisibility: .visible, presenting: teVerwijderen) { t in
-            Button("Verwijderen", role: .destructive) { verwijderToernooi(t) }
-            Button("Annuleer", role: .cancel) {}
-        } message: { _ in
-            Text("Ze tellen daarna ook niet meer mee in je statistieken.")
-        }
-    }
-
-    /// Een toernooi neemt zijn potjes mee, anders blijven ze onzichtbaar in de statistieken staan.
-    private func verwijder(_ items: [UitslagItem], _ rijen: IndexSet) {
-        for i in rijen {
-            switch items[i] {
-            case .potje(let u):
-                context.delete(u)
-            case .toernooi(let t):
-                teVerwijderen = t
-            }
-        }
-        try? context.save()
-    }
-
-    private func verwijderToernooi(_ t: ToernooiUitslag) {
-        for u in uitslagen where u.toernooiID == t.id { context.delete(u) }
-        context.delete(t)
-        try? context.save()
+        .modifier(VerwijderUitslag(keuze: $teVerwijderen))
     }
 }
 
@@ -99,13 +156,27 @@ struct UitslagItemRij: View {
 
 /// Waar een regel uit de lijst naartoe leidt.
 struct UitslagBestemming: View {
+    @Environment(\.dismiss) private var sluit
+    @State private var teVerwijderen: UitslagItem?
     let item: UitslagItem
 
     var body: some View {
-        switch item {
-        case .potje(let u): UitslagDetail(uitslag: u)
-        case .toernooi(let t): ToernooiDetail(toernooi: t)
+        Group {
+            switch item {
+            case .potje(let u):
+                if u.modelContext != nil { UitslagDetail(uitslag: u) }
+            case .toernooi(let t):
+                if t.modelContext != nil { ToernooiDetail(toernooi: t) }
+            }
         }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Uitslag verwijderen", systemImage: "trash") { teVerwijderen = item }
+                    .tint(.red)
+                    .accessibilityIdentifier("verwijderUitslag")
+            }
+        }
+        .modifier(VerwijderUitslag(keuze: $teVerwijderen, naVerwijderen: { sluit() }))
     }
 }
 
