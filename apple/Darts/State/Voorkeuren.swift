@@ -59,6 +59,11 @@ struct Voorkeuren {
         nonmutating set { opslag.set(newValue, forKey: "darts.startScore") }
     }
 
+    var perPijl: Bool {
+        get { opslag.bool(forKey: "darts.perPijl") }
+        nonmutating set { opslag.set(newValue, forKey: "darts.perPijl") }
+    }
+
     var doubleIn: Bool {
         get { opslag.bool(forKey: "darts.doubleIn") }
         nonmutating set { opslag.set(newValue, forKey: "darts.doubleIn") }

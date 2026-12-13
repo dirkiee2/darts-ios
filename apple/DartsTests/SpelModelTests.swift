@@ -14,6 +14,71 @@ final class SpelModelTests: XCTestCase {
         for c in tekst { model.tik(Int(String(c))!) }
     }
 
+    func testPijlenBewarenEnWisselen() {
+        let model = SpelModel(opslag: opslag)
+        model.start(Instellingen(spelers: ["A", "B"]))
+        XCTAssertFalse(model.perPijl)
+        model.snel(60)
+        model.zetPerPijl(true)
+        model.keer = 3
+        model.gooiPijl(20, keer: model.keer)
+        XCTAssertEqual(model.keer, 1)
+        let terug = SpelModel(opslag: opslag)
+        XCTAssertTrue(terug.perPijl)
+        XCTAssertEqual(terug.spel?.stand.rest, [441, 441])
+        terug.zetPerPijl(false)
+        XCTAssertTrue(terug.perPijl)
+        terug.zetPerPijl(false, wisInvoer: true)
+        XCTAssertEqual(terug.spel?.stand.rest, [441, 501])
+        terug.tik(6)
+        terug.zetPerPijl(true)
+        XCTAssertFalse(terug.perPijl)
+        terug.zetPerPijl(true, wisInvoer: true)
+        XCTAssertTrue(terug.invoer.isEmpty)
+        terug.snel(180)
+        XCTAssertEqual(terug.spel?.beurten.count, 1)
+        terug.stop()
+        XCTAssertTrue(SpelModel(opslag: opslag).perPijl)
+    }
+
+    func testUitPerPijlVraagtGeenAantal() {
+        let model = SpelModel(opslag: opslag)
+        model.start(Instellingen(spelers: ["A"], legsPerSet: 1, startScore: 40))
+        model.zetPerPijl(true)
+        model.gooiPijl(0, keer: 1)
+        model.gooiPijl(20, keer: 2)
+        XCTAssertNil(model.vraagPijlen)
+        XCTAssertEqual(model.spel?.stand.winnaar, 0)
+        XCTAssertEqual(model.spel?.besteLeg(0), 2)
+        model.ongedaan()
+        XCTAssertNil(model.spel?.stand.winnaar)
+        XCTAssertEqual(model.spel?.worpen.count, 1)
+        XCTAssertTrue(model.kanOngedaan)
+        model.ongedaan()
+        XCTAssertFalse(model.kanOngedaan)
+    }
+
+    func testBotWachtOpHeleBeurtEnCorrigeertPerPijl() async {
+        let model = botModel(botSpel())
+        model.zetPerPijl(true)
+        model.gooiPijl(20, keer: 3)
+        model.gooiPijl(5, keer: 1)
+        XCTAssertNil(model.botTaak)
+        model.gooiPijl(20, keer: 1)
+        XCTAssertTrue(model.botDenkt)
+        model.gooiPijl(20, keer: 3)
+        XCTAssertEqual(model.spel?.worpen.count, 0)
+        await model.botTaak?.value
+        model.gooiPijl(1, keer: 1)
+        model.ongedaan()
+        XCTAssertEqual(model.spel?.beurten.count, 2)
+        model.ongedaan()
+        XCTAssertEqual(model.spel?.beurten.count, 0)
+        XCTAssertEqual(model.spel?.beurtTotaal, 65)
+        XCTAssertEqual(model.spel?.stand.aanBeurt, 0)
+        XCTAssertNil(model.botTaak)
+    }
+
     func testOpslaanEnTerugladen() {
         let model = SpelModel(opslag: opslag)
         model.start(Instellingen(spelers: ["A", "B"]))

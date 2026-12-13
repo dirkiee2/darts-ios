@@ -42,6 +42,8 @@ struct Beurt: Codable, Equatable, Sendable {
     let pijlen: Int
     /// Met deze beurt is de leg uitgegooid.
     let uit: Bool
+    /// Alleen aanwezig bij invoer per pijl. Oudere potjes bevatten alleen een totaal.
+    var worpen: [X01Pijl]? = nil
 }
 
 enum Invoerfout: Error, Equatable {
@@ -79,6 +81,8 @@ struct Stand: Equatable, Sendable {
 struct Spel: Codable, Equatable, Sendable {
     let instellingen: Instellingen
     private(set) var beurten: [Beurt] = []
+    private var lopend: [X01Pijl]?
+    var worpen: [X01Pijl] { lopend ?? [] }
 
     init(_ instellingen: Instellingen) {
         self.instellingen = instellingen
@@ -86,7 +90,23 @@ struct Spel: Codable, Equatable, Sendable {
 
     var aantal: Int { instellingen.spelers.count }
 
-    var stand: Stand { Spel.bereken(instellingen, beurten) }
+    /// Op het bord telt een onvoltooide beurt al mee, in de statistieken pas na afloop.
+    var stand: Stand {
+        var s = Spel.bereken(instellingen, beurten)
+        if let lopend {
+            let wie = s.aanBeurt
+            let score = X01Pijl.totaal(lopend, isIn: s.isIn[wie])
+            s.rest[wie] -= score
+            if score > 0 { s.isIn[wie] = true }
+        }
+        return s
+    }
+
+    var beurtTotaal: Int {
+        guard let lopend else { return 0 }
+        let start = Spel.bereken(instellingen, beurten)
+        return X01Pijl.totaal(lopend, isIn: start.isIn[start.aanBeurt])
+    }
 
     static func bereken(_ i: Instellingen, _ beurten: [Beurt]) -> Stand {
         speel(i, beurten, voor: nil)
@@ -154,6 +174,7 @@ struct Spel: Codable, Equatable, Sendable {
     mutating func gooi(_ score: Int, pijlen: Int = 3) throws -> Gebeurtenis {
         let s = stand
         guard s.winnaar == nil else { throw Invoerfout.potjeIsKlaar }
+        guard lopend == nil else { throw Invoerfout.onmogelijk }
         guard score <= 180 else { throw Invoerfout.teHoog }
         guard score >= 0, Spel.mogelijk(score) else { throw Invoerfout.onmogelijk }
         let wie = s.aanBeurt
@@ -184,12 +205,48 @@ struct Spel: Codable, Equatable, Sendable {
     mutating func gooiBust() throws -> Gebeurtenis {
         let s = stand
         guard s.winnaar == nil else { throw Invoerfout.potjeIsKlaar }
+        guard lopend == nil else { throw Invoerfout.onmogelijk }
         beurten.append(Beurt(speler: s.aanBeurt, score: 0, bust: true, pijlen: 3, uit: false))
         return .bust
     }
 
-    mutating func ongedaan() {
-        if !beurten.isEmpty { beurten.removeLast() }
+    /// Nil zolang dezelfde speler nog een pijl mag gooien.
+    @discardableResult
+    mutating func gooiPijl(_ vak: Int, keer: Int = 1) throws -> Gebeurtenis? {
+        guard let pijl = X01Pijl(vak, keer: keer) else { throw Invoerfout.onmogelijk }
+        let start = Spel.bereken(instellingen, beurten)
+        guard start.winnaar == nil else { throw Invoerfout.potjeIsKlaar }
+        let wie = start.aanBeurt
+        let reeks = worpen + [pijl]
+        let score = X01Pijl.totaal(reeks, isIn: start.isIn[wie])
+        let rest = start.rest[wie] - score
+        let bust = rest < 0 || rest == 1 || (rest == 0 && !pijl.isDubbel)
+        guard bust || rest == 0 || reeks.count == 3 else {
+            lopend = reeks
+            return nil
+        }
+
+        // Boek één volledige beurt vanaf de oorspronkelijke stand. Ook bij een vroege bust
+        // vervallen alle punten, terwijl de werkelijk gegooide pijlen corrigeerbaar blijven.
+        var klaar = self
+        klaar.lopend = nil
+        let resultaat = try bust ? klaar.gooiBust() : klaar.gooi(score, pijlen: reeks.count)
+        klaar.beurten[klaar.beurten.count - 1].worpen = reeks
+        self = klaar
+        return resultaat
+    }
+
+    mutating func wisLopendePijlen() {
+        lopend = nil
+    }
+
+    mutating func ongedaan(perPijl: Bool = false) {
+        if let lopend {
+            self.lopend = lopend.count > 1 ? Array(lopend.dropLast()) : nil
+        } else if let laatste = beurten.popLast(), perPijl,
+                  let reeks = laatste.worpen, reeks.count > 1 {
+            lopend = Array(reeks.dropLast())
+        }
     }
 
     // MARK: Cijfers

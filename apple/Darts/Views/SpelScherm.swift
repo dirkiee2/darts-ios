@@ -10,6 +10,7 @@ struct SpelScherm: View {
     @Environment(\.dismiss) private var dismiss
 
     @Environment(\.accessibilityReduceMotion) private var minderBeweging
+    @State private var vraagWissel = false
     @State private var vraagStop = false
     @State private var vraagPijlen = false
     @State private var meldingTekst: String?
@@ -60,7 +61,7 @@ struct SpelScherm: View {
                 .accessibilityIdentifier("stem")
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Ongedaan maken", systemImage: "arrow.uturn.backward") { model.ongedaan() }
+                Button(model.corrigeertPijl ? "Laatste pijl terugdraaien" : "Laatste beurt terugdraaien", systemImage: "arrow.uturn.backward") { model.ongedaan() }
                     .disabled(!model.kanOngedaan)
                     .accessibilityIdentifier("ongedaan")
             }
@@ -101,16 +102,17 @@ struct SpelScherm: View {
                         revanche: { bewaarUitslag(spel); model.revanche() },
                         klaar: { bewaarUitslag(spel); model.stop() },
                         terug: { model.ongedaan() },
-                        terugTekst: spel.instellingen.dartbot == nil
-                            ? "Laatste beurt terugdraaien" : "Jouw laatste beurt terugdraaien",
+                        terugTekst: terugTekst(spel),
                         naarToernooi: { terugNaarToernooi(spel) })
                 .interactiveDismissDisabled()
         }
         .overlay(alignment: .top) {
             if let meldingTekst {
-                Label(meldingTekst, systemImage: meldingTekst == "180!" ? "bolt.fill" : "checkmark.circle.fill")
+                let symbool = meldingTekst == "180!" ? "bolt.fill" : "checkmark.circle.fill"
+                Label(meldingTekst, systemImage: meldingTekst == "Bust" ? "xmark.circle.fill" : symbool)
+                    .lineLimit(1).minimumScaleFactor(0.7)
                     .font(meldingTekst == "180!" ? .title.bold() : .headline)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(meldingTekst == "Bust" ? Color.red : Color.accentColor)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 12)
                     .glassEffect(.regular, in: .capsule)
@@ -130,11 +132,19 @@ struct SpelScherm: View {
             }
             if beurt.uit {
                 toonMelding(spel)
+            } else if beurt.bust && beurt.worpen != nil {
+                withAnimation { meldingTekst = "Bust" }
             } else if beurt.score == 180 {
                 withAnimation(minderBeweging ? .easeOut : .spring(duration: 0.3)) { meldingTekst = "180!" }
+            } else if beurt.worpen != nil {
+                let naam = spel.instellingen.spelers[beurt.speler]
+                withAnimation { meldingTekst = "\(naam) · \(beurt.score) punten" }
             } else {
                 meldingTekst = nil
             }
+        }
+        .onChange(of: spel.worpen) { _, nieuw in
+            if !nieuw.isEmpty { meldingTekst = nil }
         }
         .task(id: spel.beurten.count) {
             do { try await Task.sleep(for: .milliseconds(1500)) } catch { return }
@@ -144,10 +154,18 @@ struct SpelScherm: View {
         .onChange(of: model.fouten) { _, _ in toonFout() }
     }
 
+    private func terugTekst(_ spel: Spel) -> String {
+        if model.corrigeertPijl {
+            return spel.instellingen.dartbot == nil ? "Laatste pijl terugdraaien" : "Jouw laatste pijl terugdraaien"
+        }
+        return spel.instellingen.dartbot == nil ? "Laatste beurt terugdraaien" : "Jouw laatste beurt terugdraaien"
+    }
+
     private func bediening(_ spel: Spel, _ stand: Stand, hoogte: CGFloat) -> some View {
         let metSets = spel.instellingen.sets > 1
-        // Houd onder het bord altijd ruimte voor vier toetsenrijen en twee rijen snelknoppen.
-        let kaarthoogte = min(148, max(98, (hoogte - 398) / 2))
+        // Vier spelers delen de hoogte die overblijft boven de invoer.
+        let ruimte: CGFloat = model.perPijl ? 404 : 398
+        let kaarthoogte = min(148, max(98, (hoogte - ruimte) / 2))
         return VStack(spacing: 8) {
             if spel.aantal > 2 {
                 kaartenRaster(spel, stand, metSets: metSets, hoogte: kaarthoogte)
@@ -159,18 +177,67 @@ struct SpelScherm: View {
                 }
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
             }
-            invoerRegel(spel, stand)
-            SnelKnoppen { model.snel($0) }
-                .disabled(model.botDenkt)
-                .opacity(model.botDenkt ? 0.4 : 1)
-            Cijferblok(okLabel: model.invoer.isEmpty ? "0 punten" : "OK",
-                       tik: { model.tik($0) },
-                       wis: { model.wis() },
-                       ok: { model.bevestig() })
-                .disabled(model.botDenkt)
-                .opacity(model.botDenkt ? 0.4 : 1)
+            HStack(spacing: 6) {
+                if model.perPijl {
+                    pijlRegel(spel, stand)
+                } else {
+                    invoerRegel(spel, stand)
+                }
+                schakelaar
+            }
+            .frame(height: 46)
+            if model.perPijl {
+                PijlInvoer(spel: spel)
+            } else {
+                SnelKnoppen { model.snel($0) }
+                    .disabled(model.botDenkt)
+                    .opacity(model.botDenkt ? 0.4 : 1)
+                Cijferblok(okLabel: model.invoer.isEmpty ? "0 punten" : "OK",
+                           tik: { model.tik($0) },
+                           wis: { model.wis() },
+                           ok: { model.bevestig() })
+                    .disabled(model.botDenkt)
+                    .opacity(model.botDenkt ? 0.4 : 1)
+            }
         }
         .frame(height: hoogte)
+    }
+
+    private var schakelaar: some View {
+        Toggle("Per pijl", isOn: Binding(get: { model.perPijl }, set: { aan in
+            if model.heeftInvoer { vraagWissel = true } else { model.zetPerPijl(aan) }
+        }))
+        .font(.subheadline.weight(.medium))
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .fixedSize()
+        .disabled(model.botDenkt)
+        .accessibilityIdentifier("perPijl")
+        .confirmationDialog("Invoer wisselen?", isPresented: $vraagWissel, titleVisibility: .visible) {
+            Button("Invoer wissen en wisselen", role: .destructive) {
+                model.zetPerPijl(!model.perPijl, wisInvoer: true)
+            }
+            .accessibilityIdentifier("wisselInvoer")
+            Button("Annuleer", role: .cancel) {}
+        } message: {
+            Text("Alleen de invoer van deze beurt wordt gewist. De vorige beurten blijven staan.")
+        }
+        .onChange(of: model.perPijl) { _, _ in foutTekst = nil }
+    }
+
+    private func pijlRegel(_ spel: Spel, _ stand: Stand) -> some View {
+        let naam = spel.instellingen.spelers[stand.aanBeurt]
+        return HStack(spacing: 5) {
+            if model.botDenkt {
+                Text("Dartbot gooit…")
+            } else {
+                Text(naam).foregroundStyle(Color.accentColor)
+                Text("· Pijl \(spel.worpen.count + 1) van 3").layoutPriority(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.headline)
+        .lineLimit(1).minimumScaleFactor(0.7)
+        .padding(.leading, 4)
     }
 
     /// Eén kaart; bij 3 of 4 spelers kleiner (compact).
@@ -184,6 +251,7 @@ struct SpelScherm: View {
                     smal: spel.aantal > 1,
                     isIn: i < stand.isIn.count ? stand.isIn[i] : true,
                     hoogte: hoogte,
+                    resterendePijlen: i == stand.aanBeurt ? 3 - spel.worpen.count : 3,
                     bot: botStatus(spel, i))
             .accessibilityIdentifier("kaart\(i)")
     }
@@ -322,6 +390,7 @@ struct SpelerKaart: View {
     var isIn: Bool = true
     /// Kleinere kaart voor 3 of 4 spelers.
     var hoogte: CGFloat?
+    let resterendePijlen: Int
     private var compact: Bool { hoogte != nil }
     private var klein: Bool { (hoogte ?? 200) < 136 }
     @Environment(\.accessibilityReduceMotion) private var minderBeweging
@@ -421,7 +490,7 @@ struct SpelerKaart: View {
     }
 
     @ViewBuilder private var tip: some View {
-        let route = isIn ? Uitgooi.route(rest) : nil
+        let route = isIn ? Uitgooi.route(rest).flatMap { $0.count <= resterendePijlen ? $0 : nil } : nil
         let pijlen = route ?? [isIn ? "–" : "Nog niet in"]
         HStack(spacing: 4) {
             ForEach(pijlen.indices, id: \.self) { index in

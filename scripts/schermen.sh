@@ -37,6 +37,9 @@ shot 2-nieuw light -dartsProef leeg -dartsScherm nieuw
 shot 2b-nieuw-vier light -dartsProef leeg -dartsScherm nieuw-vier
 shot 3-spel-twee light -dartsProef twee -dartsScherm spel
 shot 3b-spel-twee-donker dark -dartsProef twee -dartsScherm spel
+shot 3p-per-pijl light -dartsProef twee -dartsScherm spel -dartsPerPijl YES
+shot 3p-per-pijl-donker dark -dartsProef twee -dartsScherm spel -dartsPerPijl YES
+shot 3p-per-pijl-vier light -dartsProef vier -dartsScherm spel -dartsPerPijl YES
 shot 3d-spel-vier light -dartsProef vier -dartsScherm spel
 shot 3e-spel-vier-donker dark -dartsProef vier -dartsScherm spel
 shot 3g-spel-vier-groot light -dartsProef vier -dartsScherm spel -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL

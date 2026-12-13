@@ -24,6 +24,14 @@ struct DartsApp: App {
             let botWacht = UserDefaults.standard.integer(forKey: "dartsBotWacht")
             if botWacht > 0 { model.wachtijd = .milliseconds(botWacht) }
             model.zet(Proef.spel(modus))
+            if UserDefaults.standard.bool(forKey: "dartsPerPijl") {
+                model.zetPerPijl(true)
+                if modus == "twee" {
+                    model.gooiPijl(20, keer: 3)
+                    model.gooiPijl(20, keer: 3)
+                    model.keer = 2
+                }
+            }
             if modus == "bot" || modus == "bot-uitgooi" { model.toonBotBeurt(pijlen: Proef.botBeurt, score: 85) }
             _model = State(initialValue: model)
             let cricketModel = CricketModel(opslag: opslag)

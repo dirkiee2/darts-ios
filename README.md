@@ -1,7 +1,10 @@
 # Darts voor iPhone
 
-Een eenvoudige teller voor 501 (legs en sets, alleen of met z'n tweeën), gemaakt in SwiftUI voor iOS 26.
-Je tikt per beurt het totaal van je drie pijlen in. De app toont je uitgooi-tip en je gemiddelde, en je kunt elke beurt ongedaan maken.
+Een dartsteller voor iPhone met 301, 501, 701, Cricket, toernooien en oefeningen, gemaakt in SwiftUI voor iOS 26.
+
+Bij 301, 501 en 701 kun je een beurttotaal invoeren of **Per pijl** aanzetten. Dat kan bij een nieuw potje en tijdens het spelen. Tik voor een enkele score op het getal. Kies voor een dubbel of triple eerst **Dubbel** of **Treble**. De volgende pijl staat weer op **Enkel**. Voor 25, Bull (50) en Mis zijn er aparte knoppen.
+
+De app telt mee en sluit de beurt na drie pijlen, een bust of een uitgooi. Met de terugpijl corrigeer je ook de laatste pijl van een afgeronde beurt. De app onthoudt de invoerstand en je onafgemaakte beurt.
 
 ## Naar TestFlight
 

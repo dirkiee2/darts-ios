@@ -15,6 +15,7 @@ struct NieuwPotjeScherm: View {
     @State private var sets: Int
     @State private var beginner = 0
     @State private var startScore: Int
+    @State private var perPijl: Bool
     @State private var doubleIn: Bool
     @State private var metBot: Bool
     @State private var niveau: Int
@@ -31,6 +32,7 @@ struct NieuwPotjeScherm: View {
         _aantal = State(initialValue: metCricket ? voorkeuren.cricketSpelers : voorkeuren.aantalSpelers)
         _namen = State(initialValue: (0..<4).map { i in i < bekend.count ? bekend[i] : "Speler \(i + 1)" })
         _startScore = State(initialValue: voorkeuren.startScore)
+        _perPijl = State(initialValue: voorkeuren.perPijl)
         _doubleIn = State(initialValue: voorkeuren.doubleIn)
         _metBot = State(initialValue: voorkeuren.dartbotAan)
         _niveau = State(initialValue: voorkeuren.dartbotNiveau)
@@ -48,6 +50,10 @@ struct NieuwPotjeScherm: View {
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("spelSoort")
+                    if !cricket {
+                        Toggle("Per pijl invoeren", isOn: $perPijl)
+                            .accessibilityIdentifier("perPijlNieuw")
+                    }
                 }
 
                 Section("Spelers") {
@@ -253,6 +259,7 @@ struct NieuwPotjeScherm: View {
             dismiss()
             return
         }
+        voorkeuren.perPijl = perPijl
         voorkeuren.legsPerSet = legs
         voorkeuren.sets = sets
         voorkeuren.aantalSpelers = aantal

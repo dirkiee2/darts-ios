@@ -229,6 +229,77 @@ final class SpelTests: XCTestCase {
         XCTAssertEqual(vers.stand.aanBeurt, 3)
     }
 
+    func testPerPijlStandEnCorrectieOokNaOpslaan() throws {
+        var spel = twee()
+        XCTAssertNil(try spel.gooiPijl(20, keer: 3))
+        XCTAssertEqual(spel.stand.rest, [441, 501])
+        XCTAssertNil(try spel.gooiPijl(5))
+        XCTAssertEqual(spel.beurtTotaal, 65)
+        XCTAssertEqual(spel.stand.aanBeurt, 0)
+        XCTAssertTrue(spel.beurten.isEmpty)
+        XCTAssertThrowsError(try spel.gooi(60))
+        spel = try JSONDecoder().decode(Spel.self, from: JSONEncoder().encode(spel))
+        XCTAssertEqual(try spel.gooiPijl(20, keer: 2), .beurt)
+        XCTAssertEqual(spel.stand.rest, [396, 501])
+        XCTAssertEqual(spel.gemiddelde(0), 105)
+        XCTAssertEqual(spel.stand.aanBeurt, 1)
+        spel.ongedaan(perPijl: true)
+        XCTAssertEqual(spel.worpen.map(\.tekst), ["T20", "5"])
+        XCTAssertEqual(spel.stand.rest, [436, 501])
+        spel.ongedaan(perPijl: true)
+        XCTAssertEqual(spel.beurtTotaal, 60)
+        try spel.gooiPijl(0)
+        try spel.gooiPijl(25)
+        XCTAssertEqual(spel.beurten.last?.score, 85)
+    }
+
+    func testPerPijlUitEnBust() throws {
+        for vak in [20, 19, 25] {
+            var spel = Spel(Instellingen(spelers: ["A", "B"], legsPerSet: 1, startScore: 40))
+            try spel.gooiPijl(20)
+            XCTAssertEqual(try spel.gooiPijl(vak), .bust)
+            XCTAssertEqual(spel.stand.rest, [40, 40])
+            XCTAssertEqual(spel.stand.aanBeurt, 1)
+            XCTAssertEqual(spel.beurten.last?.pijlen, 3)
+            spel.ongedaan(perPijl: true)
+            XCTAssertEqual(spel.stand.rest, [20, 40])
+            XCTAssertEqual(try spel.gooiPijl(10, keer: 2), .potjeGewonnen(0))
+            XCTAssertEqual(spel.besteLeg(0), 2)
+        }
+        var bull = Spel(Instellingen(spelers: ["A"], legsPerSet: 1, startScore: 50))
+        XCTAssertEqual(try bull.gooiPijl(25, keer: 2), .potjeGewonnen(0))
+        XCTAssertEqual(bull.besteLeg(0), 1)
+    }
+
+    func testPerPijlDoubleInEnMis() throws {
+        var spel = Spel(Instellingen(spelers: ["A"], doubleIn: true))
+        for _ in 0..<3 { try spel.gooiPijl(0) }
+        XCTAssertFalse(spel.stand.isIn[0])
+        try spel.gooiPijl(20, keer: 3)
+        XCTAssertEqual(spel.beurtTotaal, 0)
+        try spel.gooiPijl(25, keer: 2)
+        XCTAssertTrue(spel.stand.isIn[0])
+        XCTAssertEqual(spel.stand.rest, [451])
+        spel.ongedaan(perPijl: true)
+        XCTAssertFalse(spel.stand.isIn[0])
+        try spel.gooiPijl(16, keer: 2)
+        try spel.gooiPijl(20)
+        XCTAssertEqual(spel.beurten.last?.score, 52)
+        XCTAssertEqual(spel.stand.rest, [449])
+    }
+
+    func testPijlOngeldigEnOudeOpslag() throws {
+        let oud = #"{"instellingen":{"spelers":["A"]},"beurten":[{"speler":0,"score":60,"bust":false,"pijlen":3,"uit":false}]}"#
+        var spel = try JSONDecoder().decode(Spel.self, from: Data(oud.utf8))
+        XCTAssertEqual(spel.stand.rest, [441])
+        for (vak, keer) in [(25, 3), (0, 2), (21, 1), (-1, 1), (20, 4)] {
+            XCTAssertThrowsError(try spel.gooiPijl(vak, keer: keer))
+        }
+        XCTAssertTrue(spel.worpen.isEmpty)
+        spel.ongedaan(perPijl: true)
+        XCTAssertEqual(spel.stand.rest, [501])
+    }
+
     func testGooiBust() throws {
         var spel = Spel(Instellingen(spelers: ["A"], legsPerSet: 1, startScore: 32))
         XCTAssertEqual(try spel.gooiBust(), .bust)
