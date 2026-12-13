@@ -212,8 +212,10 @@ struct StartScherm: View {
                         .buttonStyle(DrukStijl())
                         .accessibilityIdentifier("laatsteUitslag\(i)")
                         .contextMenu {
-                            Button("Verwijderen", systemImage: "trash", role: .destructive) {
+                            Button(role: .destructive) {
                                 teVerwijderen = item
+                            } label: {
+                                Label("Verwijderen", systemImage: "trash")
                             }
                         }
                     }
