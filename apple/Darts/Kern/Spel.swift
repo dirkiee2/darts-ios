@@ -133,6 +133,23 @@ struct Spel: Codable, Equatable, Sendable {
         Uitgooi.mogelijkeTotalen.contains(score)
     }
 
+    enum Voorbeeld: Equatable {
+        case rest(Int), bust, uit, ongeldig
+    }
+
+    /// Reken op een kopie zodat de voorvertoning exact dezelfde regels gebruikt als de invoer.
+    func voorbeeld(_ score: Int) -> Voorbeeld {
+        var kopie = self
+        guard let resultaat = try? kopie.gooi(score) else { return .ongeldig }
+        switch resultaat {
+        case .bust: return .bust
+        case .beurt:
+            let nu = stand
+            return .rest(nu.rest[nu.aanBeurt] - score)
+        case .legGewonnen, .setGewonnen, .potjeGewonnen: return .uit
+        }
+    }
+
     @discardableResult
     mutating func gooi(_ score: Int, pijlen: Int = 3) throws -> Gebeurtenis {
         let s = stand

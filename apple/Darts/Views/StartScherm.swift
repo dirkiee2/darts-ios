@@ -32,28 +32,36 @@ struct StartScherm: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    HStack {
+                        Text("Darts").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        if openPotje != nil || toernooiModel.toernooi != nil || !uitslagen.isEmpty || !toernooien.isEmpty {
+                            Dartbord().frame(width: 40, height: 40)
+                        }
+                    }
                     if let spel = model.spel {
-                        VerderKaart(spel: spel) { toonSpel = true }
+                        let stand = spel.stand
+                        let vorm = "\(spel.instellingen.startScore)" + (spel.instellingen.doubleIn ? " double-in" : "")
+                        VerderKaart(spelvorm: "\(vorm) · Leg \(stand.legNummer + 1)",
+                                    namen: spel.instellingen.spelers, scores: stand.rest,
+                                    aanBeurt: stand.aanBeurt, winnaar: stand.winnaar) { toonSpel = true }
                     }
                     if let cricket = cricketModel.spel {
-                        VerderCricketKaart(spel: cricket) { toonCricket = true }
+                        let stand = cricket.stand
+                        VerderKaart(spelvorm: "Cricket · Leg \(stand.legs.reduce(0, +) + 1)",
+                                    namen: cricket.instellingen.spelers, scores: stand.punten,
+                                    aanBeurt: stand.aanBeurt, winnaar: stand.winnaar) { toonCricket = true }
                     }
                     if let t = toernooiModel.toernooi {
                         VerderToernooiKaart(toernooi: t) {
                             if t.klaar { eindToernooi = t } else { openToernooi() }
                         }
                     }
-                    Button {
-                        if openPotje != nil { vraagOpenPotje = true } else { toonNieuw = true }
-                    } label: {
-                        Label("Nieuw potje", systemImage: "plus")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
+                    if openPotje == nil && toernooiModel.toernooi == nil {
+                        nieuwPotje.buttonStyle(.borderedProminent)
+                    } else {
+                        nieuwPotje.buttonStyle(.bordered)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.large)
-                    .accessibilityIdentifier("nieuwPotje")
 
                     StartTegels(tegels: [
                         StartTegel(titel: "Toernooi", symbool: "trophy",
@@ -70,6 +78,7 @@ struct StartScherm: View {
             }
             .dartsAchtergrond()
             .navigationTitle("Darts")
+            .toolbarVisibility(.hidden, for: .navigationBar)
             .openPotjeVraag(isPresented: $vraagOpenPotje, open: openPotje) {
                 // Het oude potje blijft bewaard tot het nieuwe echt start (Annuleer in het venster houdt het).
                 toonNieuw = true
@@ -131,6 +140,19 @@ struct StartScherm: View {
         }
     }
 
+    private var nieuwPotje: some View {
+        Button {
+            if openPotje != nil { vraagOpenPotje = true } else { toonNieuw = true }
+        } label: {
+            Label("Nieuw potje", systemImage: "plus")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .accessibilityIdentifier("nieuwPotje")
+    }
+
     /// Het potje dat nu openstaat (X01 of Cricket), voor de vraag of dat gestopt mag worden.
     private var openPotje: OpenPotje? {
         OpenPotje.huidig(x01: model.spel, cricket: cricketModel.spel)
@@ -158,10 +180,20 @@ struct StartScherm: View {
         let items = UitslagItem.lijst(uitslagen, toernooien, lopend: toernooiModel.toernooi?.id)
         return VStack(alignment: .leading, spacing: 16) {
             if items.isEmpty {
-                Text("Je uitslagen komen hier te staan.")
-                    .foregroundStyle(.secondary)
+                if openPotje == nil && toernooiModel.toernooi == nil {
+                    VStack(spacing: 10) {
+                        Dartbord()
+                            .frame(width: 138, height: 138)
+                            .padding(.bottom, 12)
+                        Text("Klaar voor je eerste potje?").font(.title3.bold())
+                        Text("Speel alleen, met vrienden of tegen Dartbot. Je uitslagen verschijnen hier.")
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: 290)
+                    }
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 24)
+                    .padding(.top, 40)
+                }
             } else {
                 HStack(alignment: .firstTextBaseline) {
                     Bovenkop("Laatste uitslagen")
@@ -214,79 +246,60 @@ struct StartScherm: View {
     }
 }
 
-/// Kaart bovenaan als er een potje openstaat.
-struct VerderKaart: View {
-    let spel: Spel
+/// Eén hervatknop met de actuele stand, ook voor Cricket.
+private struct VerderKaart: View {
+    let spelvorm: String
+    let namen: [String]
+    let scores: [Int]
+    let aanBeurt: Int
+    let winnaar: Int?
     let actie: () -> Void
-
-    /// "501 · Jan – Piet", bij double-in "501 double-in · Jan – Piet".
-    private var soortTekst: String {
-        let i = spel.instellingen
-        let vorm = i.doubleIn ? "\(i.startScore) double-in" : "\(i.startScore)"
-        return vorm + " · " + i.spelers.joined(separator: " – ")
-    }
+    @Environment(\.dynamicTypeSize) private var tekstgrootte
 
     var body: some View {
-        let stand = spel.stand
         Button(action: actie) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Verder spelen").font(.headline)
-                    Text(soortTekst)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    ForEach(0..<spel.aantal, id: \.self) { i in
-                        HStack {
-                            Text(spel.instellingen.spelers[i])
-                            Spacer()
-                            Text("\(stand.rest[i])").monospacedDigit().fontWeight(.semibold)
-                        }
-                        .font(.subheadline)
-                        .foregroundStyle(i == stand.aanBeurt ? HierarchicalShapeStyle.primary : HierarchicalShapeStyle.secondary)
-                    }
+            VStack(spacing: 14) {
+                HStack {
+                    Text(spelvorm).foregroundStyle(.secondary)
+                    Spacer()
+                    Text(winnaar.map { "\(namen[$0]) wint" } ?? "\(namen[aanBeurt]) gooit")
+                        .foregroundStyle(Color.accentColor)
                 }
-                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                .font(.subheadline.weight(.semibold))
+                if winnaar == nil {
+                    spelers
+                }
+                Label(winnaar == nil ? "Verder spelen" : "Bekijk uitslag",
+                      systemImage: winnaar == nil ? "play.fill" : "trophy.fill")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .foregroundStyle(Color(UIColor.systemBackground))
+                    .background(Color.accentColor, in: Capsule())
             }
             .kaartStijl()
             .contentShape(Rectangle())
         }
         .buttonStyle(DrukStijl())
-        .tint(.primary)
         .accessibilityIdentifier("verderSpelen")
     }
-}
 
-/// Kaart bovenaan als er een Cricket-potje openstaat: zegt dat het Cricket is en wie er gooit.
-struct VerderCricketKaart: View {
-    let spel: CricketSpel
-    let actie: () -> Void
-
-    var body: some View {
-        let stand = spel.stand
-        let namen = spel.instellingen.spelers
-        Button(action: actie) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Verder spelen").font(.headline)
-                    Text("Cricket · " + namen.joined(separator: " – "))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Text(stand.winnaar.map { "Afgelopen · \(namen[$0]) wint" } ?? "\(namen[stand.aanBeurt]) gooit")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+    private var spelers: some View {
+        let naastElkaar = namen.count == 2 && tekstgrootte < .xxLarge
+        let layout = naastElkaar ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 6))
+        return layout {
+            ForEach(namen.indices, id: \.self) { i in
+                let kolom = naastElkaar ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout())
+                kolom {
+                    Text(namen[i]).font(.headline).lineLimit(1).minimumScaleFactor(0.75)
+                    if !naastElkaar { Spacer() }
+                    Text("\(scores[i])")
+                        .font(.system(size: naastElkaar ? 48 : 30, weight: .bold, design: .rounded))
+                        .monospacedDigit()
                 }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                .frame(maxWidth: .infinity)
+                .foregroundStyle(i == aanBeurt ? Color.accentColor : Color.primary)
             }
-            .kaartStijl()
-            .contentShape(Rectangle())
         }
-        .buttonStyle(DrukStijl())
-        .tint(.primary)
-        .accessibilityIdentifier("verderSpelen")
     }
 }
 

@@ -51,6 +51,13 @@ final class StatistiekTests: XCTestCase {
         XCTAssertNil(Statistiek.speler("Klaas", [a]).uitgooiPercentage)
     }
 
+    func testVormVergelijktAlleenDeLaatsteTweeReeksenVanTien() throws {
+        let lijst = (1...25).map { uitslag(["Jan"], dag: Double($0), gem: [Double($0)]) }
+        XCTAssertNil(Statistiek.speler("Jan", Array(lijst.prefix(19))).vormverschil)
+        let cijfers = Statistiek.speler("Jan", lijst.shuffled())
+        XCTAssertEqual(try XCTUnwrap(cijfers.vormverschil), 10, accuracy: 0.001)
+    }
+
     func testVerloopOudNaarNieuw() {
         let lijst = (1...35).map { uitslag(["Jan"], dag: Double($0), gem: [Double($0)]) }
         let s = Statistiek.speler("Jan", lijst.shuffled())

@@ -121,7 +121,7 @@ struct ToernooiRij: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Spacer()
-            Image(systemName: "trophy.fill").foregroundStyle(Color.accentColor)
+            Image(systemName: "trophy.fill").foregroundStyle(Color.goud)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -138,7 +138,16 @@ struct UitslagRij: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
-                Text(titel).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                if uitslag.namen.count == 2 {
+                    HStack(spacing: 5) {
+                        speler(0)
+                        Text("–").foregroundStyle(.secondary)
+                        speler(1)
+                    }
+                    .accessibilityElement(children: .combine)
+                } else {
+                    Text(titel).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                }
                 Text(Opmaak.datumTijd(uitslag.datum))
                     .font(.footnote).foregroundStyle(.secondary)
             }
@@ -149,6 +158,20 @@ struct UitslagRij: View {
                 .foregroundStyle(.secondary)
         }
         .contentShape(Rectangle())
+    }
+
+    private func speler(_ i: Int) -> some View {
+        let wint = uitslag.winnaar == i
+        return HStack(spacing: 3) {
+            if wint {
+                Image(systemName: "trophy.fill").font(.caption).foregroundStyle(Color.goud)
+                    .accessibilityHidden(true)
+            }
+            Text(uitslag.namen[i]).fontWeight(wint ? .bold : .regular)
+        }
+        .foregroundStyle(.primary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(uitslag.namen[i] + (wint ? " wint" : ""))
     }
 
     /// "2–1", bij Cricket "Cricket · 2–1"; alleen gespeeld: het gemiddelde.

@@ -38,6 +38,35 @@ final class DartsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["verderSpelen"].exists)
     }
 
+    @MainActor
+    func testVoorbeeldEnSnelknoppen() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "twee", "-dartsScherm", "spel"]
+        app.launch()
+        XCTAssertTrue(app.buttons["toetsOK"].waitForExistence(timeout: 5))
+        for score in [26, 41, 45, 60, 81, 85, 100, 140, 180] {
+            XCTAssertTrue(app.buttons["snel\(score)"].isHittable)
+        }
+        app.buttons["toets6"].tap()
+        app.buttons["toets0"].tap()
+        XCTAssertTrue(app.staticTexts["Van 160 naar 100"].waitForExistence(timeout: 3))
+        app.buttons["toetsOK"].tap()
+        XCTAssertTrue(app.staticTexts["Jan gooit"].waitForExistence(timeout: 3))
+        app.buttons["ongedaan"].tap()
+        XCTAssertTrue(app.staticTexts["Piet gooit"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor
+    func testStatistiekenPotjeAantikken() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "twee", "-dartsScherm", "statistieken"]
+        app.launch()
+        let grafiek = app.descendants(matching: .any)["statistiekGrafiek"].firstMatch
+        XCTAssertTrue(grafiek.waitForExistence(timeout: 5))
+        grafiek.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["gekozenPotje"].firstMatch.waitForExistence(timeout: 3))
+    }
+
     /// Onmogelijke score wordt geweigerd; ongedaan maken zet de score terug.
     @MainActor
     func testFoutEnOngedaan() {

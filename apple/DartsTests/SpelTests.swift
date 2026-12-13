@@ -17,6 +17,24 @@ final class SpelTests: XCTestCase {
         return laatste
     }
 
+    func testVoorbeeldWijzigtHetPotjeNiet() throws {
+        var spel = Spel(Instellingen(spelers: ["A"]))
+        try spel.gooi(180)
+        try spel.gooi(180)
+        let origineel = spel
+        XCTAssertEqual(spel.voorbeeld(0), .rest(141))
+        XCTAssertEqual(spel.voorbeeld(60), .rest(81))
+        XCTAssertEqual(spel.voorbeeld(140), .bust)
+        XCTAssertEqual(spel.voorbeeld(180), .bust)
+        XCTAssertEqual(spel.voorbeeld(141), .uit)
+        XCTAssertEqual(spel.voorbeeld(179), .ongeldig)
+        XCTAssertEqual(spel.voorbeeld(200), .ongeldig)
+        XCTAssertEqual(spel, origineel)
+        let dubbel = Spel(Instellingen(spelers: ["A"], doubleIn: true))
+        XCTAssertEqual(dubbel.voorbeeld(1), .ongeldig)
+        XCTAssertEqual(dubbel.voorbeeld(40), .rest(461))
+    }
+
     func testBeurtTrektAf() throws {
         var spel = twee()
         XCTAssertEqual(try spel.gooi(60), .beurt)

@@ -9,6 +9,7 @@ struct SpelScherm: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
+    @Environment(\.accessibilityReduceMotion) private var minderBeweging
     @State private var vraagStop = false
     @State private var vraagPijlen = false
     @State private var meldingTekst: String?
@@ -37,27 +38,8 @@ struct SpelScherm: View {
 
     private func inhoud(_ spel: Spel) -> some View {
         let stand = spel.stand
-        let metSets = spel.instellingen.sets > 1
-        return VStack(spacing: 12) {
-            if spel.aantal > 2 {
-                kaartenRaster(spel, stand, metSets: metSets)
-            } else {
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(0..<spel.aantal, id: \.self) { i in
-                        kaart(spel, stand, i, metSets: metSets, compact: false)
-                    }
-                }
-            }
-            invoerRegel(naam: spel.instellingen.spelers[stand.aanBeurt])
-            SnelKnoppen { model.snel($0) }
-                .disabled(model.botDenkt)
-                .opacity(model.botDenkt ? 0.4 : 1)
-            Cijferblok(okLabel: model.invoer.isEmpty ? "0" : "OK",
-                       tik: { model.tik($0) },
-                       wis: { model.wis() },
-                       ok: { model.bevestig() })
-                .disabled(model.botDenkt)
-                .opacity(model.botDenkt ? 0.4 : 1)
+        return GeometryReader { ruimte in
+            bediening(spel, stand, hoogte: ruimte.size.height)
         }
         .animation(.easeOut(duration: 0.2), value: model.botDenkt)
         .padding(.horizontal)
@@ -126,24 +108,73 @@ struct SpelScherm: View {
         }
         .overlay(alignment: .top) {
             if let meldingTekst {
-                Text(meldingTekst)
-                    .font(.headline)
+                Label(meldingTekst, systemImage: meldingTekst == "180!" ? "bolt.fill" : "checkmark.circle.fill")
+                    .font(meldingTekst == "180!" ? .title.bold() : .headline)
+                    .foregroundStyle(Color.accentColor)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 12)
                     .glassEffect(.regular, in: .capsule)
                     .padding(.top, 8)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .allowsHitTesting(false)
+                    .transition(minderBeweging ? .opacity : .move(edge: .top).combined(with: .opacity))
             }
         }
         .sensoryFeedback(.error, trigger: model.fouten)
         .sensoryFeedback(.success, trigger: model.successen)
         .sensoryFeedback(.selection, trigger: model.invoer)
-        .onChange(of: model.meldingen) { _, _ in toonMelding(spel) }
+        .onChange(of: spel.beurten.count) { oud, nieuw in
+            foutTekst = nil
+            guard nieuw > oud, let beurt = spel.beurten.last else {
+                meldingTekst = nil
+                return
+            }
+            if beurt.uit {
+                toonMelding(spel)
+            } else if beurt.score == 180 {
+                withAnimation(minderBeweging ? .easeOut : .spring(duration: 0.3)) { meldingTekst = "180!" }
+            } else {
+                meldingTekst = nil
+            }
+        }
+        .task(id: spel.beurten.count) {
+            do { try await Task.sleep(for: .milliseconds(1500)) } catch { return }
+            withAnimation(.easeOut(duration: 0.18)) { meldingTekst = nil }
+        }
+        .onChange(of: model.invoer) { _, _ in foutTekst = nil }
         .onChange(of: model.fouten) { _, _ in toonFout() }
     }
 
+    private func bediening(_ spel: Spel, _ stand: Stand, hoogte: CGFloat) -> some View {
+        let metSets = spel.instellingen.sets > 1
+        // Houd onder het bord altijd ruimte voor vier toetsenrijen en twee rijen snelknoppen.
+        let kaarthoogte = min(148, max(98, (hoogte - 398) / 2))
+        return VStack(spacing: 8) {
+            if spel.aantal > 2 {
+                kaartenRaster(spel, stand, metSets: metSets, hoogte: kaarthoogte)
+            } else {
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(0..<spel.aantal, id: \.self) { i in
+                        kaart(spel, stand, i, metSets: metSets, hoogte: nil)
+                    }
+                }
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            }
+            invoerRegel(spel, stand)
+            SnelKnoppen { model.snel($0) }
+                .disabled(model.botDenkt)
+                .opacity(model.botDenkt ? 0.4 : 1)
+            Cijferblok(okLabel: model.invoer.isEmpty ? "0 punten" : "OK",
+                       tik: { model.tik($0) },
+                       wis: { model.wis() },
+                       ok: { model.bevestig() })
+                .disabled(model.botDenkt)
+                .opacity(model.botDenkt ? 0.4 : 1)
+        }
+        .frame(height: hoogte)
+    }
+
     /// Eén kaart; bij 3 of 4 spelers kleiner (compact).
-    private func kaart(_ spel: Spel, _ stand: Stand, _ i: Int, metSets: Bool, compact: Bool) -> some View {
+    private func kaart(_ spel: Spel, _ stand: Stand, _ i: Int, metSets: Bool, hoogte: CGFloat?) -> some View {
         SpelerKaart(naam: spel.instellingen.spelers[i],
                     rest: stand.rest[i],
                     standTekst: Opmaak.legsEnSets(legs: stand.legs[i], sets: stand.sets[i], metSets: metSets),
@@ -152,7 +183,7 @@ struct SpelScherm: View {
                     aanBeurt: i == stand.aanBeurt && stand.winnaar == nil,
                     smal: spel.aantal > 1,
                     isIn: i < stand.isIn.count ? stand.isIn[i] : true,
-                    compact: compact,
+                    hoogte: hoogte,
                     bot: botStatus(spel, i))
             .accessibilityIdentifier("kaart\(i)")
     }
@@ -167,15 +198,15 @@ struct SpelScherm: View {
     }
 
     /// 2 kolommen; bij 3 spelers twee boven en één onder.
-    private func kaartenRaster(_ spel: Spel, _ stand: Stand, metSets: Bool) -> some View {
+    private func kaartenRaster(_ spel: Spel, _ stand: Stand, metSets: Bool, hoogte: CGFloat) -> some View {
         // De kaarten hebben een vaste hoogte, dus de tekst groeit hier niet mee (anders loopt hij over de rand).
-        Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+        Grid(horizontalSpacing: 10, verticalSpacing: 8) {
             ForEach(0..<((spel.aantal + 1) / 2), id: \.self) { rij in
                 GridRow {
                     ForEach(0..<2, id: \.self) { kol in
                         let i = rij * 2 + kol
                         if i < spel.aantal {
-                            kaart(spel, stand, i, metSets: metSets, compact: true)
+                            kaart(spel, stand, i, metSets: metSets, hoogte: hoogte)
                         } else {
                             Color.clear
                         }
@@ -186,24 +217,43 @@ struct SpelScherm: View {
         .dynamicTypeSize(...DynamicTypeSize.large)
     }
 
-    private func invoerRegel(naam: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(model.botDenkt ? "Even wachten…" : "\(naam) gooit")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            Spacer()
+    private func invoerRegel(_ spel: Spel, _ stand: Stand) -> some View {
+        let naam = spel.instellingen.spelers[stand.aanBeurt]
+        let rest = stand.rest[stand.aanBeurt]
+        return HStack(spacing: 8) {
             if let foutTekst {
-                Text(foutTekst).font(.subheadline.weight(.semibold)).foregroundStyle(.red)
+                Text(foutTekst).foregroundStyle(.red)
+            } else if let score = Int(model.invoer), !model.botDenkt {
+                voorbeeld(spel.voorbeeld(score), rest: rest)
+                    .accessibilityIdentifier("voorbeeld")
+            } else {
+                Text(model.botDenkt ? "Even wachten…" : "\(naam) gooit")
+                    .foregroundStyle(Color.accentColor)
             }
+            Spacer(minLength: 0)
             Text(model.invoer.isEmpty ? "0" : model.invoer)
-                .font(.system(size: 40, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(model.invoer.isEmpty ? HierarchicalShapeStyle.tertiary : HierarchicalShapeStyle.primary)
+                .font(.system(size: 36, weight: .bold, design: .rounded))
+                .foregroundStyle(model.invoer.isEmpty ? Color.secondary : Color.primary)
                 .opacity(model.botDenkt ? 0 : 1)
                 .accessibilityIdentifier("invoer")
         }
-        .padding(.horizontal, 4)
+        .font(.headline)
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(height: 46)
+        .padding(.horizontal, 8)
+    }
+
+    @ViewBuilder private func voorbeeld(_ uitkomst: Spel.Voorbeeld, rest: Int) -> some View {
+        switch uitkomst {
+        case .rest(let na):
+            Text("\(rest) → \(na)").foregroundStyle(Color.accentColor)
+                .accessibilityLabel("Van \(rest) naar \(na)")
+        case .uit: Text("Uit!").foregroundStyle(Color.accentColor)
+        case .bust: Text("Bust · \(rest) blijft").foregroundStyle(.red)
+        case .ongeldig: Text("Kan niet").foregroundStyle(.red)
+        }
     }
 
     private func titel(_ spel: Spel, _ stand: Stand) -> String {
@@ -225,11 +275,7 @@ struct SpelScherm: View {
         case .setGewonnen(let i): tekst = "\(namen[i]) wint de set"
         default: return
         }
-        withAnimation(.spring(duration: 0.35)) { meldingTekst = tekst }
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(2))
-            if meldingTekst == tekst { withAnimation { meldingTekst = nil } }
-        }
+        withAnimation(minderBeweging ? .easeOut : .spring(duration: 0.35)) { meldingTekst = tekst }
     }
 
     private func toonFout() {
@@ -275,50 +321,58 @@ struct SpelerKaart: View {
     let smal: Bool
     var isIn: Bool = true
     /// Kleinere kaart voor 3 of 4 spelers.
-    var compact: Bool = false
+    var hoogte: CGFloat?
+    private var compact: Bool { hoogte != nil }
+    private var klein: Bool { (hoogte ?? 200) < 136 }
+    @Environment(\.accessibilityReduceMotion) private var minderBeweging
     /// Alleen voor Dartbot: zijn laatste pijlen of "Dartbot gooit…" in plaats van de uitgooi-tip.
     var bot: BotStatus?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 2 : 6) {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(aanBeurt ? Color.accentColor : Color.clear)
-                    .frame(width: 8, height: 8)
-                Text(naam).font(.headline).lineLimit(1)
+        let vorm = RoundedRectangle(cornerRadius: KaartHoek.buiten, style: .continuous)
+        VStack(alignment: .leading, spacing: compact ? 1 : 5) {
+            HStack(spacing: 5) {
+                if aanBeurt {
+                    Image(systemName: "arrowtriangle.right.fill")
+                        .font(.caption2).foregroundStyle(Color.accentColor)
+                }
+                Text(naam).font(compact ? .subheadline.bold() : .headline)
+                    .lineLimit(1).minimumScaleFactor(0.75)
             }
             Text(standTekst)
-                .font(compact ? .footnote : .subheadline)
+                .font(compact ? .caption : .subheadline)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.75)
             Text("\(rest)")
                 .font(.system(size: restGrootte, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .lineLimit(1)
-                .minimumScaleFactor(0.5)
+                .minimumScaleFactor(0.55)
                 .contentTransition(.numericText(value: Double(rest)))
-                .animation(.snappy, value: rest)
+                .animation(minderBeweging ? nil : .snappy, value: rest)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            gemiddeldeRegel
+            if !klein { gemiddeldeRegel }
             if let bot { botRegel(bot) } else if !compact || aanBeurt { tip }
         }
-        .padding(compact ? 12 : 16)
+        .padding(.horizontal, compact ? 12 : 14)
+        .padding(.vertical, klein ? 5 : (compact ? 8 : 13))
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .frame(height: compact ? 164 : nil, alignment: .top)
-        .background(Color.kaart, in: RoundedRectangle(cornerRadius: KaartHoek.buiten, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: KaartHoek.buiten, style: .continuous)
-                .strokeBorder(Color.accentColor, lineWidth: aanBeurt ? 3 : 0)
+        .frame(height: hoogte, alignment: .top)
+        .background {
+            vorm.fill(Color.kaart)
+                .overlay { vorm.fill(Color.accentColor.opacity(aanBeurt ? 0.11 : 0)) }
+                .overlay { vorm.strokeBorder(Color.accentColor, lineWidth: aanBeurt ? 2.5 : 0) }
+                .animation(minderBeweging ? nil : .easeInOut(duration: 0.18), value: aanBeurt)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(aanBeurt ? .isSelected : [])
     }
 
     private var restGrootte: CGFloat {
-        if compact { return 48 }
-        return smal ? 64 : 88
+        if compact { return klein ? 32 : 46 }
+        return smal ? 74 : 92
     }
 
     private var gemiddeldeRegel: some View {
@@ -327,9 +381,11 @@ struct SpelerKaart: View {
             Spacer(minLength: 4)
             if let laatste, !compact {
                 Text(laatste.bust ? "bust" : "vorige \(laatste.score)")
+                    .foregroundStyle(laatste.bust ? Color.red : Color.secondary)
             }
         }
-        .font(.footnote)
+        .font(.footnote.weight(.medium))
+        .minimumScaleFactor(0.8)
         .monospacedDigit()
         .foregroundStyle(.secondary)
         .lineLimit(1)
@@ -366,18 +422,25 @@ struct SpelerKaart: View {
 
     @ViewBuilder private var tip: some View {
         let route = isIn ? Uitgooi.route(rest) : nil
-        let tekst = isIn ? (route?.joined(separator: " ") ?? "–") : "Nog niet in"
-        Text(tekst)
-            .font(compact ? .footnote.weight(.semibold) : .callout.weight(.semibold))
-            .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .padding(.horizontal, 10)
-            .padding(.vertical, compact ? 3 : 4)
-            .background(Color.accentColor.opacity(0.15), in: Capsule())
-            .foregroundStyle(Color.accentColor)
-            .opacity(isIn && route == nil ? 0 : 1)
-            .accessibilityLabel(isIn ? (route == nil ? "" : "Uitgooi: \(route!.joined(separator: ", "))") : "Nog niet in")
+        let pijlen = route ?? [isIn ? "–" : "Nog niet in"]
+        HStack(spacing: 4) {
+            ForEach(pijlen.indices, id: \.self) { index in
+                Text(pijlen[index])
+                    .font(compact ? .caption.bold() : .callout.bold())
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, compact ? 2 : 4)
+                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
+            }
+        }
+        .foregroundStyle(aanBeurt ? Color.primary : Color.secondary)
+        .padding(.top, compact ? 1 : 3)
+        .opacity(isIn && route == nil ? 0 : 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isIn ? "Uitgooi: \(pijlen.joined(separator: ", "))" : "Nog niet in")
+        .accessibilityHidden(isIn && route == nil)
     }
 }
 
@@ -395,22 +458,33 @@ enum BotStatus: Equatable {
 
 /// Veelgegooide totalen, één tik.
 struct SnelKnoppen: View {
-    static let totalen = [26, 41, 45, 60, 81, 85, 100, 140, 180]
     let kies: (Int) -> Void
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(SnelKnoppen.totalen, id: \.self) { t in
-                    Button("\(t)") { kies(t) }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .monospacedDigit()
-                        .accessibilityIdentifier("snel\(t)")
+        VStack(spacing: 4) {
+            rij([26, 41, 45, 60, 81])
+            rij([85, 100, 140, 180])
+        }
+    }
+
+    private func rij(_ scores: [Int]) -> some View {
+        HStack(spacing: 6) {
+            ForEach(scores, id: \.self) { t in
+                Button {
+                    kies(t)
+                } label: {
+                    Text("\(t)")
+                        .font(.headline).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44)
+                        .background(Color.vlak, in: RoundedRectangle(cornerRadius: KaartHoek.binnen))
                 }
+                .foregroundStyle(.primary)
+                .buttonStyle(DrukStijl())
+                .accessibilityLabel("\(t) punten gooien")
+                .accessibilityIdentifier("snel\(t)")
             }
         }
-        .scrollIndicators(.hidden)
     }
 }
 
@@ -434,15 +508,16 @@ struct Cijferblok: View {
                 toets(Image(systemName: "delete.left"), id: "toetsWis", label: "Wis") { wis() }
                 toets(Text("0"), id: "toets0") { tik(0) }
                 Button(action: ok) {
-                    Text("OK")
-                        .font(.system(size: 26, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                    Text(okLabel)
+                        .font(.system(size: okLabel == "OK" ? 26 : 20, weight: .bold, design: .rounded))
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                        .foregroundStyle(Color(UIColor.systemBackground))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Color.accentColor, in: RoundedRectangle(cornerRadius: KaartHoek.binnen, style: .continuous))
                 }
                 .buttonStyle(DrukStijl())
                 .accessibilityIdentifier("toetsOK")
-                .accessibilityLabel(okLabel == "0" ? "Nul gooien" : "Bevestig")
+                .accessibilityLabel(okLabel == "0 punten" ? "Nul gooien" : "Bevestig")
             }
         }
         .frame(maxHeight: .infinity)
