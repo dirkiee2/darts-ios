@@ -11,6 +11,7 @@ enum KaartHoek {
 }
 
 extension Color {
+    static let goud = Color(red: 0.92, green: 0.64, blue: 0.09)
     /// Kaart: zoals een groep in Instellingen.
     static let kaart = Color(UIColor.secondarySystemGroupedBackground)
     /// Rustig vlak binnen een kaart.

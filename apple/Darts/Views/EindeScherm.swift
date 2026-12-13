@@ -16,9 +16,7 @@ struct EindeScherm: View {
         let namen = spel.instellingen.spelers
         ScrollView {
             VStack(spacing: 20) {
-                Image(systemName: "trophy.fill")
-                    .font(.system(size: 56))
-                    .foregroundStyle(Color(UIColor.systemYellow))
+                Prijs()
                     .padding(.top, 24)
                 if let w = stand.winnaar {
                     Text(spel.aantal > 1 ? "\(namen[w]) wint!" : "Uitgegooid!")

@@ -38,6 +38,112 @@ final class DartsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["verderSpelen"].exists)
     }
 
+    @MainActor
+    func testUitslagVerwijderenMetBevestiging() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "twee"]
+        app.launch()
+        let eerste = app.descendants(matching: .any)["laatsteUitslag0"].firstMatch
+        XCTAssertTrue(eerste.waitForExistence(timeout: 8))
+        eerste.tap()
+        let prullenbak = app.buttons["verwijderUitslag"].firstMatch
+        XCTAssertTrue(prullenbak.waitForExistence(timeout: 5))
+        prullenbak.tap()
+        let vraag = app.alerts.firstMatch
+        XCTAssertTrue(vraag.waitForExistence(timeout: 5))
+        vraag.buttons["Annuleer"].tap()
+        XCTAssertTrue(vraag.waitForNonExistence(timeout: 5))
+        prullenbak.tap()
+        XCTAssertTrue(vraag.waitForExistence(timeout: 5))
+        vraag.buttons["Verwijderen"].tap()
+        XCTAssertTrue(app.buttons["nieuwPotje"].waitForExistence(timeout: 5))
+        XCTAssertFalse(prullenbak.exists)
+        XCTAssertTrue(app.buttons["verderSpelen"].exists)
+    }
+
+    @MainActor
+    func testAlleenBijFinishPastAdviesAan() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "twee", "-dartsScherm", "spel"]
+        app.launch()
+        let menu = app.buttons["kiesInvoer"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 8))
+        menu.tap()
+        let keuze = app.buttons["Alleen bij finish"].firstMatch
+        XCTAssertTrue(keuze.waitForExistence(timeout: 5))
+        keuze.tap()
+        let treble = app.buttons["pijlKeer-Treble"]
+        XCTAssertTrue(treble.waitForExistence(timeout: 5))
+        let piet = app.descendants(matching: .any)["kaart1"].firstMatch
+        for (totaal, tip) in [(60, "T20, D20"), (120, "D20")] {
+            treble.tap()
+            app.buttons["pijl-20"].tap()
+            XCTAssertTrue(app.staticTexts["pijlTotaal"].wait(for: \.label, toEqual: "Totaal \(totaal)", timeout: 5))
+            XCTAssertTrue(piet.label.contains("Uitgooi: \(tip)"), piet.label)
+        }
+        app.buttons["pijlKeer-Dubbel"].tap()
+        app.buttons["pijl-20"].tap()
+        XCTAssertTrue(app.buttons["toetsOK"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testVoorbeeldEnSnelknoppen() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "twee", "-dartsScherm", "spel"]
+        app.launch()
+        XCTAssertTrue(app.buttons["toetsOK"].waitForExistence(timeout: 5))
+        for score in [26, 41, 45, 60, 81, 85, 100, 140, 180] {
+            XCTAssertTrue(app.buttons["snel\(score)"].isHittable)
+        }
+        app.buttons["toets6"].tap()
+        app.buttons["toets0"].tap()
+        XCTAssertTrue(app.staticTexts["Van 160 naar 100"].waitForExistence(timeout: 3))
+        app.buttons["toetsOK"].tap()
+        XCTAssertTrue(app.staticTexts["Jan gooit"].waitForExistence(timeout: 3))
+        app.buttons["ongedaan"].tap()
+        XCTAssertTrue(app.staticTexts["Piet gooit"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor
+    func testStatistiekenPotjeAantikken() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "twee", "-dartsScherm", "statistieken"]
+        app.launch()
+        let grafiek = app.descendants(matching: .any)["statistiekGrafiek"].firstMatch
+        XCTAssertTrue(grafiek.waitForExistence(timeout: 5))
+        grafiek.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["gekozenPotje"].firstMatch.waitForExistence(timeout: 3))
+    }
+
+    @MainActor
+    func testPerPijlEnTerugNaarTotaal() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "twee", "-dartsScherm", "spel"]
+        app.launch()
+        let schakelaar = app.switches["perPijl"].firstMatch
+        XCTAssertTrue(schakelaar.waitForExistence(timeout: 8))
+        let knop = schakelaar.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
+        knop.tap()
+        let treble = app.buttons["pijlKeer-Treble"]
+        XCTAssertTrue(treble.waitForExistence(timeout: 5))
+        treble.tap()
+        app.buttons["pijl-20"].tap()
+        app.buttons["pijl-5"].tap()
+        let totaal = app.staticTexts["pijlTotaal"]
+        XCTAssertTrue(totaal.wait(for: \.label, toEqual: "Totaal 65", timeout: 5))
+        app.buttons["pijl-20"].tap()
+        XCTAssertTrue(totaal.wait(for: \.label, toEqual: "Totaal 0", timeout: 5))
+        let piet = app.descendants(matching: .any)["kaart1"].firstMatch
+        XCTAssertTrue(piet.label.contains("75"), piet.label)
+        XCTAssertTrue(piet.label.contains("vorige 85"), piet.label)
+        app.buttons["ongedaan"].tap()
+        XCTAssertTrue(totaal.wait(for: \.label, toEqual: "Totaal 65", timeout: 5))
+        app.buttons["pijl-0"].tap()
+        XCTAssertTrue(totaal.wait(for: \.label, toEqual: "Totaal 0", timeout: 5))
+        knop.tap()
+        XCTAssertTrue(app.buttons["toetsOK"].waitForExistence(timeout: 5))
+    }
+
     /// Onmogelijke score wordt geweigerd; ongedaan maken zet de score terug.
     @MainActor
     func testFoutEnOngedaan() {
@@ -50,6 +156,7 @@ final class DartsUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["invoer"].label, "179")
         for _ in 0..<3 { app.buttons["toetsWis"].tap() }
         toets(app, "60")
+        XCTAssertTrue(app.staticTexts["Jan gooit"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["invoer"].label, "0")
         app.buttons["ongedaan"].tap()
         XCTAssertTrue(app.buttons["toetsOK"].exists)

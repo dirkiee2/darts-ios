@@ -69,6 +69,29 @@ enum Uitgooi {
         tabel[rest]?.map(\.tekst)
     }
 
+    enum Advies: Equatable {
+        case finish([String])
+        case klaarzetten(pijl: String, laatOver: Int)
+    }
+
+    /// Na elke worp telt zowel de nieuwe rest als het aantal nog beschikbare pijlen.
+    static func advies(_ rest: Int, over: Int) -> Advies? {
+        guard (1...3).contains(over), (2...170).contains(rest) else { return nil }
+        if let route = tabel[rest], route.count <= over {
+            return .finish(route.map(\.tekst))
+        }
+        guard over < 3 else { return nil }
+        // Geen finish meer deze beurt. Laat met de volgende pijl een haalbare rest staan.
+        if let eerste = tabel[rest]?.first {
+            return .klaarzetten(pijl: eerste.tekst, laatOver: rest - eerste.waarde)
+        }
+        // Op een niet-uitgooibare rest zoals 159 kan een hoge treble de volgende beurt helpen.
+        if let pijl = allePijlen.filter({ kanUitgooien(rest - $0.waarde) }).max(by: { $0.waarde < $1.waarde }) {
+            return .klaarzetten(pijl: pijl.tekst, laatOver: rest - pijl.waarde)
+        }
+        return nil
+    }
+
     /// Kan deze rest in één beurt (hooguit drie pijlen, laatste een dubbel) uitgegooid worden?
     static func kanUitgooien(_ rest: Int) -> Bool {
         tabel[rest] != nil

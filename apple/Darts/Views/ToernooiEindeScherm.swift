@@ -26,10 +26,7 @@ struct ToernooiEindeScherm: View {
     private func inhoud(_ volgorde: [Int]) -> some View {
         ScrollView {
             VStack(spacing: 20) {
-                Image(systemName: "trophy.fill")
-                    .font(.system(size: 64))
-                    .foregroundStyle(Color(UIColor.systemYellow))
-                    .symbolEffect(.bounce, options: .nonRepeating, value: getoond)
+                Prijs(grootte: 64)
                     .padding(.top, 24)
                 Text("\(winnaar(volgorde)) wint het toernooi!")
                     .font(.largeTitle.bold())

@@ -8,6 +8,7 @@ struct CricketScherm: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
+    @Environment(\.accessibilityReduceMotion) private var minderBeweging
     @State private var vraagStop = false
     @State private var meldingTekst: String?
 
@@ -116,13 +117,15 @@ struct CricketScherm: View {
 
     @ViewBuilder private var legmelding: some View {
         if let meldingTekst {
-            Text(meldingTekst)
+            Label(meldingTekst, systemImage: "checkmark.circle.fill")
+                .foregroundStyle(Color.accentColor)
                 .font(.headline)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
                 .glassEffect(.regular, in: .capsule)
                 .padding(.top, 8)
-                .transition(.move(edge: .top).combined(with: .opacity))
+                .allowsHitTesting(false)
+                .transition(minderBeweging ? .opacity : .move(edge: .top).combined(with: .opacity))
         }
     }
 

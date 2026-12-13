@@ -15,6 +15,14 @@ struct SpelerStatistiek {
     var besteLeg: Int?
     /// Laatste 30 potjes, oud naar nieuw.
     var verloop: [(datum: Date, gemiddelde: Double)]
+
+    /// Vergelijk alleen twee volledige, niet-overlappende reeksen.
+    var vormverschil: Double? {
+        guard verloop.count >= 20 else { return nil }
+        let laatste = verloop.suffix(10).reduce(0.0) { $0 + $1.gemiddelde }
+        let vorige = verloop.dropLast(10).suffix(10).reduce(0.0) { $0 + $1.gemiddelde }
+        return (laatste - vorige) / 10
+    }
 }
 
 /// De Cricket-regel van één speler.
