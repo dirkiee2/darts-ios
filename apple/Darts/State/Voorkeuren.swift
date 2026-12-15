@@ -12,6 +12,48 @@ enum ScoreInvoer: String, CaseIterable {
     }
 }
 
+/// Het laatst gestarte gewone potje (geen toernooipotje), voor "Nog een keer".
+enum LaatstePotje: Equatable {
+    case x01(Instellingen)
+    case cricket(CricketInstellingen)
+
+    /// Dezelfde instellingen, maar de beginner schuift een speler op. Bij Dartbot blijft het zoals bewaard.
+    var volgende: LaatstePotje {
+        switch self {
+        case .x01(var i):
+            if i.dartbot == nil, i.spelers.count > 1 { i.beginner = (i.beginner + 1) % i.spelers.count }
+            return .x01(i)
+        case .cricket(var i):
+            if i.spelers.count > 1 { i.beginner = (i.beginner + 1) % i.spelers.count }
+            return .cricket(i)
+        }
+    }
+
+    var spelers: [String] {
+        switch self {
+        case .x01(let i): return i.spelers
+        case .cricket(let i): return i.spelers
+        }
+    }
+
+    /// Bovenregel van de kaart, bijvoorbeeld "501 double-in · best of 3 legs".
+    var spelvorm: String {
+        switch self {
+        case .x01(let i):
+            var tekst = "\(i.startScore)" + (i.doubleIn ? " double-in" : "")
+            if i.sets > 1 {
+                tekst += " · \(i.sets) sets"
+            } else if i.legsPerSet > 1 {
+                tekst += " · best of \(2 * i.legsPerSet - 1) legs"
+            }
+            if let niveau = i.dartbot { tekst += " · Dartbot niveau \(niveau)" }
+            return tekst
+        case .cricket(let i):
+            return i.legs > 1 ? "Cricket · best of \(2 * i.legs - 1) legs" : "Cricket"
+        }
+    }
+}
+
 /// Onthoudt namen en de laatste instellingen van een nieuw potje.
 struct Voorkeuren {
     let opslag: UserDefaults
@@ -126,6 +168,52 @@ struct Voorkeuren {
             return (2...4).contains(w) ? w : 2
         }
         nonmutating set { opslag.set(newValue, forKey: "darts.cricketSpelers") }
+    }
+
+    /// Instellingen van het laatst gestarte gewone X01-potje (JSON); nil als er niets (geldigs) bewaard is.
+    var laatsteX01: Instellingen? {
+        get {
+            guard let data = opslag.data(forKey: "darts.laatsteX01"),
+                  let i = try? JSONDecoder().decode(Instellingen.self, from: data) else { return nil }
+            let n = i.spelers.count
+            guard (1...4).contains(n), (0..<n).contains(i.beginner) else { return nil }
+            return i
+        }
+        nonmutating set {
+            let data = newValue.flatMap { try? JSONEncoder().encode($0) }
+            opslag.set(data, forKey: "darts.laatsteX01")
+        }
+    }
+
+    /// Instellingen van het laatst gestarte Cricket-potje (JSON); nil als er niets (geldigs) bewaard is.
+    var laatsteCricket: CricketInstellingen? {
+        get {
+            guard let data = opslag.data(forKey: "darts.laatsteCricket"),
+                  let i = try? JSONDecoder().decode(CricketInstellingen.self, from: data) else { return nil }
+            let n = i.spelers.count
+            guard (2...4).contains(n), (1...5).contains(i.legs), (0..<n).contains(i.beginner) else { return nil }
+            return i
+        }
+        nonmutating set {
+            let data = newValue.flatMap { try? JSONEncoder().encode($0) }
+            opslag.set(data, forKey: "darts.laatsteCricket")
+        }
+    }
+
+    /// Het laatste gewone potje: Cricket of X01, zoals `laatsteIsCricket` zegt.
+    var laatstePotje: LaatstePotje? {
+        if laatsteIsCricket { return laatsteCricket.map { .cricket($0) } }
+        return laatsteX01.map { .x01($0) }
+    }
+
+    func bewaarLaatste(_ i: Instellingen) {
+        laatsteX01 = i
+        laatsteIsCricket = false
+    }
+
+    func bewaarLaatste(_ i: CricketInstellingen) {
+        laatsteCricket = i
+        laatsteIsCricket = true
     }
 
     private func geldig(_ w: Int, anders: Int, max: Int = 5) -> Int {

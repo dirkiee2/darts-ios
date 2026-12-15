@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// Voorbeeldgegevens voor tests en schermafbeeldingen: `-dartsProef leeg|twee|een|vier|doublein|einde|eindevier|toernooi|toernooiklaar`.
+/// Voorbeeldgegevens voor tests en schermafbeeldingen: `-dartsProef leeg|opnieuw|twee|een|vier|doublein|einde|eindevier|toernooi|toernooiklaar`.
 /// Gebruikt een eigen opslag, zodat echte gegevens nooit geraakt worden.
 enum Proef {
     static var modus: String? { UserDefaults.standard.string(forKey: "dartsProef") }
@@ -34,6 +34,10 @@ enum Proef {
             v.onthoud(["Jan", "Piet", "Klaas", "Kees"])
             v.aantalSpelers = 4
             v.doubleIn = true
+        }
+        if modus == "opnieuw" {
+            Voorkeuren(opslag: d).bewaarLaatste(
+                Instellingen(spelers: ["Jan", "Piet"], legsPerSet: 2, sets: 1, beginner: 0))
         }
         if modus?.hasPrefix("toernooi") == true {
             Voorkeuren(opslag: d).onthoud(["Jan", "Piet", "Klaas", "Mark", "Kees", "Bartholomeus"])

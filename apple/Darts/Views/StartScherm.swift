@@ -6,8 +6,8 @@ struct StartScherm: View {
     @Environment(CricketModel.self) private var cricketModel
     @Environment(ToernooiModel.self) private var toernooiModel
     @Environment(\.modelContext) private var context
-    @Query(sort: \Uitslag.datum, order: .reverse) private var uitslagen: [Uitslag]
-    @Query(sort: \ToernooiUitslag.datum, order: .reverse) private var toernooien: [ToernooiUitslag]
+    @Query(StartVragen.uitslagen) private var uitslagen: [Uitslag]
+    @Query(StartVragen.toernooien) private var toernooien: [ToernooiUitslag]
     let voorkeuren: Voorkeuren
 
     @State private var toonNieuw = false
@@ -58,7 +58,10 @@ struct StartScherm: View {
                             if t.klaar { eindToernooi = t } else { openToernooi() }
                         }
                     }
-                    if openPotje == nil && toernooiModel.toernooi == nil {
+                    if let vorige = vorigPotje {
+                        NogEenKeerKaart(potje: vorige) { nogEenKeer(vorige) }
+                    }
+                    if openPotje == nil && toernooiModel.toernooi == nil && vorigPotje == nil {
                         nieuwPotje.buttonStyle(.borderedProminent)
                     } else {
                         nieuwPotje.buttonStyle(.bordered)
@@ -122,10 +125,12 @@ struct StartScherm: View {
                 NieuwPotjeScherm(voorkeuren: voorkeuren, start: { instellingen in
                     OpenPotje.startX01(instellingen, x01: model, cricket: cricketModel,
                                        toernooi: toernooiModel, context: context)
+                    voorkeuren.bewaarLaatste(instellingen)
                     startNaVenster = true
                 }, startCricket: { instellingen in
                     OpenPotje.startCricket(instellingen, x01: model, cricket: cricketModel,
                                            toernooi: toernooiModel, context: context)
+                    voorkeuren.bewaarLaatste(instellingen)
                     cricketNaVenster = true
                 })
             }
@@ -158,6 +163,26 @@ struct StartScherm: View {
     /// Het potje dat nu openstaat (X01 of Cricket), voor de vraag of dat gestopt mag worden.
     private var openPotje: OpenPotje? {
         OpenPotje.huidig(x01: model.spel, cricket: cricketModel.spel)
+    }
+
+    /// Het vorige gewone potje, alleen als er niets openstaat (dan staat bovenaan "Nog een keer").
+    private var vorigPotje: LaatstePotje? {
+        guard openPotje == nil, toernooiModel.toernooi == nil else { return nil }
+        return voorkeuren.laatstePotje
+    }
+
+    /// Begint met één tik hetzelfde potje; de beginner schuift een speler op en wordt zo ook bewaard.
+    private func nogEenKeer(_ vorige: LaatstePotje) {
+        switch vorige.volgende {
+        case .x01(let i):
+            OpenPotje.startX01(i, x01: model, cricket: cricketModel, toernooi: toernooiModel, context: context)
+            voorkeuren.bewaarLaatste(i)
+            toonSpel = true
+        case .cricket(let i):
+            OpenPotje.startCricket(i, x01: model, cricket: cricketModel, toernooi: toernooiModel, context: context)
+            voorkeuren.bewaarLaatste(i)
+            toonCricket = true
+        }
     }
 
     /// Het toernooi dat loopt, of het venster om er een te beginnen.
@@ -253,6 +278,56 @@ struct StartScherm: View {
             toonOefenen = true
         default: break
         }
+    }
+}
+
+/// Lichte vragen voor het beginscherm: alleen de nieuwste uitslagen, niet alles.
+/// Toernooipotjes staan niet in de lijst, daarom 60 potjes voor de 5 regels.
+enum StartVragen {
+    static var uitslagen: FetchDescriptor<Uitslag> {
+        var vraag = FetchDescriptor<Uitslag>(sortBy: [SortDescriptor(\Uitslag.datum, order: .reverse)])
+        vraag.fetchLimit = 60
+        return vraag
+    }
+
+    static var toernooien: FetchDescriptor<ToernooiUitslag> {
+        var vraag = FetchDescriptor<ToernooiUitslag>(sortBy: [SortDescriptor(\ToernooiUitslag.datum, order: .reverse)])
+        vraag.fetchLimit = 6
+        return vraag
+    }
+}
+
+/// Kaart bovenaan als er niets openstaat: hetzelfde potje als de vorige keer, met één tik.
+private struct NogEenKeerKaart: View {
+    let potje: LaatstePotje
+    let actie: () -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack {
+                Text("Vorige potje").foregroundStyle(.secondary)
+                Spacer()
+                Text(potje.spelvorm).foregroundStyle(.secondary)
+            }
+            .font(.subheadline.weight(.semibold))
+            Text(potje.spelers.joined(separator: " – "))
+                .font(.headline)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: actie) {
+                Label("Nog een keer", systemImage: "arrow.clockwise")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .foregroundStyle(Color(UIColor.systemBackground))
+                    .background(Color.accentColor, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(DrukStijl())
+            .accessibilityLabel("Nog een keer")
+            .accessibilityIdentifier("nogEenKeer")
+        }
+        .kaartStijl()
+        .accessibilityElement(children: .contain)
     }
 }
 

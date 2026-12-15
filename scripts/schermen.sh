@@ -33,6 +33,8 @@ shot() {
 
 shot 1-start light -dartsProef twee
 shot 1b-start-leeg light -dartsProef leeg
+shot 1e-start-opnieuw light -dartsProef opnieuw
+shot 1f-start-opnieuw-donker dark -dartsProef opnieuw
 shot 2-nieuw light -dartsProef leeg -dartsScherm nieuw
 shot 2b-nieuw-vier light -dartsProef leeg -dartsScherm nieuw-vier
 shot 3-spel-twee light -dartsProef twee -dartsScherm spel
