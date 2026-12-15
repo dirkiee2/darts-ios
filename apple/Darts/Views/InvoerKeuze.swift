@@ -21,7 +21,7 @@ struct InvoerKeuze: View {
     }
 
     private var knopTitel: String {
-        model.scoreInvoer.titel
+        model.scoreInvoer.kort
     }
 
     private var knopSymbool: String {

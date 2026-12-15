@@ -10,6 +10,9 @@ enum ScoreInvoer: String, CaseIterable {
         case .perPijl: return "Per pijl"
         }
     }
+
+    /// Korte naam voor de knop in de invoerregel.
+    var kort: String { self == .finish ? "Bij finish" : titel }
 }
 
 /// Het laatst gestarte gewone potje (geen toernooipotje), voor "Nog een keer".
