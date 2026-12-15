@@ -39,6 +39,8 @@ shot 2-nieuw light -dartsProef leeg -dartsScherm nieuw
 shot 2b-nieuw-vier light -dartsProef leeg -dartsScherm nieuw-vier
 shot 3-spel-twee light -dartsProef twee -dartsScherm spel
 shot 3b-spel-twee-donker dark -dartsProef twee -dartsScherm spel
+shot 3s-spel-spraak light -dartsProef twee -dartsScherm spel -dartsSpraak YES
+shot 3s2-spel-spraak-donker dark -dartsProef twee -dartsScherm spel -dartsSpraak YES
 shot 3f-finish light -dartsProef twee -dartsScherm spel -dartsFinish YES
 shot 3p-per-pijl light -dartsProef twee -dartsScherm spel -dartsPerPijl YES
 shot 3p-per-pijl-donker dark -dartsProef twee -dartsScherm spel -dartsPerPijl YES

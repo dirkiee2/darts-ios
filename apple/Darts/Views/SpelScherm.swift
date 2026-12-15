@@ -14,6 +14,7 @@ struct SpelScherm: View {
     @State private var vraagPijlen = false
     @State private var meldingTekst: String?
     @State private var foutTekst: String?
+    @State private var spraak = Spraak()
 
     var body: some View {
         NavigationStack {
@@ -26,11 +27,16 @@ struct SpelScherm: View {
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             model.hervatBot()
+            spraak.stem = model.stemObject
+            spraak.opdracht = { [model] in SpelScherm.geefDoor($0, model: model) }
         }
+        .task { await spraak.verschijn() }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
             model.pauzeBot()
+            spraak.verdwijn()
         }
+        .onChange(of: model.praat) { _, praat in spraak.zetStemPraat(praat) }
         .onChange(of: model.bezig) { _, bezig in
             if !bezig { dismiss() }
         }
@@ -53,6 +59,13 @@ struct SpelScherm: View {
                     .accessibilityIdentifier("stop")
             }
             ToolbarItem(placement: .topBarTrailing) {
+                Button(spraak.aan ? "Spraak uit" : "Spraak aan", systemImage: spraak.aan ? "mic.fill" : "mic.slash") {
+                    let nieuw = !spraak.aan
+                    Task { await spraak.zetAan(nieuw) }
+                }
+                .accessibilityIdentifier("spraak")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button(model.stemAan ? "Stem aan" : "Stem uit",
                        systemImage: model.stemAan ? "speaker.wave.2.fill" : "speaker.slash.fill") {
                     model.zetStem(!model.stemAan)
@@ -64,6 +77,9 @@ struct SpelScherm: View {
                     .disabled(!model.kanOngedaan)
                     .accessibilityIdentifier("ongedaan")
             }
+        }
+        .onChange(of: spraakGeblokkeerd(stand)) { _, dicht in
+            if dicht { spraak.pauze() } else { spraak.hervat() }
         }
         .onChange(of: vraagStop) { _, open in
             // Terwijl de vraag openstaat wacht Dartbot, zodat er niets onder de vraag verandert.
@@ -153,6 +169,24 @@ struct SpelScherm: View {
         .onChange(of: model.fouten) { _, _ in toonFout() }
     }
 
+    /// Staat er iets open (stoppen, pijlenvraag, eindscherm)? Dan luistert spraak niet mee.
+    private func spraakGeblokkeerd(_ stand: Stand) -> Bool {
+        vraagStop || vraagPijlen || model.vraagPijlen != nil || stand.winnaar != nil
+    }
+
+    /// Een herkende opdracht gaat de beurt in, precies als de snelknop of de terugknop.
+    /// Open dialogen zijn al afgevangen doordat spraak dan pauzeert.
+    @MainActor private static func geefDoor(_ opdracht: SpraakOpdracht, model: SpelModel) {
+        let uitvoer = SpraakBesluit.uitvoer(opdracht, totaal: model.scoreInvoer == .totaal, perPijl: model.perPijl,
+                                            botDenkt: model.botDenkt, vraagOpen: model.vraagPijlen != nil,
+                                            kanOngedaan: model.kanOngedaan)
+        switch uitvoer {
+        case .score(let n): model.snel(n)
+        case .terug: model.ongedaan()
+        case nil: break
+        }
+    }
+
     private func terugTekst(_ spel: Spel) -> String {
         if model.corrigeertPijl {
             return spel.instellingen.dartbot == nil ? "Laatste pijl terugdraaien" : "Jouw laatste pijl terugdraaien"
@@ -208,6 +242,9 @@ struct SpelScherm: View {
         return HStack(spacing: 5) {
             if model.botDenkt {
                 Text("Dartbot gooit…")
+            } else if spraak.aan {
+                Text(naam).foregroundStyle(Color.accentColor)
+                Text("· Spraak werkt bij Totaal").foregroundStyle(.secondary).layoutPriority(1)
             } else {
                 Text(naam).foregroundStyle(Color.accentColor)
                 Text("· Pijl \(spel.worpen.count + 1) van 3").layoutPriority(1)
@@ -273,6 +310,10 @@ struct SpelScherm: View {
             } else if let score = Int(model.invoer), !model.botDenkt {
                 voorbeeld(spel.voorbeeld(score), rest: rest)
                     .accessibilityIdentifier("voorbeeld")
+            } else if let melding = spraak.melding, !model.botDenkt {
+                Text(melding).foregroundStyle(.red)
+            } else if spraak.aan && !model.botDenkt {
+                luisterRegel
             } else {
                 Text(model.botDenkt ? "Even wachten…" : "\(naam) gooit")
                     .foregroundStyle(Color.accentColor)
@@ -290,6 +331,16 @@ struct SpelScherm: View {
         .minimumScaleFactor(0.7)
         .frame(height: 46)
         .padding(.horizontal, 8)
+    }
+
+    private var luisterRegel: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "waveform")
+                .symbolEffect(.variableColor.iterative, isActive: spraak.luistert && !minderBeweging)
+            Text(spraak.tekst.isEmpty ? "Zeg je score" : spraak.tekst)
+        }
+        .foregroundStyle(Color.accentColor)
+        .accessibilityIdentifier("luister")
     }
 
     @ViewBuilder private func voorbeeld(_ uitkomst: Spel.Voorbeeld, rest: Int) -> some View {

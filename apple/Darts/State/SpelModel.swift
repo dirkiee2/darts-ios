@@ -40,6 +40,10 @@ final class SpelModel {
     private var eigenStemAan = true
     /// De stem-instelling staat in de gedeelde `Stem`, zodat X01 en Cricket dezelfde waarde zien.
     var stemAan: Bool { stem?.aan ?? eigenStemAan }
+    /// Praat de stem nu? (De spraakinvoer luistert dan niet mee.)
+    var praat: Bool { stem?.praat ?? false }
+    /// De gedeelde stem, zodat de spraakinvoer de audio-sessie met hem kan delen.
+    var stemObject: Stem? { stem }
 
     /// Dartbot is aan de beurt en wacht even voordat hij gooit: de invoer staat dan uit.
     private(set) var botDenkt = false

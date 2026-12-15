@@ -152,6 +152,12 @@ struct Voorkeuren {
         nonmutating set { opslag.set(newValue, forKey: "darts.stem") }
     }
 
+    /// Luisteren naar je score (spraakinvoer); standaard uit.
+    var spraak: Bool {
+        get { opslag.bool(forKey: "darts.spraak") }
+        nonmutating set { opslag.set(newValue, forKey: "darts.spraak") }
+    }
+
     /// Aantal spelers bij Killer (2 tot 8, standaard 4).
     var killerSpelers: Int {
         get {
