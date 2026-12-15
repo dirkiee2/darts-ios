@@ -6,15 +6,8 @@ struct InvoerKeuze: View {
     @State private var vraagWissel = false
 
     var body: some View {
-        HStack(spacing: 6) {
-            menu
-            Toggle("Per pijl", isOn: schakelaar)
-                .labelsHidden()
-                .accessibilityLabel(model.scoreInvoer == .finish ? "Per pijl bij een finish" : "Per pijl")
-                .accessibilityIdentifier("perPijl")
-        }
+        menu
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .fixedSize()
         .disabled(model.botDenkt)
         .confirmationDialog("Invoer wisselen?", isPresented: $vraagWissel, titleVisibility: .visible) {
             Button("Invoer wissen en wisselen", role: .destructive) {
@@ -27,10 +20,20 @@ struct InvoerKeuze: View {
         }
     }
 
-    private var schakelaar: Binding<Bool> {
-        Binding(get: { model.scoreInvoer != .totaal }, set: { aan in
-            kiesInvoer(aan ? .perPijl : .totaal)
-        })
+    private var knopTitel: String {
+        switch model.scoreInvoer {
+        case .totaal: return "Totaal"
+        case .perPijl: return "Per pijl"
+        case .finish: return "Bij finish"
+        }
+    }
+
+    private var knopSymbool: String {
+        switch model.scoreInvoer {
+        case .totaal: return "number"
+        case .perPijl: return "target"
+        case .finish: return "flag.checkered"
+        }
     }
 
     private var menu: some View {
@@ -48,14 +51,20 @@ struct InvoerKeuze: View {
             }
         } label: {
             HStack(spacing: 4) {
-                Text(model.scoreInvoer == .finish ? "Bij finish" : "Per pijl")
+                Image(systemName: knopSymbool)
+                Text(knopTitel)
                 Image(systemName: "chevron.down").font(.caption2.bold())
             }
             .font(.subheadline.weight(.medium))
+            .foregroundStyle(Color.accentColor)
+            .padding(.horizontal, 10)
             .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            .background(Color.vlak, in: Capsule())
+            .contentShape(Capsule())
         }
-        .accessibilityLabel("Invoer kiezen")
+        .fixedSize()
+        .accessibilityLabel("Invoer")
+        .accessibilityValue(knopTitel)
         .accessibilityIdentifier("kiesInvoer")
     }
 

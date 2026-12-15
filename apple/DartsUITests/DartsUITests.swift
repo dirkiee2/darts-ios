@@ -120,10 +120,12 @@ final class DartsUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-dartsProef", "twee", "-dartsScherm", "spel"]
         app.launch()
-        let schakelaar = app.switches["perPijl"].firstMatch
-        XCTAssertTrue(schakelaar.waitForExistence(timeout: 8))
-        let knop = schakelaar.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
-        knop.tap()
+        let menu = app.buttons["kiesInvoer"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 8))
+        menu.tap()
+        let perPijl = app.buttons["Elke pijl"].firstMatch
+        XCTAssertTrue(perPijl.waitForExistence(timeout: 5))
+        perPijl.tap()
         let treble = app.buttons["pijlKeer-Treble"]
         XCTAssertTrue(treble.waitForExistence(timeout: 5))
         treble.tap()
@@ -140,7 +142,10 @@ final class DartsUITests: XCTestCase {
         XCTAssertTrue(totaal.wait(for: \.label, toEqual: "Totaal 65", timeout: 5))
         app.buttons["pijl-0"].tap()
         XCTAssertTrue(totaal.wait(for: \.label, toEqual: "Totaal 0", timeout: 5))
-        knop.tap()
+        menu.tap()
+        let totaalKeuze = app.buttons["Totaal"].firstMatch
+        XCTAssertTrue(totaalKeuze.waitForExistence(timeout: 5))
+        totaalKeuze.tap()
         XCTAssertTrue(app.buttons["toetsOK"].waitForExistence(timeout: 5))
     }
 
