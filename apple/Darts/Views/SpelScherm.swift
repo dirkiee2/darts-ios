@@ -79,12 +79,13 @@ struct SpelScherm: View {
                 }
                 .accessibilityIdentifier("stem")
             }
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .vastRechts) {
                 Button(model.corrigeertPijl ? "Laatste pijl terugdraaien" : "Laatste beurt terugdraaien", systemImage: "arrow.uturn.backward") { model.ongedaan() }
                     .disabled(!model.kanOngedaan)
                     .accessibilityIdentifier("ongedaan")
             }
         }
+        .zonderStatusbalk()
         .onChange(of: spraakGeblokkeerd(stand), initial: true) { _, dicht in
             if dicht { spraak.pauze() } else { spraak.hervat() }
         }
@@ -126,6 +127,7 @@ struct SpelScherm: View {
                         terug: { model.ongedaan() },
                         terugTekst: terugTekst(spel),
                         naarToernooi: { terugNaarToernooi(spel) })
+                .zachtInvloeien()
                 .interactiveDismissDisabled()
         }
         .overlay(alignment: .top) {

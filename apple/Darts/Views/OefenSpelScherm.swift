@@ -31,6 +31,7 @@ struct OefenSpelScherm: View {
             .navigationTitle(model.soort.naam)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { werkbalk }
+            .zonderStatusbalk()
             .confirmationDialog("Oefening stoppen?", isPresented: $vraagStop, titleVisibility: .visible) {
                 Button("Stoppen", role: .destructive) { dismiss() }
                 Button("Doorgaan", role: .cancel) {}
@@ -39,6 +40,7 @@ struct OefenSpelScherm: View {
             }
             .sheet(item: $einde) { e in
                 OefenEindeScherm(einde: e, opnieuw: nogEenKeer, klaar: rondAf, ongedaan: laatsteOngedaan)
+                    .zachtInvloeien()
                     .interactiveDismissDisabled()
             }
             .overlay(alignment: .top) { feest }
@@ -67,7 +69,7 @@ struct OefenSpelScherm: View {
             }
             .accessibilityIdentifier("stem")
         }
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItem(placement: .vastRechts) {
             Button("Ongedaan maken", systemImage: "arrow.uturn.backward") { model.ongedaan() }
                 .disabled(model.spel.aantalInvoeren == 0)
                 .accessibilityIdentifier("ongedaan")

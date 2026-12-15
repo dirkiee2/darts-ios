@@ -50,6 +50,7 @@ Alles onder `apple/Darts/`. Bewaard op het toestel: `darts.lopend` (X01), `darts
 | `Views/UitslagenScherm.swift`, `StatistiekenScherm.swift` | Lijst en detail van uitslagen (toernooi neemt zijn potjes mee); statistieken met grafiek, overzicht, Cricket en oefenen. |
 | `Views/DeelUitslag.swift` | Knop "Deel uitslag" (`deelUitslag`, `ShareLink`) op de eindschermen van X01 (niet bij een toernooipotje), Cricket en toernooi: `DeelKnop` maakt één keer met `ImageRenderer` een plaatje (390 pt, lichte stand) van `DeelPotje` (X01 en Cricket) of `DeelToernooi` (in `DeelKader`, vaste beker zonder animatie). |
 | `Views/Stijl.swift` | Kleuren, kaarten, kopjes, knopstijl en cijferopmaak. `Opmaak`: getallen en datums altijd met `Locale(identifier: "nl_NL")` (komma, 24 uur), ook op een telefoon met een andere regio; gebruik nooit `.formatted()` of `String(format:)` zonder die locale. |
+| `Views/Ios27.swift` | Kleine iOS 27-verfijningen, op iOS 26 gewoon uit: `zonderStatusbalk()` (geen klok op de vier schermvullende spelschermen), `.vastRechts` (vaste plek voor de knop ongedaan) en `zachtInvloeien()` (eindschermen als blad). Alles achter `if #available(iOS 27.0, *)`. |
 
 Swift-compiler bij GitHub: houd uitdrukkingen klein, anders "unable to type-check".
 Icoon opnieuw maken: `python3 scripts/maak-icoon.py apple/Darts/Assets.xcassets/AppIcon.appiconset/AppIcon.png`.

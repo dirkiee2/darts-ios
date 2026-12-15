@@ -38,6 +38,7 @@ struct KillerScherm: View {
         .navigationTitle(stand.winnaar == nil ? "Killer" : "Afgelopen")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { werkbalk(spel) }
+        .zonderStatusbalk()
         .confirmationDialog("Potje stoppen?", isPresented: $vraagStop, titleVisibility: .visible) {
             Button("Later verder") { dismiss() }
             Button("Potje beëindigen", role: .destructive) { model.stop() }
@@ -47,6 +48,7 @@ struct KillerScherm: View {
         }
         .sheet(isPresented: Binding(get: { stand.winnaar != nil }, set: { _ in })) {
             KillerEindeScherm(spel: spel, revanche: revanche, klaar: klaar, terug: { model.ongedaan() })
+                .zachtInvloeien()
                 .interactiveDismissDisabled()
         }
         .overlay(alignment: .top) { melding }
@@ -80,7 +82,7 @@ struct KillerScherm: View {
             }
             .accessibilityIdentifier("stem")
         }
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItem(placement: .vastRechts) {
             Button("Ongedaan maken", systemImage: "arrow.uturn.backward") { model.ongedaan() }
                 .disabled(spel.pijlen.isEmpty)
                 .accessibilityIdentifier("ongedaan")
