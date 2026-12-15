@@ -72,7 +72,7 @@ final class SpraakGetalTests: XCTestCase {
     }
 
     func testTerugWoorden() {
-        for w in ["terug", "ongedaan", "fout", "Terug!"] {
+        for w in ["terug", "ongedaan", "Terug!", "terug maar", "even ongedaan"] {
             XCTAssertEqual(SpraakGetal.lees(w), .terug, w)
         }
     }
@@ -96,11 +96,30 @@ final class SpraakGetalTests: XCTestCase {
     }
 
     func testLaatsteGetalTelt() {
-        XCTAssertEqual(SpraakGetal.lees("zestig nee honderd"), .score(100))
-        XCTAssertEqual(SpraakGetal.lees("zestig nee 45"), .score(45))
-        XCTAssertEqual(SpraakGetal.lees("honderd veertig nee zestig"), .score(60))
-        XCTAssertEqual(SpraakGetal.lees("zestig terug"), .terug)
-        XCTAssertEqual(SpraakGetal.lees("terug zestig"), .score(60))
-        XCTAssertEqual(SpraakGetal.lees("negentig mis"), .score(0))
+        XCTAssertEqual(SpraakGetal.lees("zestig eh honderd"), .score(100))
+        XCTAssertEqual(SpraakGetal.lees("zestig uh 45"), .score(45))
+        XCTAssertEqual(SpraakGetal.lees("honderd veertig eh zestig"), .score(60))
+        XCTAssertEqual(SpraakGetal.lees("dat was zestig"), .score(60))
+        XCTAssertEqual(SpraakGetal.lees("score is honderd"), .score(100))
+    }
+
+    func testPraatjeIsGeenScore() {
+        for zin in ["dat was een goeie", "tien uur", "geen idee", "het ging fout", "fout", "zestig terug",
+                    "terug zestig", "negentig mis", "ik gooide 26", "ongedaan maken", "drie pijlen",
+                    "dubbel twintig", "triple twintig", "geen punten meer", "nee zestig"] {
+            XCTAssertNil(SpraakGetal.lees(zin), zin)
+        }
+    }
+
+    func testCommandoAlleenAlsLosWoord() {
+        XCTAssertEqual(SpraakGetal.lees("geen punten"), .score(0))
+        XCTAssertEqual(SpraakGetal.lees("Mis!"), .score(0))
+        XCTAssertEqual(SpraakGetal.lees("Terug."), .terug)
+    }
+
+    func testRandgevallen() {
+        XCTAssertEqual(SpraakGetal.lees("honderdeneen"), .score(101))
+        XCTAssertEqual(SpraakGetal.lees("honderdenvijf"), .score(105))
+        XCTAssertNil(SpraakGetal.lees("100 40"))
     }
 }

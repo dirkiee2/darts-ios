@@ -11,9 +11,11 @@ final class SpraakBesluitTests: XCTestCase {
         XCTAssertEqual(besluit(.score(60)), .score(60))
     }
 
-    func testScoreNietBijPerPijlOfFinish() {
+    func testScoreNietBijPerPijl() {
         XCTAssertNil(besluit(.score(60), perPijl: true))
-        XCTAssertNil(besluit(.score(60), totaal: false))
+        XCTAssertNil(besluit(.score(60), totaal: false, perPijl: true))
+        // Alleen bij finish, gewone beurt: invoer per totaal, dus gewoon aannemen.
+        XCTAssertEqual(besluit(.score(60), totaal: true, perPijl: false), .score(60))
     }
 
     func testNietAlsBotDenktOfVraagOpenStaat() {
