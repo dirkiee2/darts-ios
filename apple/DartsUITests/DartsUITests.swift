@@ -490,8 +490,11 @@ final class DartsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Speler 1 gooit"].waitForExistence(timeout: 5))
 
         app.buttons["ongedaan"].tap()
-        XCTAssertTrue(jan.label.contains("501"), "Jan na ongedaan: \(jan.label)")
-        XCTAssertTrue(bot.label.contains("501"), "Dartbot na ongedaan: \(bot.label)")
+        // Wacht tot de kaarten bijgewerkt zijn (de rest telt met een animatie terug).
+        let janTerug = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS '501'"), object: jan)
+        let botTerug = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS '501'"), object: bot)
+        XCTAssertEqual(XCTWaiter().wait(for: [janTerug, botTerug], timeout: 5), .completed,
+                       "na ongedaan: Jan \(jan.label) · Dartbot \(bot.label)")
         XCTAssertFalse(bot.label.contains("vorige"))
         XCTAssertFalse(app.buttons["ongedaan"].isEnabled)
     }
