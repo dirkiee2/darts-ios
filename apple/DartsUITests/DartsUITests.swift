@@ -62,6 +62,22 @@ final class DartsUITests: XCTestCase {
     }
 
     @MainActor
+    func testDeelUitslagOpEindscherm() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "einde", "-dartsScherm", "spel"]
+        app.launch()
+        let deel = app.buttons["deelUitslag"]
+        XCTAssertTrue(deel.waitForExistence(timeout: 10))
+        XCTAssertTrue(deel.isHittable)
+        deel.tap()
+        let weg = NSPredicate(format: "isHittable == false")
+        expectation(for: weg, evaluatedWith: deel)
+        waitForExpectations(timeout: 5)
+        let sluit = app.buttons["Sluit"].firstMatch
+        if sluit.exists { sluit.tap() } else { app.swipeDown() }
+    }
+
+    @MainActor
     func testAlleenBijFinishPastAdviesAan() {
         let app = XCUIApplication()
         app.launchArguments = ["-dartsProef", "twee", "-dartsScherm", "spel"]

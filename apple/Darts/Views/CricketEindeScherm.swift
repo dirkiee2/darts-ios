@@ -26,6 +26,9 @@ struct CricketEindeScherm: View {
                     .foregroundStyle(.secondary)
                 CijferKaart(namen: namen, rijen: rijen(stand))
                 knoppen
+                DeelKnop(plaatje: DeelCricket(
+                    titel: stand.winnaar.map { "\(namen[$0]) wint!" } ?? "Uitslag",
+                    stand: standTekst(stand), namen: namen, rijen: rijen(stand)))
                 Button("Laatste pijl terugdraaien", action: terug)
                     .font(.footnote)
             }

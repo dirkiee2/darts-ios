@@ -45,6 +45,7 @@ Alles onder `apple/Darts/`. Bewaard op het toestel: `darts.lopend` (X01), `darts
 | `Views/ToernooiScherm.swift`, `ToernooiEindeScherm.swift` | Stand, volgende potje ("Wie begint?"), programma, knock-out; eindscherm met winnaar en eindstand. |
 | `Views/OefenenScherm.swift`, `OefenSpelScherm.swift`, `OefenEindeScherm.swift` | Lijst van de vijf spellen met je beste score; schermvullend spel met grote knoppen; resultaat met record. |
 | `Views/UitslagenScherm.swift`, `StatistiekenScherm.swift` | Lijst en detail van uitslagen (toernooi neemt zijn potjes mee); statistieken met grafiek, overzicht, Cricket en oefenen. |
+| `Views/DeelUitslag.swift` | Knop "Deel uitslag" (`deelUitslag`, `ShareLink`) op de eindschermen van X01 (niet bij een toernooipotje), Cricket en toernooi: `DeelKnop` maakt één keer met `ImageRenderer` een plaatje (390 pt, lichte stand) van `DeelX01`/`DeelCricket`/`DeelToernooi` (in `DeelKader`, vaste beker zonder animatie). |
 | `Views/Stijl.swift` | Kleuren, kaarten, kopjes, knopstijl en cijferopmaak. `Opmaak`: getallen en datums altijd met `Locale(identifier: "nl_NL")` (komma, 24 uur), ook op een telefoon met een andere regio; gebruik nooit `.formatted()` of `String(format:)` zonder die locale. |
 
 Swift-compiler bij GitHub: houd uitdrukkingen klein, anders "unable to type-check".

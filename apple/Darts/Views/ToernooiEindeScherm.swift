@@ -37,6 +37,9 @@ struct ToernooiEindeScherm: View {
                     .foregroundStyle(.secondary)
                 EindstandKaart(namen: toernooi.spelers, volgorde: volgorde)
                 HoogtepuntenKaart(punten: Hoogtepunten(toernooi))
+                DeelKnop(plaatje: DeelToernooi(
+                    titel: "\(winnaar(volgorde)) wint het toernooi!", onderkop: onderkop,
+                    namen: toernooi.spelers, volgorde: volgorde, punten: Hoogtepunten(toernooi)))
             }
             .padding()
         }
@@ -132,7 +135,7 @@ struct Hoogtepunten {
     }
 }
 
-private struct HoogtepuntenKaart: View {
+struct HoogtepuntenKaart: View {
     let punten: Hoogtepunten
 
     var body: some View {
