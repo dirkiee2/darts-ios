@@ -16,7 +16,7 @@ Uitbreidingen (301/701, toernooi, oefenen, Cricket, Dartbot): `docs/superpowers/
 - Uploaden naar TestFlight alleen als Dirk erom vraagt.
 
 ## Bouwen en testen
-Er is geen Mac. Alles bouwt bij GitHub:
+Er is geen Mac. Alles bouwt bij GitHub, met Xcode 27.2 (runner-label `xcode-27`, macOS 27; de workflows kiezen `/Applications/Xcode_27.2.app`):
 - `ios.yml` bij elke push: Liquid Glass-controle, unit- en UI-tests in de simulator, schermafbeeldingen (artefact *Schermafbeeldingen*; bekijk ze na elke wijziging aan de schermen).
 - Kern testen op Linux: `swift test` in de hoofdmap (alleen `Kern/`, zonder SwiftUI).
 - Hele CI vanaf de branch: `bash scripts/ci.sh` (start `ios.yml`, wacht ± 13 minuten, print fouten, zet de schermafbeeldingen in `shots/`).

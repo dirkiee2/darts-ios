@@ -9,10 +9,17 @@ mkdir -p "$OUT"
 BUNDLE=nl.dirkdarts.app
 
 DEVICE=$(xcrun simctl list devices available -j | python3 -c '
-import json, sys
-devs = [d for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS" in rt for d in ds]
-pick = [d for d in devs if d["name"].startswith("iPhone") and "Plus" not in d["name"] and "Max" not in d["name"] and "SE" not in d["name"] and "e" != d["name"][-1]]
-print((pick or devs)[-1]["udid"])
+import json, re, sys
+data = json.load(sys.stdin)["devices"]
+def versie(rt):
+    m = re.search(r"iOS-([0-9-]+)$", rt)
+    return tuple(int(x) for x in m.group(1).split("-")) if m else ()
+runtimes = sorted((rt for rt in data if versie(rt)), key=versie)
+devs = [d for rt in runtimes for d in data[rt]]
+laatste = [d for d in data[runtimes[-1]]] if runtimes else []
+uit = ("Plus", "Max", "SE", "Duo")
+pick = [d for d in laatste if d["name"].startswith("iPhone") and not any(w in d["name"] for w in uit) and "e" != d["name"][-1]]
+print((pick or laatste or devs)[-1]["udid"])
 ')
 echo "Simulator: $DEVICE"
 xcrun simctl boot "$DEVICE" || true
