@@ -79,15 +79,23 @@ final class KillerModelTests: XCTestCase {
         XCTAssertEqual(model.spel?.pijlen.count, 0)
     }
 
-    func testMeldingBijKillerEnWinst() {
+    func testMeldingBijKillerUitEnWinst() {
         let model = nieuw()
         model.gooi(0)
         XCTAssertEqual(model.melding, .killer(0))
         XCTAssertEqual(model.meldingen, 1)
+        model.gooi(1)
         model.gooi(nil)
-        model.gooi(nil)
-        for doel in [1, 1, 1] { model.gooi(doel) }
         XCTAssertEqual(model.meldingen, 1, "geen melding voor niets of een leven kwijt")
+
+        let snel = KillerModel(opslag: opslag, stem: nil)
+        snel.start(KillerInstellingen(spelers: ["Jan", "Piet", "Klaas"], nummers: [20, 3, 11], levens: 1))
+        snel.gooi(0)
+        snel.gooi(1)
+        XCTAssertEqual(snel.melding, .uit(1))
+        snel.gooi(2)
+        XCTAssertEqual(snel.melding, .gewonnen(0))
+        XCTAssertEqual(snel.meldingen, 3)
     }
 
     func testStemInstellingIsGedeeld() {

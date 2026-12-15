@@ -19,7 +19,7 @@ struct KillerEindeScherm: View {
                     .font(.largeTitle.bold())
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("winnaar")
-                EindstandKaart(namen: namen, volgorde: volgorde)
+                EindstandKaart(namen: namen, volgorde: volgorde, id: "killerEindstandKaart")
                 knoppen
                 DeelKnop(plaatje: DeelKiller(titel: titel(stand), onderkop: onderkop, namen: namen, volgorde: volgorde))
                 Button("Laatste pijl terugdraaien", action: terug)
@@ -67,7 +67,7 @@ struct DeelKiller: View {
 
     var body: some View {
         DeelKader(titel: titel, onderkop: onderkop) {
-            EindstandKaart(namen: namen, volgorde: volgorde)
+            EindstandKaart(namen: namen, volgorde: volgorde, id: "killerEindstandKaart")
         }
     }
 }

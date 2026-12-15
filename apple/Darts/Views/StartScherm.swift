@@ -179,6 +179,7 @@ struct StartScherm: View {
     private var nieuwPotje: some View {
         Button {
             killerVolgt = false
+            stopAfgelopenKiller()
             if openPotje != nil { vraagOpenPotje = true } else { toonNieuw = true }
         } label: {
             Label("Nieuw potje", systemImage: "plus")
@@ -217,9 +218,17 @@ struct StartScherm: View {
         }
     }
 
+    /// Een afgelopen Killer-potje bewaart niets en hoeft dus geen vraag: gewoon opruimen.
+    private func stopAfgelopenKiller() {
+        guard let k = killerModel.spel, k.stand.winnaar != nil else { return }
+        guard model.spel == nil, cricketModel.spel == nil else { return }
+        killerModel.stop()
+    }
+
     /// Het venster om een Killer-potje in te stellen; staat er nog een potje open, dan eerst de vraag.
     private func nieuwKiller() {
         killerVolgt = true
+        stopAfgelopenKiller()
         if openPotje != nil { vraagOpenPotje = true } else { toonNieuwKiller = true }
     }
 
@@ -411,7 +420,32 @@ private struct VerderKaart: View {
         .accessibilityIdentifier("verderSpelen")
     }
 
-    private var spelers: some View {
+    @ViewBuilder private var spelers: some View {
+        if namen.count > 4 {
+            compacteSpelers
+        } else {
+            gewoneSpelers
+        }
+    }
+
+    /// Vanaf 5 spelers: twee kolommen met naam en score, zodat de kaart laag blijft.
+    private var compacteSpelers: some View {
+        let kolommen = [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)]
+        return LazyVGrid(columns: kolommen, spacing: 6) {
+            ForEach(namen.indices, id: \.self) { i in
+                HStack {
+                    Text(namen[i]).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                    Spacer(minLength: 4)
+                    Text("\(scores[i])")
+                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                }
+                .foregroundStyle(i == aanBeurt ? Color.accentColor : Color.primary)
+            }
+        }
+    }
+
+    private var gewoneSpelers: some View {
         let naastElkaar = namen.count == 2 && tekstgrootte < .xxLarge
         let layout = naastElkaar ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 6))
         return layout {

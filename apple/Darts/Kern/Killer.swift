@@ -29,7 +29,7 @@ struct KillerStand: Equatable, Sendable {
     var levens: [Int]
     var killer: [Bool]
     var aanBeurt: Int
-    /// Hoeveelste pijl van de beurt (0…2). Na de winst blijft de winnende beurt staan.
+    /// Hoeveelste pijl van de beurt (0…2). Na de winst op de derde pijl staat hij op 3.
     var pijlInBeurt: Int
     /// Wie het eerst uit ging, eerst.
     var uitVolgorde: [Int]

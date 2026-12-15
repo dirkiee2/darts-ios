@@ -76,6 +76,7 @@ struct ToernooiEindeScherm: View {
 struct EindstandKaart: View {
     let namen: [String]
     let volgorde: [Int]
+    var id: String = "toernooiEindstandKaart"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -99,7 +100,7 @@ struct EindstandKaart: View {
         }
         .kaartStijl()
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("toernooiEindstandKaart")
+        .accessibilityIdentifier(id)
     }
 }
 

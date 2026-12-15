@@ -52,7 +52,14 @@ struct KillerScherm: View {
         .overlay(alignment: .top) { melding }
         .sensoryFeedback(.error, trigger: model.fouten)
         .sensoryFeedback(.success, trigger: model.meldingen)
-        .sensoryFeedback(.selection, trigger: spel.pijlen.count)
+        .sensoryFeedback(trigger: spel.pijlen.count) { oud, nieuw in
+            // Eén tik per pijl: bij killer, leven kwijt, uit of winst geeft de eigen terugmelding al een tik.
+            if nieuw < oud { return nil }
+            switch stand.laatste {
+            case .killer, .levenKwijt, .uit, .gewonnen: return nil
+            default: return SensoryFeedback.selection
+            }
+        }
         .sensoryFeedback(.warning, trigger: stand.levens.reduce(0, +)) { oud, nieuw in nieuw < oud }
         .onChange(of: model.meldingen) { _, _ in toonMelding(spel) }
         .onChange(of: spel.pijlen.count) { oud, nieuw in
@@ -256,6 +263,8 @@ struct KillerKaart: View {
     var body: some View {
         Button(action: actie) {
             inhoud
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spreektekst)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, minHeight: hoogte, maxHeight: hoogte, alignment: .topLeading)
@@ -268,10 +277,10 @@ struct KillerKaart: View {
         .buttonStyle(DrukStijl())
         .tint(.primary)
         .disabled(uit)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spreektekst)
         .accessibilityAddTraits(aanBeurt ? .isSelected : [])
-        .accessibilityAction(named: "Dubbel \(nummer) van \(naam) geraakt", actie)
+        .accessibilityAction(named: "Dubbel \(nummer) van \(naam) geraakt") {
+            if !uit { actie() }
+        }
     }
 
     private var inhoud: some View {

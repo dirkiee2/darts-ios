@@ -171,7 +171,7 @@ struct ToernooiScherm: View {
 
     /// Staat er een ander potje open, dan eerst vragen of dat gestopt mag worden.
     private func vraag(_ a: Aanvraag) {
-        guard model.bezig || cricket.bezig else {
+        guard openPotje != nil else {
             voerUit(a)
             return
         }

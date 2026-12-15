@@ -509,9 +509,17 @@ final class DartsUITests: XCTestCase {
         app.launch()
 
         app.buttons["tegelKiller"].tap()
-        let aantal = app.steppers["killerAantal"]
-        XCTAssertTrue(aantal.waitForExistence(timeout: 5))
-        aantal.buttons["Decrement"].tap()
+        XCTAssertTrue(app.textFields["killerNaam0"].waitForExistence(timeout: 5))
+        // Standaard 4 spelers: één minder geeft er 3.
+        if app.textFields["killerNaam3"].exists {
+            let min = app.buttons["killerAantal-Decrement"]
+            if min.waitForExistence(timeout: 5) {
+                min.tap()
+            } else {
+                app.steppers["killerAantal"].buttons.element(boundBy: 0).tap()
+            }
+        }
+        XCTAssertFalse(app.textFields["killerNaam3"].exists, "nu 3 spelers")
         XCTAssertTrue(app.buttons["killerStart"].isEnabled)
         app.buttons["killerStart"].tap()
 
