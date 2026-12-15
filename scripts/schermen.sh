@@ -16,10 +16,12 @@ def versie(rt):
     return tuple(int(x) for x in m.group(1).split("-")) if m else ()
 runtimes = sorted((rt for rt in data if versie(rt)), key=versie)
 devs = [d for rt in runtimes for d in data[rt]]
-laatste = [d for d in data[runtimes[-1]]] if runtimes else []
 uit = ("Plus", "Max", "SE", "Duo")
-pick = [d for d in laatste if d["name"].startswith("iPhone") and not any(w in d["name"] for w in uit) and "e" != d["name"][-1]]
-print((pick or laatste or devs)[-1]["udid"])
+pick = []
+for rt in reversed(runtimes):
+    pick = [d for d in data[rt] if d["name"].startswith("iPhone") and not any(w in d["name"] for w in uit) and "e" != d["name"][-1]]
+    if pick: break
+print((pick or devs)[-1]["udid"])
 ')
 echo "Simulator: $DEVICE"
 xcrun simctl boot "$DEVICE" || true
