@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import Observation
 import Speech
 
@@ -40,32 +41,56 @@ final class Spraak {
     @ObservationIgnored weak var stem: Stem?
 
     @ObservationIgnored private let proef: Bool
-    @ObservationIgnored private let voorkeuren: Voorkeuren
-    @ObservationIgnored private let herkenner = SFSpeechRecognizer(locale: Locale(identifier: "nl-NL"))
-    @ObservationIgnored private let engine = AVAudioEngine()
+    @ObservationIgnored private var voorkeurenOpslag: Voorkeuren?
+    @ObservationIgnored private var herkennerOpslag: SFSpeechRecognizer?
+    @ObservationIgnored private var engineOpslag: AVAudioEngine?
     @ObservationIgnored private let doel = BufferDoel()
     @ObservationIgnored private var taak: SFSpeechRecognitionTask?
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
     @ObservationIgnored private var stilteTaak: Task<Void, Never>?
     @ObservationIgnored private var herstartTaak: Task<Void, Never>?
+    @ObservationIgnored private var stemTaak: Task<Void, Never>?
     @ObservationIgnored private var meldingTaak: Task<Void, Never>?
     @ObservationIgnored private var generatie = 0
     @ObservationIgnored private var draait = false
     @ObservationIgnored private var geblokkeerd = false
     @ObservationIgnored private var stemPraat = false
     @ObservationIgnored private var zichtbaar = false
+    @ObservationIgnored private var actief = true
+    @ObservationIgnored private var onderbroken = false
+    /// Heeft deze Spraak de audio-sessie aangezet (en moet hij hem dus teruggeven)?
+    @ObservationIgnored private var sessieVanMij = false
 
     /// Hoe lang de herkende tekst stil moet blijven voordat de zin als af geldt.
     private let stilte: Duration = .milliseconds(800)
 
-    init(proef: Bool = Proef.modus != nil, voorkeuren: Voorkeuren = Voorkeuren()) {
+    init(proef: Bool = Proef.modus != nil) {
         self.proef = proef
-        self.voorkeuren = voorkeuren
         if proef && UserDefaults.standard.bool(forKey: "dartsSpraak") {
             // Alleen voor schermafbeeldingen: toont "aan" zonder microfoon.
             aan = true
             luistert = true
         }
+    }
+
+    // De zware onderdelen pas maken als ze nodig zijn (het scherm bouwt dit object vaker dan het gebruikt wordt).
+    private var voorkeuren: Voorkeuren {
+        if let v = voorkeurenOpslag { return v }
+        let nieuw = Voorkeuren()
+        voorkeurenOpslag = nieuw
+        return nieuw
+    }
+
+    private var herkenner: SFSpeechRecognizer? {
+        if herkennerOpslag == nil { herkennerOpslag = SFSpeechRecognizer(locale: Locale(identifier: "nl-NL")) }
+        return herkennerOpslag
+    }
+
+    private var engine: AVAudioEngine {
+        if let e = engineOpslag { return e }
+        let nieuw = AVAudioEngine()
+        engineOpslag = nieuw
+        return nieuw
     }
 
     // MARK: Aan en uit
@@ -79,10 +104,21 @@ final class Spraak {
             eind()
             return
         }
-        guard herkenner != nil else { return weiger("Spraak werkt niet op deze iPhone") }
-        guard await Self.vraagSpraakToestemming() else { return weiger("Geef de app toegang tot de microfoon in Instellingen") }
-        guard await AVAudioApplication.requestRecordPermission() else { return weiger("Geef de app toegang tot de microfoon in Instellingen") }
-        guard herkenner?.isAvailable == true else { return weiger("Spraak werkt niet op deze iPhone") }
+        // Alleen herkenning op het toestel: audio gaat nooit naar een server.
+        guard let herkenner, herkenner.supportsOnDeviceRecognition else {
+            return weiger("Spraak werkt niet op deze iPhone zonder internet")
+        }
+        guard await Self.vraagSpraakToestemming() else {
+            return weiger("Geef de app toegang tot spraakherkenning in Instellingen")
+        }
+        guard await AVAudioApplication.requestRecordPermission() else {
+            return weiger("Geef de app toegang tot de microfoon in Instellingen")
+        }
+        guard herkenner.isAvailable else {
+            // Tijdelijk (bijvoorbeeld de taal wordt nog geladen): de keuze blijft onthouden.
+            toonMelding("Spraak is nu niet beschikbaar")
+            return
+        }
         aan = true
         voorkeuren.spraak = true
         bijwerken()
@@ -98,32 +134,52 @@ final class Spraak {
     /// Bij het verdwijnen: stoppen met luisteren, de keuze blijft onthouden.
     func verdwijn() {
         zichtbaar = false
-        bijwerken()
+        eind(sessieSluiten: true)
     }
 
     func pauze() { geblokkeerd = true; bijwerken() }
     func hervat() { geblokkeerd = false; bijwerken() }
 
+    /// De app is wel of niet meer actief (op de achtergrond luistert spraak niet).
+    func zetActief(_ nieuw: Bool) { actief = nieuw; bijwerken() }
+
+    /// Een telefoontje, Siri of wekker neemt de microfoon over, of geeft hem terug.
+    func zetOnderbroken(_ nieuw: Bool) { onderbroken = nieuw; bijwerken() }
+
+    /// De audio-route of de microfoon is veranderd (koptelefoon erin of eruit): opnieuw beginnen met het nieuwe formaat.
+    func herstart() {
+        guard draait else { return }
+        eind(sessieSluiten: false)
+        bijwerken()
+    }
+
     /// Wordt doorgegeven als de stem begint of ophoudt met praten.
     func zetStemPraat(_ praat: Bool) {
-        herstartTaak?.cancel()
+        stemTaak?.cancel()
         if praat {
             stemPraat = true
             bijwerken()
             return
         }
-        herstartTaak = Task { [weak self] in
+        stemTaak = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
             self?.stemPraat = false
             self?.bijwerken()
         }
     }
 
+    /// Toestemming of ondersteuning ontbreekt: uit, ook voor de volgende keer.
     private func weiger(_ tekst: String) {
         aan = false
         voorkeuren.spraak = false
         eind()
         toonMelding(tekst)
+    }
+
+    /// Een tijdelijke storing (bijvoorbeeld tijdens een telefoontje): stoppen met luisteren, maar de keuze blijft.
+    private func storing() {
+        eind()
+        toonMelding("Spraak werkt even niet")
     }
 
     private func toonMelding(_ nieuw: String) {
@@ -135,14 +191,18 @@ final class Spraak {
         }
     }
 
+    private var stemPraatNu: Bool { stemPraat || stem?.praat == true }
+
+    private var wilLuisteren: Bool { aan && zichtbaar && !geblokkeerd && actief && !onderbroken }
+
     /// Luisteren als het aan staat, het scherm in beeld is, niets openstaat en de stem zwijgt.
     private func bijwerken() {
         if proef { return }
-        if aan && zichtbaar && !geblokkeerd && !stemPraat {
+        if wilLuisteren && !stemPraatNu {
             begin()
         } else {
-            // Praat de stem, dan houden we de audio-sessie vast: hij heeft hem net nodig.
-            eind(sessieSluiten: !stemPraat)
+            // Alleen als we na de stem weer gaan luisteren houden we de sessie vast; anders geven we hem terug.
+            eind(sessieSluiten: !(wilLuisteren && stemPraatNu))
         }
     }
 
@@ -150,26 +210,30 @@ final class Spraak {
 
     private func begin() {
         guard !draait, let herkenner else { return }
+        guard herkenner.supportsOnDeviceRecognition else {
+            return weiger("Spraak werkt niet op deze iPhone zonder internet")
+        }
         let sessie = AVAudioSession.sharedInstance()
         do {
             try sessie.setCategory(.playAndRecord, mode: .default,
                                    options: [.defaultToSpeaker, .allowBluetoothA2DP, .duckOthers])
             try sessie.setActive(true)
         } catch {
-            return weiger("Spraak werkt niet op deze iPhone")
+            return storing()
         }
+        sessieVanMij = true
+        stem?.deeltSessie = true
         let invoer = engine.inputNode
         let formaat = invoer.outputFormat(forBus: 0)
-        guard formaat.sampleRate > 0 else { return weiger("Spraak werkt niet op deze iPhone") }
+        guard formaat.sampleRate > 0, formaat.channelCount > 0 else { return storing() }
         Self.zetTap(invoer, formaat: formaat, doel: doel)
         engine.prepare()
         do {
             try engine.start()
         } catch {
             invoer.removeTap(onBus: 0)
-            return weiger("Spraak werkt niet op deze iPhone")
+            return storing()
         }
-        stem?.deeltSessie = true
         draait = true
         luistert = true
         nieuweHerkenning(herkenner)
@@ -178,27 +242,26 @@ final class Spraak {
     private func eind(sessieSluiten: Bool = true) {
         stilteTaak?.cancel()
         herstartTaak?.cancel()
-        guard draait else {
-            luistert = false
-            tekst = ""
-            if sessieSluiten { stem?.deeltSessie = false }
-            return
-        }
-        draait = false
         luistert = false
         tekst = ""
-        generatie += 1
-        taak?.cancel()
-        taak = nil
-        request?.endAudio()
-        request = nil
-        doel.zet(nil)
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
-        guard sessieSluiten else { return }
+        if draait {
+            draait = false
+            generatie += 1
+            taak?.cancel()
+            taak = nil
+            request?.endAudio()
+            request = nil
+            doel.zet(nil)
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+        }
+        guard sessieSluiten, sessieVanMij else { return }
+        sessieVanMij = false
         stem?.deeltSessie = false
-        // De stem zet de sessie zelf weer goed bij zijn volgende zin.
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        // Praat de stem nog, dan zet Stem de sessie zelf uit zodra hij klaar is.
+        if stem?.praat != true {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 
     /// Een nieuwe herkenning; de microfoon blijft gewoon doorlopen.
@@ -208,7 +271,7 @@ final class Spraak {
         generatie += 1
         let nieuw = SFSpeechAudioBufferRecognitionRequest()
         nieuw.shouldReportPartialResults = true
-        if herkenner.supportsOnDeviceRecognition { nieuw.requiresOnDeviceRecognition = true }
+        nieuw.requiresOnDeviceRecognition = true
         request = nieuw
         doel.zet(nieuw)
         tekst = ""
@@ -240,17 +303,46 @@ final class Spraak {
         guard !schoon.isEmpty else { return }
         tekst = schoon
         stilteTaak?.cancel()
+        let eigen = generatie
         stilteTaak = Task { [weak self] in
             do { try await Task.sleep(for: self?.stilte ?? .milliseconds(800)) } catch { return }
-            self?.rondAf(schoon)
+            guard let self, self.draait, eigen == self.generatie else { return }
+            self.rondAf(schoon)
         }
     }
 
     private func rondAf(_ zin: String) {
         stilteTaak?.cancel()
-        let uitkomst = SpraakGetal.lees(zin)
-        if let herkenner, draait { nieuweHerkenning(herkenner) }
-        if let uitkomst { opdracht?(uitkomst) }
+        guard draait else { return }
+        if let uitkomst = SpraakGetal.lees(zin) { opdracht?(uitkomst) }
+        guard draait, let herkenner else { return }
+        if stem?.praat == true {
+            // De stem zegt nu de score: niet meeluisteren; zetStemPraat(false) hervat later.
+            stemPraat = true
+            eind(sessieSluiten: false)
+        } else {
+            nieuweHerkenning(herkenner)
+        }
+    }
+
+    /// Onderbrekingen (telefoon, Siri): true als hij begint, false als hij voorbij is. De melding komt op een andere
+    /// wachtrij binnen; het publiceren gebeurt hier nonisolated en de ontvanger krijgt alles op de hoofdwachtrij.
+    nonisolated static func onderbrekingen() -> AnyPublisher<Bool, Never> {
+        NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
+            .map { melding -> Bool in
+                guard let waarde = melding.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return false }
+                return AVAudioSession.InterruptionType(rawValue: waarde) == .began
+            }
+            .receive(on: DispatchQueue.main)
+            .eraseToAnyPublisher()
+    }
+
+    /// De microfoon of audio-route is veranderd (bijvoorbeeld AirPods erin of eruit).
+    nonisolated static func routeWissels() -> AnyPublisher<Void, Never> {
+        NotificationCenter.default.publisher(for: .AVAudioEngineConfigurationChange)
+            .map { _ in () }
+            .receive(on: DispatchQueue.main)
+            .eraseToAnyPublisher()
     }
 
     // MARK: Nonisolated hulpjes (callbacks komen van andere threads)

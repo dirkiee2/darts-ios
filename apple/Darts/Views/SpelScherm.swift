@@ -1,3 +1,5 @@
+import AVFoundation
+import Combine
 import SwiftUI
 import SwiftData
 import UIKit
@@ -10,6 +12,7 @@ struct SpelScherm: View {
     @Environment(\.dismiss) private var dismiss
 
     @Environment(\.accessibilityReduceMotion) private var minderBeweging
+    @Environment(\.scenePhase) private var fase
     @State private var vraagStop = false
     @State private var vraagPijlen = false
     @State private var meldingTekst: String?
@@ -37,6 +40,9 @@ struct SpelScherm: View {
             spraak.verdwijn()
         }
         .onChange(of: model.praat) { _, praat in spraak.zetStemPraat(praat) }
+        .onChange(of: fase) { _, nieuw in spraak.zetActief(nieuw == .active) }
+        .onReceive(Spraak.onderbrekingen()) { begint in spraak.zetOnderbroken(begint) }
+        .onReceive(Spraak.routeWissels()) { _ in spraak.herstart() }
         .onChange(of: model.bezig) { _, bezig in
             if !bezig { dismiss() }
         }
@@ -59,10 +65,11 @@ struct SpelScherm: View {
                     .accessibilityIdentifier("stop")
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button(spraak.aan ? "Spraak uit" : "Spraak aan", systemImage: spraak.aan ? "mic.fill" : "mic.slash") {
+                Button("Spraak", systemImage: spraak.aan ? "mic.fill" : "mic.slash") {
                     let nieuw = !spraak.aan
                     Task { await spraak.zetAan(nieuw) }
                 }
+                .accessibilityValue(spraak.aan ? "aan" : "uit")
                 .accessibilityIdentifier("spraak")
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -78,7 +85,7 @@ struct SpelScherm: View {
                     .accessibilityIdentifier("ongedaan")
             }
         }
-        .onChange(of: spraakGeblokkeerd(stand)) { _, dicht in
+        .onChange(of: spraakGeblokkeerd(stand), initial: true) { _, dicht in
             if dicht { spraak.pauze() } else { spraak.hervat() }
         }
         .onChange(of: vraagStop) { _, open in
@@ -177,7 +184,7 @@ struct SpelScherm: View {
     /// Een herkende opdracht gaat de beurt in, precies als de snelknop of de terugknop.
     /// Open dialogen zijn al afgevangen doordat spraak dan pauzeert.
     @MainActor private static func geefDoor(_ opdracht: SpraakOpdracht, model: SpelModel) {
-        let uitvoer = SpraakBesluit.uitvoer(opdracht, totaal: model.scoreInvoer == .totaal, perPijl: model.perPijl,
+        let uitvoer = SpraakBesluit.uitvoer(opdracht, totaal: model.scoreInvoer != .perPijl, perPijl: model.perPijl,
                                             botDenkt: model.botDenkt, vraagOpen: model.vraagPijlen != nil,
                                             kanOngedaan: model.kanOngedaan)
         switch uitvoer {
