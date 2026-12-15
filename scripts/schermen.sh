@@ -103,3 +103,8 @@ shot 3f-spel-bot light -dartsProef bot -dartsScherm spel
 shot 3f2-spel-bot-denkt light -dartsProef bot-denkt -dartsScherm spel
 shot 3f3-spel-bot-donker dark -dartsProef bot -dartsScherm spel
 shot 3f4-spel-bot-uitgooi light -dartsProef bot-uitgooi -dartsScherm spel
+shot 9k-killer light -dartsProef killer -dartsScherm killer
+shot 9k2-killer-donker dark -dartsProef killer -dartsScherm killer
+shot 9l-killer-nieuw light -dartsProef leeg -dartsScherm killer-nieuw
+shot 9m-killer-einde light -dartsProef killer-einde -dartsScherm killer
+shot 9n-killer-groot light -dartsProef killer -dartsScherm killer -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL

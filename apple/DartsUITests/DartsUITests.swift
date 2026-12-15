@@ -498,4 +498,45 @@ final class DartsUITests: XCTestCase {
         XCTAssertFalse(bot.label.contains("vorige"))
         XCTAssertFalse(app.buttons["ongedaan"].isEnabled)
     }
+
+    // MARK: Killer
+
+    /// Killer met 3 spelers: eigen dubbel maakt killer, dubbel van een ander kost een leven, ongedaan, stoppen.
+    @MainActor
+    func testKillerKort() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "leeg"]
+        app.launch()
+
+        app.buttons["tegelKiller"].tap()
+        let aantal = app.steppers["killerAantal"]
+        XCTAssertTrue(aantal.waitForExistence(timeout: 5))
+        aantal.buttons["Decrement"].tap()
+        XCTAssertTrue(app.buttons["killerStart"].isEnabled)
+        app.buttons["killerStart"].tap()
+
+        let kaart0 = app.descendants(matching: .any)["killerKaart0"]
+        let kaart1 = app.descendants(matching: .any)["killerKaart1"]
+        XCTAssertTrue(kaart0.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["killerMis"].exists)
+        XCTAssertFalse(kaart0.label.contains("killer"))
+
+        // Speler 1 raakt zijn eigen dubbel: killer.
+        kaart0.tap()
+        XCTAssertTrue(kaart0.label.contains("killer"), "Speler 1: \(kaart0.label)")
+        // Daarna de dubbel van speler 2: die verliest een leven.
+        kaart1.tap()
+        XCTAssertTrue(kaart1.label.contains("2 levens"), "Speler 2: \(kaart1.label)")
+        XCTAssertTrue(app.staticTexts["killerPijlen"].exists)
+
+        app.buttons["ongedaan"].tap()
+        XCTAssertTrue(kaart1.label.contains("3 levens"), "na ongedaan: \(kaart1.label)")
+
+        app.buttons["stop"].tap()
+        let beeindig = app.buttons["Potje beëindigen"]
+        XCTAssertTrue(beeindig.waitForExistence(timeout: 5))
+        beeindig.tap()
+        XCTAssertTrue(app.buttons["nieuwPotje"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["verderSpelen"].exists)
+    }
 }

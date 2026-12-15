@@ -16,6 +16,10 @@ struct StartScherm: View {
     @State private var startNaVenster = false
     @State private var toonSpel = false
     @State private var toonCricket = false
+    @State private var toonKiller = false
+    @State private var toonNieuwKiller = false
+    @State private var killerNaVenster = false
+    @State private var killerVolgt = false
     @State private var cricketNaVenster = false
     @State private var toonProefUitslag = false
     @State private var proefUitslagCricket = true
@@ -55,6 +59,12 @@ struct StartScherm: View {
                                     namen: cricket.instellingen.spelers, scores: stand.punten,
                                     aanBeurt: stand.aanBeurt, winnaar: stand.winnaar) { toonCricket = true }
                     }
+                    if let killer = killerModel.spel {
+                        let stand = killer.stand
+                        VerderKaart(spelvorm: "Killer",
+                                    namen: killer.instellingen.spelers, scores: stand.levens,
+                                    aanBeurt: stand.aanBeurt, winnaar: stand.winnaar) { toonKiller = true }
+                    }
                     if let t = toernooiModel.toernooi {
                         VerderToernooiKaart(toernooi: t) {
                             if t.klaar { eindToernooi = t } else { openToernooi() }
@@ -72,6 +82,8 @@ struct StartScherm: View {
                     StartTegels(tegels: [
                         StartTegel(titel: "Toernooi", symbool: "trophy",
                                    id: "tegelToernooi") { openToernooi() },
+                        StartTegel(titel: "Killer", symbool: "scope",
+                                   id: "tegelKiller") { nieuwKiller() },
                         StartTegel(titel: "Oefenen", symbool: "target",
                                    id: "tegelOefenen") { toonOefenen = true },
                         StartTegel(titel: "Statistieken", symbool: "chart.line.uptrend.xyaxis",
@@ -88,7 +100,7 @@ struct StartScherm: View {
             .toolbarVisibility(.hidden, for: .navigationBar)
             .openPotjeVraag(isPresented: $vraagOpenPotje, open: openPotje) {
                 // Het oude potje blijft bewaard tot het nieuwe echt start (Annuleer in het venster houdt het).
-                toonNieuw = true
+                if killerVolgt { toonNieuwKiller = true } else { toonNieuw = true }
             }
             .navigationDestination(for: UitslagItem.self) { UitslagBestemming(item: $0) }
             .navigationDestination(isPresented: $toonUitslagen) { UitslagenScherm() }
@@ -136,8 +148,23 @@ struct StartScherm: View {
                     cricketNaVenster = true
                 })
             }
+            .sheet(isPresented: $toonNieuwKiller, onDismiss: {
+                if killerNaVenster {
+                    killerNaVenster = false
+                    toonKiller = true
+                }
+            }) {
+                NieuwKillerScherm(voorkeuren: voorkeuren) { instellingen in
+                    OpenPotje.startKiller(instellingen, x01: model, cricket: cricketModel, killer: killerModel,
+                                          toernooi: toernooiModel, context: context)
+                    killerNaVenster = true
+                }
+            }
             .fullScreenCover(isPresented: $toonCricket) {
                 CricketScherm()
+            }
+            .fullScreenCover(isPresented: $toonKiller) {
+                KillerScherm()
             }
             .fullScreenCover(isPresented: $toonSpel, onDismiss: {
                 // Was dit de laatste wedstrijd van het toernooi? Dan meteen de eindstand.
@@ -151,6 +178,7 @@ struct StartScherm: View {
 
     private var nieuwPotje: some View {
         Button {
+            killerVolgt = false
             if openPotje != nil { vraagOpenPotje = true } else { toonNieuw = true }
         } label: {
             Label("Nieuw potje", systemImage: "plus")
@@ -187,6 +215,12 @@ struct StartScherm: View {
             voorkeuren.bewaarLaatste(i)
             toonCricket = true
         }
+    }
+
+    /// Het venster om een Killer-potje in te stellen; staat er nog een potje open, dan eerst de vraag.
+    private func nieuwKiller() {
+        killerVolgt = true
+        if openPotje != nil { vraagOpenPotje = true } else { toonNieuwKiller = true }
     }
 
     /// Het toernooi dat loopt, of het venster om er een te beginnen.
@@ -254,11 +288,13 @@ struct StartScherm: View {
         }
     }
 
-    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|cricket|nieuw|nieuw-bot|nieuw-vier|nieuw-cricket|uitslag|uitslag-cricket|uitslagen|statistieken|statistieken-cricket|toernooi|toernooinieuw|toernooieinde|oefenen|oefen-bobs27|oefen-shanghai|oefen-halveit`.
+    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|cricket|killer|killer-nieuw|nieuw|nieuw-bot|nieuw-vier|nieuw-cricket|uitslag|uitslag-cricket|uitslagen|statistieken|statistieken-cricket|toernooi|toernooinieuw|toernooieinde|oefenen|oefen-bobs27|oefen-shanghai|oefen-halveit`.
     private func opstartScherm() {
         switch UserDefaults.standard.string(forKey: "dartsScherm") {
         case "spel": toonSpel = model.spel != nil
         case "cricket": toonCricket = cricketModel.bezig
+        case "killer": toonKiller = killerModel.bezig
+        case "killer-nieuw": toonNieuwKiller = true
         case "nieuw-cricket": toonNieuw = true
         case "uitslag-cricket": toonProefUitslag = true
         case "uitslag":
@@ -338,7 +374,7 @@ private struct NogEenKeerKaart: View {
     }
 }
 
-/// Eén hervatknop met de actuele stand, ook voor Cricket.
+/// Eén hervatknop met de actuele stand, ook voor Cricket en Killer (daar zijn de scores de levens).
 private struct VerderKaart: View {
     let spelvorm: String
     let namen: [String]

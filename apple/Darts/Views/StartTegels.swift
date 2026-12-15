@@ -7,8 +7,8 @@ struct StartTegel: Identifiable {
     let actie: () -> Void
 }
 
-/// Rij van gelijke kaarten onder "Nieuw potje": symbool boven, titel eronder.
-/// Bij grote tekst passen drie naast elkaar niet meer; dan staan ze onder elkaar.
+/// Raster van gelijke kaarten onder "Nieuw potje": twee per rij, symbool boven, titel eronder.
+/// Bij grote tekst passen twee naast elkaar niet meer; dan staan ze onder elkaar.
 struct StartTegels: View {
     let tegels: [StartTegel]
     @Environment(\.dynamicTypeSize) private var tekstgrootte
@@ -27,21 +27,30 @@ struct StartTegels: View {
                 }
             }
         } else {
-            HStack(spacing: 12) {
-                ForEach(tegels) { tegel in
-                    knop(tegel) {
-                        VStack(spacing: 8) {
-                            symbool(tegel)
-                            Text(tegel.titel)
-                                .font(.subheadline.weight(.medium))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
+            VStack(spacing: 12) {
+                ForEach(rijen.indices, id: \.self) { r in
+                    HStack(spacing: 12) {
+                        ForEach(rijen[r]) { tegel in
+                            knop(tegel) {
+                                VStack(spacing: 8) {
+                                    symbool(tegel)
+                                    Text(tegel.titel)
+                                        .font(.subheadline.weight(.medium))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.8)
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
                         }
-                        .frame(maxWidth: .infinity)
                     }
                 }
             }
         }
+    }
+
+    /// De tegels in rijen van twee.
+    private var rijen: [[StartTegel]] {
+        stride(from: 0, to: tegels.count, by: 2).map { Array(tegels[$0..<min($0 + 2, tegels.count)]) }
     }
 
     private func symbool(_ tegel: StartTegel) -> some View {
