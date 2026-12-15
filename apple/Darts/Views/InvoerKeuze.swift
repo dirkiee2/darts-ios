@@ -21,11 +21,7 @@ struct InvoerKeuze: View {
     }
 
     private var knopTitel: String {
-        switch model.scoreInvoer {
-        case .totaal: return "Totaal"
-        case .perPijl: return "Per pijl"
-        case .finish: return "Bij finish"
-        }
+        model.scoreInvoer.titel
     }
 
     private var knopSymbool: String {
@@ -57,6 +53,7 @@ struct InvoerKeuze: View {
             }
             .font(.subheadline.weight(.medium))
             .foregroundStyle(Color.accentColor)
+            .opacity(model.botDenkt ? 0.4 : 1)
             .padding(.horizontal, 10)
             .frame(minHeight: 44)
             .background(Color.vlak, in: Capsule())

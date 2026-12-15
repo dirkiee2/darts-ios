@@ -61,6 +61,7 @@ final class CricketModel {
         var i = spel.instellingen
         i.beginner = (i.beginner + 1) % i.spelers.count
         zet(CricketSpel(i))
+        Voorkeuren(opslag: opslag).bewaarLaatste(i)
     }
 
     func zetStem(_ aan: Bool) {

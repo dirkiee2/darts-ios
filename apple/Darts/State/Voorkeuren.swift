@@ -7,7 +7,7 @@ enum ScoreInvoer: String, CaseIterable {
         switch self {
         case .totaal: return "Totaal"
         case .finish: return "Alleen bij finish"
-        case .perPijl: return "Elke pijl"
+        case .perPijl: return "Per pijl"
         }
     }
 }
@@ -177,6 +177,11 @@ struct Voorkeuren {
                   let i = try? JSONDecoder().decode(Instellingen.self, from: data) else { return nil }
             let n = i.spelers.count
             guard (1...4).contains(n), (0..<n).contains(i.beginner) else { return nil }
+            guard [301, 501, 701].contains(i.startScore) else { return nil }
+            guard (1...5).contains(i.legsPerSet), (1...5).contains(i.sets) else { return nil }
+            if let niveau = i.dartbot {
+                guard (1...10).contains(niveau), n == 2 else { return nil }
+            }
             return i
         }
         nonmutating set {

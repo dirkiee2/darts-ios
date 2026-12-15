@@ -11,8 +11,9 @@ struct ToernooiEindeScherm: View {
 
     var body: some View {
         let volgorde = ToernooiUitslag.van(toernooi)?.volgorde ?? toernooi.stand.map(\.speler)
+        let punten = Hoogtepunten(toernooi)
         NavigationStack {
-            inhoud(volgorde)
+            inhoud(volgorde, punten)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -23,7 +24,7 @@ struct ToernooiEindeScherm: View {
         }
     }
 
-    private func inhoud(_ volgorde: [Int]) -> some View {
+    private func inhoud(_ volgorde: [Int], _ punten: Hoogtepunten) -> some View {
         ScrollView {
             VStack(spacing: 20) {
                 Prijs(grootte: 64)
@@ -36,10 +37,10 @@ struct ToernooiEindeScherm: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 EindstandKaart(namen: toernooi.spelers, volgorde: volgorde)
-                HoogtepuntenKaart(punten: Hoogtepunten(toernooi))
+                HoogtepuntenKaart(punten: punten)
                 DeelKnop(plaatje: DeelToernooi(
                     titel: "\(winnaar(volgorde)) wint het toernooi!", onderkop: onderkop,
-                    namen: toernooi.spelers, volgorde: volgorde, punten: Hoogtepunten(toernooi)))
+                    namen: toernooi.spelers, volgorde: volgorde, punten: punten))
             }
             .padding()
         }

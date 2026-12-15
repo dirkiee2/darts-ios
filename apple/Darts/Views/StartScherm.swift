@@ -33,6 +33,7 @@ struct StartScherm: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    let vorige = vorigPotje
                     HStack {
                         Text("Darts").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                         Spacer()
@@ -58,10 +59,10 @@ struct StartScherm: View {
                             if t.klaar { eindToernooi = t } else { openToernooi() }
                         }
                     }
-                    if let vorige = vorigPotje {
+                    if let vorige {
                         NogEenKeerKaart(potje: vorige) { nogEenKeer(vorige) }
                     }
-                    if openPotje == nil && toernooiModel.toernooi == nil && vorigPotje == nil {
+                    if openPotje == nil && toernooiModel.toernooi == nil && vorige == nil {
                         nieuwPotje.buttonStyle(.borderedProminent)
                     } else {
                         nieuwPotje.buttonStyle(.bordered)
@@ -304,16 +305,19 @@ private struct NogEenKeerKaart: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            HStack {
-                Text("Vorige potje").foregroundStyle(.secondary)
-                Spacer()
-                Text(potje.spelvorm).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Vorig potje")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text(potje.spelers.joined(separator: " – "))
+                    .font(.headline)
+                    .lineLimit(2)
+                Text(potje.spelvorm)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
-            .font(.subheadline.weight(.semibold))
-            Text(potje.spelers.joined(separator: " – "))
-                .font(.headline)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
             Button(action: actie) {
                 Label("Nog een keer", systemImage: "arrow.clockwise")
                     .font(.headline)
@@ -324,7 +328,7 @@ private struct NogEenKeerKaart: View {
             }
             .buttonStyle(DrukStijl())
             .accessibilityLabel("Nog een keer")
-            .accessibilityIdentifier("nogEenKeer")
+            .accessibilityIdentifier("nogEenKeerStart")
         }
         .kaartStijl()
         .accessibilityElement(children: .contain)

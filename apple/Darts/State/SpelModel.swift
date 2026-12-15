@@ -121,7 +121,13 @@ final class SpelModel {
 
     func revanche() {
         guard let spel else { return }
-        zet(spel.revanche())
+        let nieuw = spel.revanche()
+        let gewoon = toernooiWedstrijd == nil
+        zet(nieuw)
+        // Een gewoon potje: "Nog een keer" op het beginscherm moet de beginner van deze revanche kennen.
+        if gewoon {
+            Voorkeuren(opslag: opslag).bewaarLaatste(nieuw.instellingen)
+        }
     }
 
     // MARK: Per pijl

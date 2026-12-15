@@ -94,6 +94,14 @@ final class CricketModelTests: XCTestCase {
         XCTAssertNil(model.melding)
     }
 
+    func testRevancheBewaartDeNieuweBeginnerAlsLaatste() {
+        let model = nieuw()
+        speelPotjeUit(model)
+        model.revanche()
+        XCTAssertEqual(Voorkeuren(opslag: opslag).laatsteCricket?.beginner, 1)
+        XCTAssertTrue(Voorkeuren(opslag: opslag).laatsteIsCricket)
+    }
+
     func testRevancheDeAnderBegint() {
         let model = nieuw()
         speelPotjeUit(model)

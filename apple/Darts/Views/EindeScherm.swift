@@ -14,12 +14,13 @@ struct EindeScherm: View {
     var body: some View {
         let stand = spel.stand
         let namen = spel.instellingen.spelers
+        let rijen = CijferRij.rijen(spel: spel)
         ScrollView {
             VStack(spacing: 20) {
                 Prijs()
                     .padding(.top, 24)
-                if let w = stand.winnaar {
-                    Text(spel.aantal > 1 ? "\(namen[w]) wint!" : "Uitgegooid!")
+                if stand.winnaar != nil {
+                    Text(titel(stand))
                         .font(.largeTitle.bold())
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("winnaar")
@@ -30,14 +31,11 @@ struct EindeScherm: View {
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
-                CijferKaart(namen: namen, rijen: CijferRij.rijen(spel: spel))
+                CijferKaart(namen: namen, rijen: rijen)
 
                 knoppen
                 if !toernooi {
-                    DeelKnop(plaatje: DeelX01(
-                        titel: stand.winnaar.map { spel.aantal > 1 ? "\(namen[$0]) wint!" : "Uitgegooid!" } ?? "Uitslag",
-                        stand: spel.aantal > 1 ? standTekst(stand) : nil,
-                        namen: namen, rijen: CijferRij.rijen(spel: spel)))
+                    DeelKnop(plaatje: deelPlaatje(stand, rijen))
                 }
 
                 Button(terugTekst, action: terug)
@@ -73,6 +71,17 @@ struct EindeScherm: View {
             .buttonBorderShape(.capsule)
             .controlSize(.large)
         }
+    }
+
+    private func titel(_ stand: Stand) -> String {
+        guard let w = stand.winnaar else { return "Uitslag" }
+        if spel.aantal > 1 { return "\(spel.instellingen.spelers[w]) wint!" }
+        return "Uitgegooid!"
+    }
+
+    private func deelPlaatje(_ stand: Stand, _ rijen: [CijferRij]) -> DeelPotje {
+        let onderkop: String? = spel.aantal > 1 ? standTekst(stand) : nil
+        return DeelPotje(titel: titel(stand), stand: onderkop, namen: spel.instellingen.spelers, rijen: rijen)
     }
 
     private func standTekst(_ stand: Stand) -> String {

@@ -13,28 +13,39 @@ enum DeelPlaatje {
 }
 
 /// De knop "Deel uitslag": maakt het plaatje één keer bij verschijnen en deelt het.
+/// Tot het plaatje klaar is staat er een uitgeschakelde knop van dezelfde maat.
 struct DeelKnop<Plaatje: View>: View {
     let plaatje: Plaatje
     @State private var beeld: Image?
 
     var body: some View {
-        Group {
-            if let beeld {
-                ShareLink(item: beeld, preview: SharePreview("Uitslag", image: beeld)) {
-                    Label("Deel uitslag", systemImage: "square.and.arrow.up")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-                .accessibilityLabel("Deel uitslag")
-                .accessibilityIdentifier("deelUitslag")
+        knop
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .accessibilityLabel("Deel uitslag")
+            .accessibilityIdentifier("deelUitslag")
+            .task {
+                guard beeld == nil else { return }
+                // Even wachten, zodat het scherm eerst rustig opent.
+                try? await Task.sleep(for: .milliseconds(350))
+                beeld = DeelPlaatje.maak(plaatje)
             }
+    }
+
+    @ViewBuilder private var knop: some View {
+        if let beeld {
+            ShareLink(item: beeld, preview: SharePreview("Uitslag", image: beeld)) { label }
+        } else {
+            Button {} label: { label }
+                .disabled(true)
         }
-        .task {
-            if beeld == nil { beeld = DeelPlaatje.maak(plaatje) }
-        }
+    }
+
+    private var label: some View {
+        Label("Deel uitslag", systemImage: "square.and.arrow.up")
+            .font(.headline)
+            .frame(maxWidth: .infinity)
     }
 }
 
@@ -85,24 +96,10 @@ struct DeelKader<Inhoud: View>: View {
     }
 }
 
-/// Plaatje van een X01-potje.
-struct DeelX01: View {
+/// Plaatje van een X01- of Cricket-potje.
+struct DeelPotje: View {
     let titel: String
     let stand: String?
-    let namen: [String]
-    let rijen: [CijferRij]
-
-    var body: some View {
-        DeelKader(titel: titel, onderkop: stand) {
-            CijferKaart(namen: namen, rijen: rijen)
-        }
-    }
-}
-
-/// Plaatje van een Cricket-potje.
-struct DeelCricket: View {
-    let titel: String
-    let stand: String
     let namen: [String]
     let rijen: [CijferRij]
 

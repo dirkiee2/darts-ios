@@ -68,13 +68,38 @@ final class DartsUITests: XCTestCase {
         app.launch()
         let deel = app.buttons["deelUitslag"]
         XCTAssertTrue(deel.waitForExistence(timeout: 10))
-        XCTAssertTrue(deel.isHittable)
+        // Tot het plaatje klaar is staat er een uitgeschakelde knop.
+        XCTAssertTrue(deel.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         deel.tap()
-        let weg = NSPredicate(format: "isHittable == false")
-        expectation(for: weg, evaluatedWith: deel)
-        waitForExpectations(timeout: 5)
-        let sluit = app.buttons["Sluit"].firstMatch
-        if sluit.exists { sluit.tap() } else { app.swipeDown() }
+        let lijst = app.otherElements["ActivityListView"]
+        let balk = app.navigationBars["UIActivityContentView"]
+        let verschenen = lijst.waitForExistence(timeout: 8) || balk.waitForExistence(timeout: 2)
+        XCTAssertTrue(verschenen, "het deelvenster opent")
+        let close = app.buttons["Close"]
+        let sluit = app.buttons["Sluit"]
+        if close.exists {
+            close.tap()
+        } else if sluit.exists {
+            sluit.tap()
+        } else {
+            app.swipeDown()
+        }
+        XCTAssertTrue(deel.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    }
+
+    @MainActor
+    func testNogEenKeerStartHetVolgendePotje() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "opnieuw"]
+        app.launch()
+        let kaart = app.buttons["nogEenKeerStart"]
+        XCTAssertTrue(kaart.waitForExistence(timeout: 10))
+        kaart.tap()
+        XCTAssertTrue(app.buttons["kiesInvoer"].waitForExistence(timeout: 10))
+        // De vorige keer begon Jan; nu begint Piet.
+        let piet = app.descendants(matching: .any)["kaart1"].firstMatch
+        XCTAssertTrue(piet.waitForExistence(timeout: 5))
+        XCTAssertTrue(piet.isSelected)
     }
 
     @MainActor
@@ -139,7 +164,7 @@ final class DartsUITests: XCTestCase {
         let menu = app.buttons["kiesInvoer"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 8))
         menu.tap()
-        let perPijl = app.buttons["Elke pijl"].firstMatch
+        let perPijl = app.buttons["Per pijl"].firstMatch
         XCTAssertTrue(perPijl.waitForExistence(timeout: 5))
         perPijl.tap()
         let treble = app.buttons["pijlKeer-Treble"]

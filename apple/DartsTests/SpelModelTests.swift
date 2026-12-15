@@ -409,6 +409,15 @@ final class SpelModelTests: XCTestCase {
         model.stop()
     }
 
+    func testRevancheBewaartDeNieuweBeginnerAlsLaatste() {
+        let model = SpelModel(opslag: opslag)
+        model.start(Instellingen(spelers: ["Jan", "Piet"], beginner: 0))
+        model.revanche()
+        XCTAssertEqual(Voorkeuren(opslag: opslag).laatsteX01?.beginner, 1)
+        model.revanche()
+        XCTAssertEqual(Voorkeuren(opslag: opslag).laatsteX01?.beginner, 0)
+    }
+
     func testBotGooitEenKeerPerBeurt() async {
         let model = botModel(botSpel(beginner: 1))
         await model.botTaak?.value

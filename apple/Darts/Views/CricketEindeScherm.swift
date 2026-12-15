@@ -10,12 +10,13 @@ struct CricketEindeScherm: View {
     var body: some View {
         let stand = spel.stand
         let namen = spel.instellingen.spelers
+        let tabel = rijen(stand)
         ScrollView {
             VStack(spacing: 20) {
                 Prijs()
                     .padding(.top, 24)
-                if let w = stand.winnaar {
-                    Text("\(namen[w]) wint!")
+                if stand.winnaar != nil {
+                    Text(titel(stand))
                         .font(.largeTitle.bold())
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("winnaar")
@@ -24,17 +25,24 @@ struct CricketEindeScherm: View {
                     .font(.title3)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
-                CijferKaart(namen: namen, rijen: rijen(stand))
+                CijferKaart(namen: namen, rijen: tabel)
                 knoppen
-                DeelKnop(plaatje: DeelCricket(
-                    titel: stand.winnaar.map { "\(namen[$0]) wint!" } ?? "Uitslag",
-                    stand: standTekst(stand), namen: namen, rijen: rijen(stand)))
+                DeelKnop(plaatje: deelPlaatje(stand, tabel))
                 Button("Laatste pijl terugdraaien", action: terug)
                     .font(.footnote)
             }
             .padding()
         }
         .dartsAchtergrond()
+    }
+
+    private func titel(_ stand: CricketStand) -> String {
+        guard let w = stand.winnaar else { return "Uitslag" }
+        return "\(spel.instellingen.spelers[w]) wint!"
+    }
+
+    private func deelPlaatje(_ stand: CricketStand, _ rijen: [CijferRij]) -> DeelPotje {
+        DeelPotje(titel: titel(stand), stand: standTekst(stand), namen: spel.instellingen.spelers, rijen: rijen)
     }
 
     private func rijen(_ stand: CricketStand) -> [CijferRij] {
