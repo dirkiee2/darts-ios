@@ -6,6 +6,7 @@ struct ToernooiScherm: View {
     @Environment(ToernooiModel.self) private var toernooiModel
     @Environment(SpelModel.self) private var model
     @Environment(CricketModel.self) private var cricket
+    @Environment(KillerModel.self) private var killer
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
@@ -51,7 +52,7 @@ struct ToernooiScherm: View {
         } message: { _ in
             Text("Het potje gaat weer open. Draai de laatste beurt terug en speel het opnieuw uit.")
         }
-        .openPotjeVraag(isPresented: $vraagOpen, open: OpenPotje.huidig(x01: model.spel, cricket: cricket.spel)) {
+        .openPotjeVraag(isPresented: $vraagOpen, open: openPotje) {
             if let aanvraag { voerUit(aanvraag) }
         }
         .confirmationDialog("Toernooi stoppen?", isPresented: $vraagStop, titleVisibility: .visible) {
@@ -182,12 +183,17 @@ struct ToernooiScherm: View {
         }
     }
 
+    private var openPotje: OpenPotje? {
+        OpenPotje.huidig(x01: model.spel, cricket: cricket.spel, killer: killer.spel)
+    }
+
     private func voerUit(_ a: Aanvraag) {
         switch a {
         case .start(let id, let beginner):
             Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel, context: context)
             guard let t = toernooiModel.toernooi else { return }
             cricket.stop()
+            killer.stop()
             model.start(t.instellingen(id, beginner: beginner), toernooiWedstrijd: id)
             openSpel()
         case .heropen(let id):
@@ -201,6 +207,7 @@ struct ToernooiScherm: View {
         guard let spel = toernooiModel.heropen(id) else { return }
         // De bewaarde uitslag blijft staan tot het potje opnieuw is uitgespeeld (zie SpelScherm.terugNaarToernooi).
         cricket.stop()
+        killer.stop()
         model.zet(spel, toernooiWedstrijd: id)
         openSpel()
     }

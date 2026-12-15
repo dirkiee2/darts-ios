@@ -9,6 +9,7 @@ final class AfrondenTests: XCTestCase {
     private var container: ModelContainer!
     private var x01: SpelModel!
     private var cricket: CricketModel!
+    private var killer: KillerModel!
     private var toernooi: ToernooiModel!
 
     override func setUpWithError() throws {
@@ -16,6 +17,7 @@ final class AfrondenTests: XCTestCase {
         container = try Opslag.inGeheugen()
         x01 = SpelModel(opslag: opslag, stem: nil)
         cricket = CricketModel(opslag: opslag, stem: nil)
+        killer = KillerModel(opslag: opslag, stem: nil)
         toernooi = ToernooiModel(opslag: opslag)
     }
 
@@ -39,7 +41,7 @@ final class AfrondenTests: XCTestCase {
     }
 
     private func startNieuw() {
-        OpenPotje.startX01(Instellingen(spelers: ["Kees", "Klaas"]), x01: x01, cricket: cricket,
+        OpenPotje.startX01(Instellingen(spelers: ["Kees", "Klaas"]), x01: x01, cricket: cricket, killer: killer,
                            toernooi: toernooi, context: context)
     }
 

@@ -158,6 +158,63 @@ enum Proef {
         return s
     }
 
+    /// `killer`: zes spelers midden in een potje, `killer-einde`: Klaas heeft gewonnen.
+    static func killer(_ modus: String) -> KillerSpel? {
+        switch modus {
+        case "killer": return killerMidden()
+        case "killer-einde": return killerEinde()
+        default: return nil
+        }
+    }
+
+    private static func killerInstellingen() -> KillerInstellingen {
+        KillerInstellingen(spelers: ["Jan", "Piet", "Klaas", "Kees", "Mark", "Wim"],
+                           nummers: [20, 3, 11, 7, 16, 9], levens: 3, beginner: 0)
+    }
+
+    /// Gooit de pijlen achter elkaar; `nil` is mis.
+    private static func speelKiller(_ s: inout KillerSpel, _ pijlen: [Int?]) {
+        for p in pijlen { s.gooi(p) }
+    }
+
+    /// Gooit `beurten` volle beurten mis.
+    private static func killerMis(_ s: inout KillerSpel, _ beurten: Int) {
+        for _ in 0..<(3 * beurten) { s.gooi(nil) }
+    }
+
+    /// Jan en Klaas zijn killer, Piet heeft nog 1 leven, Kees is uit; Mark is aan de beurt bij pijl 2.
+    private static func killerMidden() -> KillerSpel {
+        var s = KillerSpel(killerInstellingen())
+        speelKiller(&s, [0, nil, nil])  // Jan wordt killer
+        killerMis(&s, 1)                // Piet
+        speelKiller(&s, [2, nil, nil])  // Klaas wordt killer
+        killerMis(&s, 3)                // Kees, Mark, Wim
+        speelKiller(&s, [3, 3, 3])      // Jan maakt Kees uit
+        killerMis(&s, 1)                // Piet
+        speelKiller(&s, [1, 1, nil])    // Klaas: Piet houdt 1 leven over
+        killerMis(&s, 5)                // Mark, Wim, Jan, Piet, Klaas
+        speelKiller(&s, [nil])          // Mark gooit zijn eerste pijl
+        return s
+    }
+
+    /// Klaas wordt killer en maakt daarna de anderen één voor één uit.
+    private static func killerEinde() -> KillerSpel {
+        var s = KillerSpel(killerInstellingen())
+        killerMis(&s, 2)                // Jan, Piet
+        speelKiller(&s, [2, nil, nil])  // Klaas wordt killer
+        killerMis(&s, 5)                // Kees, Mark, Wim, Jan, Piet
+        speelKiller(&s, [0, 0, 0])      // Klaas: Jan uit
+        killerMis(&s, 4)                // Kees, Mark, Wim, Piet
+        speelKiller(&s, [1, 1, 1])      // Klaas: Piet uit
+        killerMis(&s, 3)                // Kees, Mark, Wim
+        speelKiller(&s, [3, 3, 3])      // Klaas: Kees uit
+        killerMis(&s, 2)                // Mark, Wim
+        speelKiller(&s, [4, 4, 4])      // Klaas: Mark uit
+        killerMis(&s, 1)                // Wim
+        speelKiller(&s, [5, 5, 5])      // Klaas: Wim uit, Klaas wint
+        return s
+    }
+
     /// Elke rij is één beurt van de speler die aan de beurt is; wat ontbreekt tot drie pijlen wordt niet gegooid.
     private static func speelCricket(_ s: inout CricketSpel, _ beurten: [[Dart]]) {
         for (i, beurt) in beurten.enumerated() {

@@ -5,6 +5,7 @@ import SwiftData
 struct DartsApp: App {
     @State private var model: SpelModel
     @State private var cricketModel: CricketModel
+    @State private var killerModel: KillerModel
     @State private var toernooiModel: ToernooiModel
     private let voorkeuren: Voorkeuren
     private let container: ModelContainer
@@ -42,6 +43,9 @@ struct DartsApp: App {
             let keer = UserDefaults.standard.integer(forKey: "dartsKeer")
             if (2...3).contains(keer) { cricketModel.keer = keer }
             _cricketModel = State(initialValue: cricketModel)
+            let killerModel = KillerModel(opslag: opslag)
+            killerModel.zet(Proef.killer(modus))
+            _killerModel = State(initialValue: killerModel)
             // swiftlint:disable:next force_try
             container = try! Opslag.inGeheugen()
             if modus != "leeg" {
@@ -58,6 +62,7 @@ struct DartsApp: App {
             self.voorkeuren = voorkeuren
             _model = State(initialValue: SpelModel(stem: stem))
             _cricketModel = State(initialValue: CricketModel(stem: stem))
+            _killerModel = State(initialValue: KillerModel(stem: stem))
             _toernooiModel = State(initialValue: ToernooiModel())
             container = Opslag.openMetTerugval()
         }
@@ -68,6 +73,7 @@ struct DartsApp: App {
             StartScherm(voorkeuren: voorkeuren)
                 .environment(model)
                 .environment(cricketModel)
+                .environment(killerModel)
                 .environment(toernooiModel)
                 .environment(\.locale, Opmaak.nl)
         }

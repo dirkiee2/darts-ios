@@ -4,6 +4,7 @@ import SwiftData
 struct StartScherm: View {
     @Environment(SpelModel.self) private var model
     @Environment(CricketModel.self) private var cricketModel
+    @Environment(KillerModel.self) private var killerModel
     @Environment(ToernooiModel.self) private var toernooiModel
     @Environment(\.modelContext) private var context
     @Query(StartVragen.uitslagen) private var uitslagen: [Uitslag]
@@ -124,12 +125,12 @@ struct StartScherm: View {
                 }
             }) {
                 NieuwPotjeScherm(voorkeuren: voorkeuren, start: { instellingen in
-                    OpenPotje.startX01(instellingen, x01: model, cricket: cricketModel,
+                    OpenPotje.startX01(instellingen, x01: model, cricket: cricketModel, killer: killerModel,
                                        toernooi: toernooiModel, context: context)
                     voorkeuren.bewaarLaatste(instellingen)
                     startNaVenster = true
                 }, startCricket: { instellingen in
-                    OpenPotje.startCricket(instellingen, x01: model, cricket: cricketModel,
+                    OpenPotje.startCricket(instellingen, x01: model, cricket: cricketModel, killer: killerModel,
                                            toernooi: toernooiModel, context: context)
                     voorkeuren.bewaarLaatste(instellingen)
                     cricketNaVenster = true
@@ -163,7 +164,7 @@ struct StartScherm: View {
 
     /// Het potje dat nu openstaat (X01 of Cricket), voor de vraag of dat gestopt mag worden.
     private var openPotje: OpenPotje? {
-        OpenPotje.huidig(x01: model.spel, cricket: cricketModel.spel)
+        OpenPotje.huidig(x01: model.spel, cricket: cricketModel.spel, killer: killerModel.spel)
     }
 
     /// Het vorige gewone potje, alleen als er niets openstaat (dan staat bovenaan "Nog een keer").
@@ -176,11 +177,13 @@ struct StartScherm: View {
     private func nogEenKeer(_ vorige: LaatstePotje) {
         switch vorige.volgende {
         case .x01(let i):
-            OpenPotje.startX01(i, x01: model, cricket: cricketModel, toernooi: toernooiModel, context: context)
+            OpenPotje.startX01(i, x01: model, cricket: cricketModel, killer: killerModel,
+                              toernooi: toernooiModel, context: context)
             voorkeuren.bewaarLaatste(i)
             toonSpel = true
         case .cricket(let i):
-            OpenPotje.startCricket(i, x01: model, cricket: cricketModel, toernooi: toernooiModel, context: context)
+            OpenPotje.startCricket(i, x01: model, cricket: cricketModel, killer: killerModel,
+                              toernooi: toernooiModel, context: context)
             voorkeuren.bewaarLaatste(i)
             toonCricket = true
         }
@@ -432,29 +435,46 @@ struct VerderToernooiKaart: View {
 
 /// Welk potje er openstaat, voor de vraag of dat gestopt mag worden.
 struct OpenPotje {
-    let namen: [String]
-    let cricket: Bool
+    enum Soort { case x01, cricket, killer }
 
-    /// Er staat hooguit één potje open: een nieuw potje vervangt het andere soort.
+    let namen: [String]
+    let soort: Soort
+
+    var cricket: Bool { soort == .cricket }
+
+    /// Er staat hooguit één potje open: een nieuw potje vervangt de andere soorten.
+    /// Killer komt niet in de uitslagen, dus `Afronden` hoeft er niets voor te bewaren.
     @MainActor
-    static func startX01(_ i: Instellingen, x01: SpelModel, cricket: CricketModel,
+    static func startX01(_ i: Instellingen, x01: SpelModel, cricket: CricketModel, killer: KillerModel,
                          toernooi: ToernooiModel, context: ModelContext) {
         Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context)
         cricket.stop()
+        killer.stop()
         x01.start(i)
     }
 
     @MainActor
-    static func startCricket(_ i: CricketInstellingen, x01: SpelModel, cricket: CricketModel,
+    static func startCricket(_ i: CricketInstellingen, x01: SpelModel, cricket: CricketModel, killer: KillerModel,
                              toernooi: ToernooiModel, context: ModelContext) {
         Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context)
         x01.stop()
+        killer.stop()
         cricket.start(i)
     }
 
-    static func huidig(x01: Spel?, cricket: CricketSpel?) -> OpenPotje? {
-        if let x01 { return OpenPotje(namen: x01.instellingen.spelers, cricket: false) }
-        if let cricket { return OpenPotje(namen: cricket.instellingen.spelers, cricket: true) }
+    @MainActor
+    static func startKiller(_ i: KillerInstellingen, x01: SpelModel, cricket: CricketModel, killer: KillerModel,
+                            toernooi: ToernooiModel, context: ModelContext) {
+        Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context)
+        x01.stop()
+        cricket.stop()
+        killer.start(i)
+    }
+
+    static func huidig(x01: Spel?, cricket: CricketSpel?, killer: KillerSpel?) -> OpenPotje? {
+        if let x01 { return OpenPotje(namen: x01.instellingen.spelers, soort: .x01) }
+        if let cricket { return OpenPotje(namen: cricket.instellingen.spelers, soort: .cricket) }
+        if let killer { return OpenPotje(namen: killer.instellingen.spelers, soort: .killer) }
         return nil
     }
 }
@@ -477,7 +497,11 @@ struct OpenPotjeVraag: ViewModifier {
 
     private var bericht: String {
         let tekst = "\(namen) – dat potje stoppen?"
-        return open?.cricket == true ? "Cricket met " + tekst : tekst
+        switch open?.soort {
+        case .cricket: return "Cricket met " + tekst
+        case .killer: return "Killer met " + tekst
+        default: return tekst
+        }
     }
 
     private var namen: String {

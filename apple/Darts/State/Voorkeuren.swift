@@ -152,6 +152,24 @@ struct Voorkeuren {
         nonmutating set { opslag.set(newValue, forKey: "darts.stem") }
     }
 
+    /// Aantal spelers bij Killer (2 tot 8, standaard 4).
+    var killerSpelers: Int {
+        get {
+            let w = opslag.integer(forKey: "darts.killerSpelers")
+            return (2...8).contains(w) ? w : 4
+        }
+        nonmutating set { opslag.set(min(8, max(2, newValue)), forKey: "darts.killerSpelers") }
+    }
+
+    /// Levens bij Killer (1 tot 5, standaard 3).
+    var killerLevens: Int {
+        get {
+            let w = opslag.integer(forKey: "darts.killerLevens")
+            return (1...5).contains(w) ? w : 3
+        }
+        nonmutating set { opslag.set(min(5, max(1, newValue)), forKey: "darts.killerLevens") }
+    }
+
     /// Was het laatste potje dat je startte Cricket? Dan opent Nieuw potje weer op Cricket.
     var laatsteIsCricket: Bool {
         get { opslag.bool(forKey: "darts.laatsteIsCricket") }
