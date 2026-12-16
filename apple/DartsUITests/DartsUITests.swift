@@ -84,7 +84,11 @@ final class DartsUITests: XCTestCase {
         } else {
             app.swipeDown()
         }
-        XCTAssertTrue(deel.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        // Het deelvenster sluit met een animatie; als het blijft staan, nog één keer omlaag vegen.
+        if !lijst.waitForNonExistence(timeout: 5), lijst.exists {
+            lijst.swipeDown(velocity: .fast)
+        }
+        XCTAssertTrue(deel.wait(for: \.isHittable, toEqual: true, timeout: 10))
     }
 
     @MainActor

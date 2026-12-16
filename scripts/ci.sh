@@ -66,7 +66,7 @@ while IFS=$'\t' read -r JOB_ID JOB_CONCL JOB_NAAM; do
   echo "Job '$JOB_NAAM': $JOB_CONCL"
   if [ "$JOB_CONCL" != "success" ] && [ "$JOB_CONCL" != "skipped" ]; then
     gh api "repos/$REPO/actions/jobs/$JOB_ID/logs" 2>/dev/null \
-      | grep -E 'error:|✘|failed|recorded an issue' | head -80 || true
+      | grep -E 'error:|✘|failed|recorded an issue|FOUT:' | head -80 || true
   fi
 done <<< "$JOBS"
 
