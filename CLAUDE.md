@@ -17,9 +17,9 @@ Uitbreidingen (301/701, toernooi, oefenen, Cricket, Dartbot): `docs/superpowers/
 
 ## Bouwen en testen
 Er is geen Mac. Alles bouwt bij GitHub, met Xcode 27.2 (runner-label `xcode-27`, macOS 27; de workflows kiezen `/Applications/Xcode_27.2.app`):
-- `ios.yml` bij elke push: Liquid Glass-controle, dan tegelijk op twee Macs: job `tests` (unit- en UI-tests op twee kopieën van de simulator; de UI-tests staan daarom in twee klassen, `DartsUITests` en `SpelsoortUITests`, met gedeelde hulpjes in `UITestBasis`) en job `schermen` (schermafbeeldingen, artefact *Schermafbeeldingen*; bekijk ze na elke wijziging aan de schermen).
+- `ios.yml` bij elke push: Liquid Glass-controle, dan tegelijk op twee Macs: job `tests` (unit- en UI-tests op één simulator; parallel testen op gekloonde simulators liep vast, dus niet aanzetten. De UI-tests staan in twee klassen, `DartsUITests` en `SpelsoortUITests`, met gedeelde hulpjes in `UITestBasis`) en job `schermen` (schermafbeeldingen, artefact *Schermafbeeldingen*; bekijk ze na elke wijziging aan de schermen).
 - Kern testen op Linux: `swift test` in de hoofdmap (alleen `Kern/`, zonder SwiftUI).
-- Hele CI vanaf de branch: `bash scripts/ci.sh` (start `ios.yml`, duurt ± 25 minuten — bij een haperende simulator doet de test één ronde opnieuw —, print fouten, zet de schermafbeeldingen in `shots/`).
+- Hele CI vanaf de branch: `bash scripts/ci.sh` (start `ios.yml`, duurt ± 30 minuten — bij een haperende simulator doet de test één ronde opnieuw —, print fouten, zet de schermafbeeldingen in `shots/`).
 - `naar-testflight.yml` met de hand: naar TestFlight (geheimen `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`). Buildnummer = runnummer.
 
 ## Opbouw

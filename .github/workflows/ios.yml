@@ -25,7 +25,8 @@ jobs:
       - name: Liquid Glass-controle (SwiftUI)
         run: python3 tools/liquid-glass/check_glass.py apple --target 26.0 --strict
 
-  # Tests en schermafbeeldingen lopen tegelijk op twee Macs: samen ± 25 minuten in plaats van ± 45.
+  # Tests en schermafbeeldingen lopen tegelijk op twee Macs: samen ± 30 minuten in plaats van ± 45.
+  # (Tests over twee simulators verdelen liep hier vast: de Xcode 27-simulator laat zich niet goed klonen.)
   tests:
     needs: check
     runs-on: xcode-27
@@ -66,13 +67,11 @@ jobs:
         run: |
           set -o pipefail
           # Eerst de simulator helemaal opstarten: de Xcode 27-simulator haalt anders soms de starttijd van de tests niet.
-          # De tests lopen op twee kopieën van deze simulator tegelijk (twee testklassen per keer).
           xcrun simctl boot "$SIM_UDID" || true
           xcrun simctl bootstatus "$SIM_UDID" -b
           test_ronde() {
             xcodebuild test -project apple/Darts.xcodeproj -scheme Darts \
               -destination "platform=iOS Simulator,id=$SIM_UDID" \
-              -parallel-testing-enabled YES -parallel-testing-worker-count 2 \
               -derivedDataPath build-native > test.log 2>&1
           }
           # Mislukt de hele ronde (vaak een haperende simulator), dan één keer helemaal opnieuw; alles moet dan slagen.
