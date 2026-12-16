@@ -12,6 +12,8 @@ enum KaartHoek {
 
 extension Color {
     static let goud = Color(red: 0.92, green: 0.64, blue: 0.09)
+    /// Gevulde groene knop met witte tekst: in de donkere stand dieper dan de accentkleur (contrast ≥ 4,5 : 1).
+    static let knopGroen = Color("KnopGroen")
     /// Kaart: zoals een groep in Instellingen.
     static let kaart = Color(UIColor.secondarySystemGroupedBackground)
     /// Rustig vlak binnen een kaart.
@@ -185,8 +187,8 @@ struct CijferRij: Identifiable {
             CijferRij(label: "100+", waarden: per(honderd, n, getal)),
             CijferRij(label: "140+", waarden: per(veertig, n, getal)),
             CijferRij(label: "180's", waarden: per(tachtig, n, getal)),
-            CijferRij(label: "Hoogste beurt", waarden: per(hoogste, n, getal), kortLabel: "Top beurt"),
-            CijferRij(label: "Hoogste uitgooi", waarden: per(uit, n) { $0 == 0 ? "–" : String($0) }, kortLabel: "Top uitgooi"),
+            CijferRij(label: "Hoogste beurt", waarden: per(hoogste, n, getal), kortLabel: "Hoogste beurt"),
+            CijferRij(label: "Hoogste uitgooi", waarden: per(uit, n) { $0 == 0 ? "–" : String($0) }, kortLabel: "Hoogste uit"),
             CijferRij(label: "Beste leg", waarden: per(beste, n, Opmaak.besteLeg)),
             CijferRij(label: "Uitgooi", waarden: uitgooi, kortWaarden: kort),
         ]

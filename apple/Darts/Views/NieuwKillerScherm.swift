@@ -58,6 +58,7 @@ struct NieuwKillerScherm: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Start") { begin() }
+                        .tint(Color.knopGroen)
                         .disabled(!namenGeldig)
                         .accessibilityIdentifier("killerStart")
                 }

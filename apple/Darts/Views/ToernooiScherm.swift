@@ -285,9 +285,9 @@ enum ToernooiTekst {
         switch w.fase {
         case .poule:
             let aantal = t.wedstrijden.filter { $0.fase == .poule }.count
-            return "Poulepotje \(w.id + 1) van \(aantal) · best of \(t.pouleBestOf)"
-        case .halveFinale: return "Halve finale · best of \(t.knockoutBestOf)"
-        case .finale: return "Finale · best of \(t.knockoutBestOf)"
+            return "Poulepotje \(w.id + 1) van \(aantal) · " + Spelvorm.nodigVoorBestOf(t.pouleBestOf)
+        case .halveFinale: return "Halve finale · " + Spelvorm.nodigVoorBestOf(t.knockoutBestOf)
+        case .finale: return "Finale · " + Spelvorm.nodigVoorBestOf(t.knockoutBestOf)
         }
     }
 
@@ -346,10 +346,14 @@ struct StandKaart: View {
         .minimumScaleFactor(0.7)
     }
 
+    private var doorTekst: String {
+        toernooi.naPoule == .finale ? "naar de finale" : "naar de halve finale"
+    }
+
     private var doorLijn: some View {
         HStack(spacing: 8) {
             Rectangle().fill(Color.lijn).frame(height: 1)
-            Text("door").font(.caption2.weight(.medium)).foregroundStyle(.secondary).fixedSize()
+            Text(doorTekst).font(.caption2.weight(.medium)).foregroundStyle(.secondary).fixedSize()
             Rectangle().fill(Color.lijn).frame(height: 1)
         }
     }
@@ -374,6 +378,7 @@ struct VolgendeKaart: View {
                 Text(knop).font(.headline).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color.knopGroen)
             .buttonBorderShape(.capsule)
             .controlSize(.large)
             .padding(.top, 10)
@@ -400,6 +405,7 @@ private struct KlaarKaart: View {
                 Text("Eindstand bekijken").font(.headline).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color.knopGroen)
             .buttonBorderShape(.capsule)
             .controlSize(.large)
             .accessibilityIdentifier("toernooiEindstand")

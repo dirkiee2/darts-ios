@@ -100,7 +100,7 @@ struct CricketScherm: View {
             .accessibilityIdentifier("stem")
         }
         ToolbarItem(placement: .vastRechts) {
-            Button("Ongedaan maken", systemImage: "arrow.uturn.backward") { model.ongedaan() }
+            Button("Laatste pijl terugdraaien", systemImage: "arrow.uturn.backward") { model.ongedaan() }
                 .disabled(!model.kanOngedaan)
                 .accessibilityIdentifier("ongedaan")
         }
@@ -290,7 +290,7 @@ struct CricketInvoer: View {
                 .lineLimit(1)
                 .foregroundStyle(gekozen ? Color.white : Color.primary)
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .background(gekozen ? Color.accentColor : Color.clear,
+                .background(gekozen ? Color.knopGroen : Color.clear,
                             in: RoundedRectangle(cornerRadius: KaartHoek.binnen - 2, style: .continuous))
                 .contentShape(Rectangle())
         }

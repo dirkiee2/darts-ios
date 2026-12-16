@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Na afloop: je score, je beste en, als het zo is, een nieuw record. Bewaren gebeurt pas bij
-/// "Nog een keer" of "Klaar"; met "Laatste invoer ongedaan maken" ga je terug en wordt niets bewaard.
+/// "Nog een keer" of "Klaar"; met "Laatste … terugdraaien" ga je terug en wordt niets bewaard.
 struct OefenEindeScherm: View {
     let einde: OefenEinde
     let opnieuw: () -> Void
@@ -27,13 +27,15 @@ struct OefenEindeScherm: View {
                     Text("Nog een keer").font(.headline).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Color.knopGroen)
                 .accessibilityIdentifier("nogEenKeer")
                 Button(action: klaar) {
-                    Text("Klaar").font(.headline).frame(maxWidth: .infinity)
+                    Text("Klaar").font(.headline).foregroundStyle(.primary).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
+                .tint(Color(UIColor.systemGray))
                 .accessibilityIdentifier("oefenKlaar")
-                Button("Laatste invoer ongedaan maken", action: ongedaan)
+                Button(einde.soort.terugdraaien, action: ongedaan)
                     .font(.subheadline)
                     .accessibilityIdentifier("oefenEindeOngedaan")
             }

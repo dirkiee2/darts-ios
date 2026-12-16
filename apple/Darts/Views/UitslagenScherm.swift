@@ -280,12 +280,9 @@ struct UitslagDetail: View {
     }
 
     private var spelvorm: String {
-        if uitslag.isCricket {
-            return "Cricket · \(uitslag.legsPerSet) \(uitslag.legsPerSet == 1 ? "leg" : "legs") om te winnen"
-        }
-        let start = uitslag.doubleIn ? "\(uitslag.startScore) met double-in" : "\(uitslag.startScore)"
-        if uitslag.setsNodig > 1 { return "\(start) · \(uitslag.setsNodig) sets om te winnen, \(uitslag.legsPerSet) legs per set" }
-        return "\(start) · \(uitslag.legsPerSet) legs om te winnen"
+        if uitslag.isCricket { return Spelvorm.cricket(legs: uitslag.legsPerSet) }
+        return Spelvorm.x01(startScore: uitslag.startScore, doubleIn: uitslag.doubleIn,
+                            sets: uitslag.setsNodig, legsPerSet: uitslag.legsPerSet)
     }
 }
 
@@ -358,11 +355,11 @@ struct ToernooiDetail: View {
     }
 
     private var spelvorm: String {
-        var delen = ["\(toernooi.startScore)", "poule best of \(toernooi.pouleBestOf)"]
+        var delen = ["\(toernooi.startScore)", "poule " + Spelvorm.nodigVoorBestOf(toernooi.pouleBestOf)]
         if toernooi.naPoule == NaPoule.finale.rawValue {
-            delen.append("finale best of \(toernooi.knockoutBestOf)")
+            delen.append("finale " + Spelvorm.nodigVoorBestOf(toernooi.knockoutBestOf))
         } else if toernooi.naPoule == NaPoule.halveFinales.rawValue {
-            delen.append("halve finales en finale best of \(toernooi.knockoutBestOf)")
+            delen.append("halve finales en finale " + Spelvorm.nodigVoorBestOf(toernooi.knockoutBestOf))
         }
         return delen.joined(separator: " · ")
     }

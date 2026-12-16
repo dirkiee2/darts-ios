@@ -74,7 +74,7 @@ struct StartScherm: View {
                         NogEenKeerKaart(potje: vorige) { nogEenKeer(vorige) }
                     }
                     if openPotje == nil && toernooiModel.toernooi == nil && vorige == nil {
-                        nieuwPotje.buttonStyle(.borderedProminent)
+                        nieuwPotje.buttonStyle(.borderedProminent).tint(Color.knopGroen)
                     } else {
                         nieuwPotje.buttonStyle(.bordered)
                     }
@@ -370,8 +370,8 @@ private struct NogEenKeerKaart: View {
                 Label("Nog een keer", systemImage: "arrow.clockwise")
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 48)
-                    .foregroundStyle(Color(UIColor.systemBackground))
-                    .background(Color.accentColor, in: Capsule())
+                    .foregroundStyle(Color.white)
+                    .background(Color.knopGroen, in: Capsule())
                     .contentShape(Capsule())
             }
             .buttonStyle(DrukStijl())
@@ -410,8 +410,8 @@ private struct VerderKaart: View {
                       systemImage: winnaar == nil ? "play.fill" : "trophy.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 48)
-                    .foregroundStyle(Color(UIColor.systemBackground))
-                    .background(Color.accentColor, in: Capsule())
+                    .foregroundStyle(Color.white)
+                    .background(Color.knopGroen, in: Capsule())
             }
             .kaartStijl()
             .contentShape(Rectangle())
@@ -472,15 +472,22 @@ struct VerderToernooiKaart: View {
 
     var body: some View {
         Button(action: actie) {
-            HStack(spacing: 12) {
-                Image(systemName: "trophy").font(.title2).foregroundStyle(Color.accentColor)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Toernooi verder spelen").font(.headline)
-                    Text(ondertitel).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                    Text(voortgang).font(.footnote).foregroundStyle(.secondary)
+            VStack(spacing: 14) {
+                HStack(spacing: 12) {
+                    Image(systemName: "trophy").font(.title2).foregroundStyle(Color.accentColor)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Toernooi verder spelen").font(.headline)
+                        Text(ondertitel).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        Text(voortgang).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
                 }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                Label(toernooi.klaar ? "Bekijk uitslag" : "Verder spelen",
+                      systemImage: toernooi.klaar ? "trophy.fill" : "play.fill")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .foregroundStyle(Color.white)
+                    .background(Color.knopGroen, in: Capsule())
             }
             .kaartStijl()
             .contentShape(Rectangle())

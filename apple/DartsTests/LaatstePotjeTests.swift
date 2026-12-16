@@ -84,7 +84,7 @@ final class LaatstePotjeTests: XCTestCase {
         v.bewaarLaatste(goed)
         XCTAssertEqual(v.laatsteCricket, goed)
         XCTAssertEqual(v.laatstePotje, .cricket(goed))
-        XCTAssertEqual(LaatstePotje.cricket(goed).spelvorm, "Cricket · best of 3 legs · Dartbot niveau 7")
+        XCTAssertEqual(LaatstePotje.cricket(goed).spelvorm, "Cricket · eerst tot 2 legs · Dartbot niveau 7")
         let slecht = [CricketInstellingen(spelers: ["Jan", "Dartbot"], dartbot: 11),
                       CricketInstellingen(spelers: ["Jan", "Dartbot"], dartbot: 0),
                       CricketInstellingen(spelers: ["Jan", "Piet", "Dartbot"], dartbot: 5)]
@@ -96,11 +96,11 @@ final class LaatstePotjeTests: XCTestCase {
 
     func testSpelvorm() {
         XCTAssertEqual(LaatstePotje.x01(Instellingen(spelers: ["Jan", "Piet"], legsPerSet: 2)).spelvorm,
-                       "501 · best of 3 legs")
+                       "501 · eerst tot 2 legs")
         XCTAssertEqual(LaatstePotje.x01(Instellingen(spelers: ["Jan", "Piet"], legsPerSet: 1, startScore: 301,
-                                                     doubleIn: true)).spelvorm, "301 double-in")
+                                                     doubleIn: true)).spelvorm, "301 double-in · eerst tot 1 leg")
         XCTAssertEqual(LaatstePotje.x01(Instellingen(spelers: ["Jan", "Piet"], legsPerSet: 3, sets: 3)).spelvorm,
-                       "501 · 3 sets")
-        XCTAssertEqual(LaatstePotje.cricket(CricketInstellingen(spelers: ["Jan", "Piet"])).spelvorm, "Cricket")
+                       "501 · eerst tot 3 sets · 3 legs per set")
+        XCTAssertEqual(LaatstePotje.cricket(CricketInstellingen(spelers: ["Jan", "Piet"])).spelvorm, "Cricket · eerst tot 3 legs")
     }
 }

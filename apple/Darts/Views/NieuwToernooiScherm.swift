@@ -47,6 +47,7 @@ struct NieuwToernooiScherm: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Start") { begin() }
+                        .tint(Color.knopGroen)
                         .disabled(!geldig)
                         .accessibilityIdentifier("toernooiStart")
                 }

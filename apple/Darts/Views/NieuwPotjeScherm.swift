@@ -130,6 +130,7 @@ struct NieuwPotjeScherm: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Start") { begin() }
+                        .tint(Color.knopGroen)
                         .accessibilityIdentifier("start")
                 }
             }
@@ -182,7 +183,8 @@ struct NieuwPotjeScherm: View {
                 Text("Tegenstander")
             } footer: {
                 Text(bot
-                     ? "Hoe hoger het niveau, hoe beter Dartbot gooit."
+                     ? (cricket ? "Hoe hoger het niveau, hoe beter Dartbot gooit. Marks zijn per ronde van drie pijlen."
+                                : "Hoe hoger het niveau, hoe beter Dartbot gooit.")
                      : "Wil je tegen de computer spelen? Kies dan Dartbot.")
             }
         }
@@ -192,6 +194,8 @@ struct NieuwPotjeScherm: View {
         Stepper(value: $niveau, in: 1...10) {
             Text(niveauTekst)
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .accessibilityIdentifier("botNiveau")
     }
@@ -199,9 +203,9 @@ struct NieuwPotjeScherm: View {
     /// X01: het gemiddelde per beurt van drie pijlen; Cricket: de marks per ronde.
     private var niveauTekst: String {
         if cricket {
-            return "Niveau \(niveau) · ± \(Opmaak.decimaal(CricketBot.verwachtMarks(niveau))) marks per ronde"
+            return "Niveau \(niveau) · ±\(Opmaak.decimaal(CricketBot.verwachtMarks(niveau)))\u{00A0}marks"
         }
-        return "Niveau \(niveau) · gem. ±\(Dartbot.verwachtGemiddelde(niveau))"
+        return "Niveau \(niveau) · gem.\u{00A0}±\(Dartbot.verwachtGemiddelde(niveau))"
     }
 
     @ViewBuilder private var x01Potje: some View {

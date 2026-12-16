@@ -72,9 +72,9 @@ struct PijlInvoer: View {
         } label: {
             Text(naam)
                 .font(.headline).lineLimit(1).minimumScaleFactor(0.7)
-                .foregroundStyle(gekozen ? Color(UIColor.systemBackground) : Color.primary)
+                .foregroundStyle(gekozen ? Color.white : Color.primary)
                 .frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44)
-                .background(gekozen ? Color.accentColor : Color.clear,
+                .background(gekozen ? Color.knopGroen : Color.clear,
                             in: RoundedRectangle(cornerRadius: KaartHoek.binnen))
                 .contentShape(Rectangle())
         }

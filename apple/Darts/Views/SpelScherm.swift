@@ -670,9 +670,9 @@ struct Cijferblok: View {
                     Text(okLabel)
                         .font(.system(size: okLabel == "OK" ? 26 : 20, weight: .bold, design: .rounded))
                         .lineLimit(1).minimumScaleFactor(0.75)
-                        .foregroundStyle(okNeutraal ? Color.primary : Color(UIColor.systemBackground))
+                        .foregroundStyle(okNeutraal ? Color.primary : Color.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(okNeutraal ? Color.kaart : Color.accentColor,
+                        .background(okNeutraal ? Color.kaart : Color.knopGroen,
                                     in: RoundedRectangle(cornerRadius: KaartHoek.binnen, style: .continuous))
                 }
                 .buttonStyle(DrukStijl())

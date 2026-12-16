@@ -102,9 +102,10 @@ shot 8f-rondklok light -dartsProef twee -dartsScherm oefen-klok
 shot 8f2-rondklok-donker dark -dartsProef twee -dartsScherm oefen-klok
 shot 8g-uitgooi light -dartsProef twee -dartsScherm oefen-uitgooi
 shot 8g2-uitgooi-donker dark -dartsProef twee -dartsScherm oefen-uitgooi
-shot 8h-oefen-einde-record light -dartsProef twee -dartsScherm oefen-einde
-shot 8h2-oefen-einde-record-donker dark -dartsProef twee -dartsScherm oefen-einde
-shot 8i-oefen-einde-eerste light -dartsProef twee -dartsScherm oefen-eerste
+# Het resultaatvenster komt pas na het opstarten van de oefening: extra wachttijd.
+SLAAP=9 shot 8h-oefen-einde-record light -dartsProef twee -dartsScherm oefen-einde
+SLAAP=9 shot 8h2-oefen-einde-record-donker dark -dartsProef twee -dartsScherm oefen-einde
+SLAAP=9 shot 8i-oefen-einde-eerste light -dartsProef twee -dartsScherm oefen-eerste
 shot 6e-statistieken-oefenen light -dartsProef twee -dartsScherm statistieken-oefenen
 shot 1c-start-toernooi light -dartsProef toernooi
 shot 9-cricket light -dartsProef cricket -dartsScherm cricket

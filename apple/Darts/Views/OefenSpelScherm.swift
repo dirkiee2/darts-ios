@@ -71,7 +71,7 @@ struct OefenSpelScherm: View {
             .accessibilityIdentifier("stem")
         }
         ToolbarItem(placement: .vastRechts) {
-            Button("Ongedaan maken", systemImage: "arrow.uturn.backward") { model.ongedaan() }
+            Button(model.soort.terugdraaien, systemImage: "arrow.uturn.backward") { model.ongedaan() }
                 .disabled(model.spel.aantalInvoeren == 0)
                 .accessibilityIdentifier("ongedaan")
         }
@@ -167,7 +167,8 @@ struct OefenSpelScherm: View {
                     .accessibilityIdentifier("invoer")
             }
             .padding(.horizontal, 4)
-            Cijferblok(okLabel: model.invoer.isEmpty ? "0" : "OK",
+            Cijferblok(okLabel: model.invoer.isEmpty ? "0 punten" : "OK",
+                       okNeutraal: model.invoer.isEmpty,
                        tik: { model.tik($0) }, wis: { model.wis() }, ok: { model.bevestig() })
         }
         .sensoryFeedback(.selection, trigger: model.invoer)
@@ -297,7 +298,7 @@ private struct OefenKnop: View {
                 .minimumScaleFactor(0.6)
                 .foregroundStyle(data.opvallend ? Color.white : Color.primary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(data.opvallend ? Color.accentColor : Color.kaart,
+                .background(data.opvallend ? Color.knopGroen : Color.kaart,
                             in: RoundedRectangle(cornerRadius: KaartHoek.binnen, style: .continuous))
         }
         .buttonStyle(DrukStijl())

@@ -15,6 +15,17 @@ enum OefenSoort: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Eén korte zin voor in de lijst; de volledige uitleg staat achter de i-knop.
+    var kortUitleg: String {
+        switch self {
+        case .bobs27: return "Dubbel 1 t/m 20 en bull, start op 27"
+        case .rondDeKlok: return "1 t/m 20 en bull, zo min mogelijk pijlen"
+        case .uitgooi: return "Tien keer een rest uitgooien met drie pijlen"
+        case .shanghai: return "Zeven rondes, drie pijlen op één getal"
+        case .halveIt: return "Zeven doelen; mis je er één, dan halveert je score"
+        }
+    }
+
     var uitleg: String {
         switch self {
         case .bobs27:
@@ -31,6 +42,15 @@ enum OefenSoort: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 
     var hogerIsBeter: Bool { self != .rondDeKlok }
+
+    /// Wat "terugdraaien" bij dit spel haalt weg: een pijl, een ronde of een beurt.
+    var terugdraaien: String {
+        switch self {
+        case .rondDeKlok, .shanghai: return "Laatste pijl terugdraaien"
+        case .bobs27, .halveIt: return "Laatste ronde terugdraaien"
+        case .uitgooi: return "Laatste beurt terugdraaien"
+        }
+    }
 }
 
 protocol Oefening: Codable, Equatable, Sendable {

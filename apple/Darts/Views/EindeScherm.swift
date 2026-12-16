@@ -15,10 +15,24 @@ struct EindeScherm: View {
         let stand = spel.stand
         let namen = spel.instellingen.spelers
         let rijen = CijferRij.rijen(spel: spel)
+        NavigationStack {
+            inhoud(stand, namen, rijen)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if !toernooi {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            DeelKnop(plaatje: deelPlaatje(stand, rijen))
+                        }
+                    }
+                }
+        }
+    }
+
+    private func inhoud(_ stand: Stand, _ namen: [String], _ rijen: [CijferRij]) -> some View {
         ScrollView {
-            VStack(spacing: 20) {
+            VStack(spacing: 16) {
                 Prijs()
-                    .padding(.top, 24)
+                    .padding(.top, 4)
                 if stand.winnaar != nil {
                     Text(titel(stand))
                         .font(.largeTitle.bold())
@@ -31,12 +45,13 @@ struct EindeScherm: View {
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
+                Text(spelvormTekst)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("eindeSpelvorm")
                 CijferKaart(namen: namen, rijen: rijen)
 
                 knoppen
-                if !toernooi {
-                    DeelKnop(plaatje: deelPlaatje(stand, rijen))
-                }
 
                 Button(terugTekst, action: terug)
                     .font(.footnote)
@@ -52,6 +67,7 @@ struct EindeScherm: View {
                 Text("Terug naar het toernooi").font(.headline).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color.knopGroen)
             .buttonBorderShape(.capsule)
             .controlSize(.large)
             .accessibilityIdentifier("terugNaarToernooi")
@@ -61,6 +77,7 @@ struct EindeScherm: View {
                     Text("Revanche").font(.headline).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Color.knopGroen)
                 .accessibilityIdentifier("revanche")
                 Button(action: klaar) {
                     Text("Klaar").font(.headline).frame(maxWidth: .infinity)
@@ -71,6 +88,11 @@ struct EindeScherm: View {
             .buttonBorderShape(.capsule)
             .controlSize(.large)
         }
+    }
+
+    private var spelvormTekst: String {
+        let i = spel.instellingen
+        return Spelvorm.x01(startScore: i.startScore, doubleIn: i.doubleIn, sets: i.sets, legsPerSet: i.legsPerSet)
     }
 
     private func titel(_ stand: Stand) -> String {

@@ -39,20 +39,15 @@ enum LaatstePotje: Equatable {
         }
     }
 
-    /// Bovenregel van de kaart, bijvoorbeeld "501 double-in · best of 3 legs".
+    /// Bovenregel van de kaart, bijvoorbeeld "501 double-in · eerst tot 3 legs".
     var spelvorm: String {
         switch self {
         case .x01(let i):
-            var tekst = "\(i.startScore)" + (i.doubleIn ? " double-in" : "")
-            if i.sets > 1 {
-                tekst += " · \(i.sets) sets"
-            } else if i.legsPerSet > 1 {
-                tekst += " · best of \(2 * i.legsPerSet - 1) legs"
-            }
+            var tekst = Spelvorm.x01(startScore: i.startScore, doubleIn: i.doubleIn, sets: i.sets, legsPerSet: i.legsPerSet)
             if let niveau = i.dartbot { tekst += " · Dartbot niveau \(niveau)" }
             return tekst
         case .cricket(let i):
-            var tekst = i.legs > 1 ? "Cricket · best of \(2 * i.legs - 1) legs" : "Cricket"
+            var tekst = Spelvorm.cricket(legs: i.legs)
             if let niveau = i.dartbot { tekst += " · Dartbot niveau \(niveau)" }
             return tekst
         }

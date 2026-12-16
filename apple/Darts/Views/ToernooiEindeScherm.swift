@@ -20,6 +20,11 @@ struct ToernooiEindeScherm: View {
                         Button("Terug naar het toernooi", action: terug)
                             .accessibilityIdentifier("toernooiTerug")
                     }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        DeelKnop(plaatje: DeelToernooi(
+                            titel: "\(winnaar(volgorde)) wint het toernooi!", onderkop: onderkop,
+                            namen: toernooi.spelers, volgorde: volgorde, punten: punten))
+                    }
                 }
         }
     }
@@ -38,23 +43,20 @@ struct ToernooiEindeScherm: View {
                     .foregroundStyle(.secondary)
                 EindstandKaart(namen: toernooi.spelers, volgorde: volgorde)
                 HoogtepuntenKaart(punten: punten)
-                DeelKnop(plaatje: DeelToernooi(
-                    titel: "\(winnaar(volgorde)) wint het toernooi!", onderkop: onderkop,
-                    namen: toernooi.spelers, volgorde: volgorde, punten: punten))
             }
             .padding()
         }
         .dartsAchtergrond()
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaBar(edge: .bottom) {
             Button(action: klaar) {
                 Text("Klaar").font(.headline).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color.knopGroen)
             .buttonBorderShape(.capsule)
             .controlSize(.large)
             .padding(.horizontal)
             .padding(.vertical, 8)
-            .background(Color(UIColor.systemGroupedBackground))
             .accessibilityIdentifier("toernooiKlaar")
         }
         .onAppear { getoond = true }

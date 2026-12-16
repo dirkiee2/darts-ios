@@ -84,7 +84,7 @@ struct KillerScherm: View {
             .accessibilityIdentifier("stem")
         }
         ToolbarItem(placement: .vastRechts) {
-            Button("Ongedaan maken", systemImage: "arrow.uturn.backward") { model.ongedaan() }
+            Button("Laatste pijl terugdraaien", systemImage: "arrow.uturn.backward") { model.ongedaan() }
                 .disabled(spel.pijlen.isEmpty)
                 .accessibilityIdentifier("ongedaan")
         }

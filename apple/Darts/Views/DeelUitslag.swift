@@ -12,17 +12,14 @@ enum DeelPlaatje {
     }
 }
 
-/// De knop "Deel uitslag": maakt het plaatje één keer bij verschijnen en deelt het.
-/// Tot het plaatje klaar is staat er een uitgeschakelde knop van dezelfde maat.
+/// De deelknop "Deel uitslag": een deel-icoon voor in de werkbalk van een eindscherm. Het plaatje wordt één keer
+/// gemaakt bij verschijnen; tot het klaar is staat er een uitgeschakelde knop.
 struct DeelKnop<Plaatje: View>: View {
     let plaatje: Plaatje
     @State private var beeld: Image?
 
     var body: some View {
         knop
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .controlSize(.large)
             .accessibilityLabel("Deel uitslag")
             .accessibilityIdentifier("deelUitslag")
             .task {
@@ -44,8 +41,7 @@ struct DeelKnop<Plaatje: View>: View {
 
     private var label: some View {
         Label("Deel uitslag", systemImage: "square.and.arrow.up")
-            .font(.headline)
-            .frame(maxWidth: .infinity)
+            .labelStyle(.iconOnly)
     }
 }
 

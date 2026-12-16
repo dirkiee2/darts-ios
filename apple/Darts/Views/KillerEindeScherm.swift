@@ -11,17 +11,32 @@ struct KillerEindeScherm: View {
         let stand = spel.stand
         let namen = spel.instellingen.spelers
         let volgorde = stand.eindvolgorde
+        NavigationStack {
+            inhoud(stand, namen, volgorde)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        DeelKnop(plaatje: DeelKiller(titel: titel(stand), onderkop: onderkop, namen: namen, volgorde: volgorde))
+                    }
+                }
+        }
+    }
+
+    private func inhoud(_ stand: KillerStand, _ namen: [String], _ volgorde: [Int]) -> some View {
         ScrollView {
-            VStack(spacing: 20) {
+            VStack(spacing: 16) {
                 Prijs()
-                    .padding(.top, 24)
+                    .padding(.top, 4)
                 Text(titel(stand))
                     .font(.largeTitle.bold())
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("winnaar")
+                Text(onderkop)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("eindeSpelvorm")
                 EindstandKaart(namen: namen, volgorde: volgorde, id: "killerEindstandKaart")
                 knoppen
-                DeelKnop(plaatje: DeelKiller(titel: titel(stand), onderkop: onderkop, namen: namen, volgorde: volgorde))
                 Button("Laatste pijl terugdraaien", action: terug)
                     .font(.footnote)
                     .accessibilityIdentifier("terug")
@@ -46,6 +61,7 @@ struct KillerEindeScherm: View {
                 Text("Revanche").font(.headline).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color.knopGroen)
             .accessibilityIdentifier("revanche")
             Button(action: klaar) {
                 Text("Klaar").font(.headline).frame(maxWidth: .infinity)
