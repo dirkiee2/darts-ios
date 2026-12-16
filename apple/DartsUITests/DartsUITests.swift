@@ -1,14 +1,19 @@
 import XCTest
 
-final class DartsUITests: XCTestCase {
+/// Gedeelde opzet en hulpjes. De tests staan in twee klassen, zodat ze bij GitHub op twee simulators tegelijk lopen.
+class UITestBasis: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
     }
 
-    private func toets(_ app: XCUIApplication, _ score: String) {
+    func toets(_ app: XCUIApplication, _ score: String) {
         for c in score { app.buttons["toets\(c)"].tap() }
         app.buttons["toetsOK"].tap()
     }
+}
+
+/// X01, uitslagen en statistieken.
+final class DartsUITests: UITestBasis {
 
     /// Een heel potje: nieuw potje (2 spelers, 1 leg), 180-180-141 uit, winnaar in beeld, klaar → uitslag op het beginscherm.
     @MainActor
@@ -232,6 +237,10 @@ final class DartsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["verderSpelen"].waitForExistence(timeout: 5))
     }
 
+}
+
+/// Toernooi, oefenen, Cricket, Dartbot en Killer.
+final class SpelsoortUITests: UITestBasis {
     // MARK: Toernooi
 
     /// Typt een naam in een leeg tekstveld van het venster "Nieuw toernooi".

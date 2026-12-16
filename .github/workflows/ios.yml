@@ -25,10 +25,11 @@ jobs:
       - name: Liquid Glass-controle (SwiftUI)
         run: python3 tools/liquid-glass/check_glass.py apple --target 26.0 --strict
 
-  native:
+  # Tests en schermafbeeldingen lopen tegelijk op twee Macs: samen ± 25 minuten in plaats van ± 45.
+  tests:
     needs: check
     runs-on: xcode-27
-    timeout-minutes: 110
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Privacy-manifest controleren
@@ -39,18 +40,6 @@ jobs:
           xcodebuild -version
           brew install xcodegen
           cd apple && xcodegen generate
-      - name: App-icoon controleren (Icon Composer)
-        run: |
-          mkdir -p shots
-          ICTOOL="$(dirname "$(xcode-select -p)")/Applications/Icon Composer.app/Contents/Executables/ictool"
-          if [ -x "$ICTOOL" ]; then
-            "$ICTOOL" --version || true
-            for mode in Default Dark ClearLight TintedDark; do
-              "$ICTOOL" apple/Darts/AppIcon.icon \
-                --export-image --output-file "shots/0-icoon-${mode}.png" \
-                --platform iOS --rendition "$mode" --width 512 --height 512 --scale 2
-            done
-          fi
       - name: Simulator kiezen
         run: |
           SIM_UDID=$(xcrun simctl list devices available -j | python3 -c '
@@ -77,11 +66,13 @@ jobs:
         run: |
           set -o pipefail
           # Eerst de simulator helemaal opstarten: de Xcode 27-simulator haalt anders soms de starttijd van de tests niet.
+          # De tests lopen op twee kopieën van deze simulator tegelijk (twee testklassen per keer).
           xcrun simctl boot "$SIM_UDID" || true
           xcrun simctl bootstatus "$SIM_UDID" -b
           test_ronde() {
             xcodebuild test -project apple/Darts.xcodeproj -scheme Darts \
               -destination "platform=iOS Simulator,id=$SIM_UDID" \
+              -parallel-testing-enabled YES -parallel-testing-worker-count 2 \
               -derivedDataPath build-native > test.log 2>&1
           }
           # Mislukt de hele ronde (vaak een haperende simulator), dan één keer helemaal opnieuw; alles moet dan slagen.
@@ -101,9 +92,32 @@ jobs:
               exit 1
             }
           grep -E "✔|✘|Test run|Executed|passed|failed" test.log | tail -n 40
+
+  schermen:
+    needs: check
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode 27.2 kiezen & XcodeGen
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcodebuild -version
+          brew install xcodegen
+          cd apple && xcodegen generate
+      - name: App-icoon controleren (Icon Composer)
+        run: |
+          mkdir -p shots
+          ICTOOL="$(dirname "$(xcode-select -p)")/Applications/Icon Composer.app/Contents/Executables/ictool"
+          if [ -x "$ICTOOL" ]; then
+            "$ICTOOL" --version || true
+            for mode in Default Dark ClearLight TintedDark; do
+              "$ICTOOL" apple/Darts/AppIcon.icon \
+                --export-image --output-file "shots/0-icoon-${mode}.png" \
+                --platform iOS --rendition "$mode" --width 512 --height 512 --scale 2
+            done
+          fi
       - name: App bouwen voor de simulator
-        # Ook als een test faalt: dan zijn de schermafbeeldingen er toch om te bekijken.
-        if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           xcodebuild build -project apple/Darts.xcodeproj -scheme Darts \
@@ -116,7 +130,6 @@ jobs:
           echo "Gecompileerd app-icoon: $ICON_NAME"
           test "$ICON_NAME" = "AppIcon"
       - name: Schermafbeeldingen (licht & donker)
-        if: ${{ !cancelled() }}
         run: bash scripts/schermen.sh build-native/Build/Products/Release-iphonesimulator/Darts.app shots
       - uses: actions/upload-artifact@v4
         if: always()
