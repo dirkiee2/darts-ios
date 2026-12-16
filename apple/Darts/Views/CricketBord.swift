@@ -161,6 +161,8 @@ struct CricketKop: View {
                     .font(compact ? .subheadline.weight(.semibold) : .headline)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                    // Alleen krimpen als de naam te breed is, niet omdat het bord in de hoogte krap zit.
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Text("\(punten)")
                 .font(.system(size: compact ? 34 : 46, weight: .bold, design: .rounded))

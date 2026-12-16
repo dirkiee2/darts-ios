@@ -30,10 +30,9 @@ struct OefenEindeScherm: View {
                 .tint(Color.knopGroen)
                 .accessibilityIdentifier("nogEenKeer")
                 Button(action: klaar) {
-                    Text("Klaar").font(.headline).foregroundStyle(.primary).frame(maxWidth: .infinity)
+                    Text("Klaar").font(.headline).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
-                .tint(Color(UIColor.systemGray))
                 .accessibilityIdentifier("oefenKlaar")
                 Button(einde.soort.terugdraaien, action: ongedaan)
                     .font(.subheadline)

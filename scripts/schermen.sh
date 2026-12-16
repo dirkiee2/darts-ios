@@ -71,8 +71,8 @@ shot 3g-spel-vier-groot light -dartsProef vier -dartsScherm spel -UIPreferredCon
 shot 3h-spel-doublein light -dartsProef doublein -dartsScherm spel
 shot 3h2-spel-doublein-donker dark -dartsProef doublein -dartsScherm spel
 shot 3c-spel-alleen light -dartsProef een -dartsScherm spel
-shot 4-einde light -dartsProef einde -dartsScherm spel
-shot 4b-einde-donker dark -dartsProef einde -dartsScherm spel
+SLAAP=9 shot 4-einde light -dartsProef einde -dartsScherm spel
+SLAAP=9 shot 4b-einde-donker dark -dartsProef einde -dartsScherm spel
 shot 4c-einde-vier light -dartsProef eindevier -dartsScherm spel
 shot 4d-einde-vier-groot light -dartsProef eindevier -dartsScherm spel -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
 shot 5-uitslagen light -dartsProef twee -dartsScherm uitslagen
