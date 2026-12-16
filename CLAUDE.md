@@ -53,4 +53,4 @@ Alles onder `apple/Darts/`. Bewaard op het toestel: `darts.lopend` (X01), `darts
 | `Views/Ios27.swift` | Kleine iOS 27-verfijningen, op iOS 26 gewoon uit: `zonderStatusbalk()` (geen klok op de vier schermvullende spelschermen), `.vastRechts` (vaste plek voor de knop ongedaan) en `zachtInvloeien()` (eindschermen als blad). Alles achter `if #available(iOS 27.0, *)`. |
 
 Swift-compiler bij GitHub: houd uitdrukkingen klein, anders "unable to type-check".
-Icoon opnieuw maken: `python3 scripts/maak-icoon.py apple/Darts/Assets.xcassets/AppIcon.appiconset/AppIcon.png`.
+Icoon opnieuw maken: `python3 scripts/maak-icoon.py apple/Darts/AppIcon.icon`.
