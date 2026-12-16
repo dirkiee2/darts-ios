@@ -40,16 +40,16 @@ if [ "$RUN_SHA" != "$LOKAAL" ]; then
   exit 1
 fi
 
-# Wacht tot de run klaar is (max. 70 minuten).
+# Wacht tot de run klaar is (max. 120 minuten).
 STATUS=""
-for _ in $(seq 1 140); do
+for _ in $(seq 1 240); do
   STATUS="$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .status || true)"
   [ "$STATUS" = "completed" ] && break
   echo "  status: ${STATUS:-onbekend}"
   sleep 30
 done
 if [ "$STATUS" != "completed" ]; then
-  echo "Run is na 70 minuten nog niet klaar." >&2
+  echo "Run is na 120 minuten nog niet klaar." >&2
   exit 1
 fi
 CONCLUSIE=""
