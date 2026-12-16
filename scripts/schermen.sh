@@ -130,3 +130,6 @@ shot 9k2-killer-donker dark -dartsProef killer -dartsScherm killer
 shot 9l-killer-nieuw light -dartsProef leeg -dartsScherm killer-nieuw
 shot 9m-killer-einde light -dartsProef killer-einde -dartsScherm killer
 shot 9n-killer-groot light -dartsProef killer -dartsScherm killer -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
+shot 9o-cricket-bot light -dartsProef cricket-bot -dartsScherm cricket
+shot 9o2-cricket-bot-donker dark -dartsProef cricket-bot -dartsScherm cricket
+shot 9p-nieuw-cricket-bot light -dartsProef leeg -dartsScherm nieuw-cricket-bot

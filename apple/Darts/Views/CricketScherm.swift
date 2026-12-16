@@ -22,8 +22,14 @@ struct CricketScherm: View {
         }
         .zonderStatusbalk()
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            model.hervatBot()
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            model.pauzeBot()
+        }
         .onChange(of: model.bezig) { _, bezig in
             if !bezig { dismiss() }
         }
@@ -35,9 +41,13 @@ struct CricketScherm: View {
             CricketBord(spel: spel, stand: stand)
                 .frame(maxHeight: .infinity)
             CricketPijlRegel(naam: spel.instellingen.spelers[stand.aanBeurt],
-                             pijl: min(stand.pijlInBeurt + 1, 3), pijlen: stand.laatsteBeurt)
+                             pijl: min(stand.pijlInBeurt + 1, 3), pijlen: stand.laatsteBeurt,
+                             botDenkt: model.botDenkt)
             CricketInvoer(keer: model.keer, kiesKeer: { model.keer = $0 }, gooi: { model.gooi($0) })
+                .disabled(model.botDenkt)
+                .opacity(model.botDenkt ? 0.4 : 1)
         }
+        .animation(.easeOut(duration: 0.2), value: model.botDenkt)
         .padding(.horizontal)
         .padding(.bottom, 8)
         .dartsAchtergrond()
@@ -45,6 +55,10 @@ struct CricketScherm: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { werkbalk(spel) }
         .zonderStatusbalk()
+        .onChange(of: vraagStop) { _, open in
+            // Terwijl de vraag openstaat wacht Dartbot, zodat er niets onder de vraag verandert.
+            if open { model.pauzeBot() } else { model.hervatBot() }
+        }
         .confirmationDialog("Potje stoppen?", isPresented: $vraagStop, titleVisibility: .visible) {
             Button("Later verder") { dismiss() }
             Button("Potje beëindigen", role: .destructive) { model.stop() }
@@ -59,7 +73,7 @@ struct CricketScherm: View {
         }
         .overlay(alignment: .top) { legmelding }
         .sensoryFeedback(.error, trigger: model.fouten)
-        .sensoryFeedback(.success, trigger: model.meldingen)
+        .sensoryFeedback(.success, trigger: model.successen)
         .sensoryFeedback(.selection, trigger: spel.pijlen.count)
         .onChange(of: model.meldingen) { _, _ in toonMelding(spel) }
         .onChange(of: spel.pijlen.count) { oud, nieuw in
@@ -82,7 +96,7 @@ struct CricketScherm: View {
         }
         ToolbarItem(placement: .vastRechts) {
             Button("Ongedaan maken", systemImage: "arrow.uturn.backward") { model.ongedaan() }
-                .disabled(spel.pijlen.isEmpty)
+                .disabled(!model.kanOngedaan)
                 .accessibilityIdentifier("ongedaan")
         }
     }
@@ -151,17 +165,16 @@ struct CricketPijlRegel: View {
     /// 1 tot 3 (na de beslissende pijl kan het 3 zijn).
     let pijl: Int
     let pijlen: [CricketPijl]
+    /// Dartbot gooit: dan staat er "Dartbot gooit…" met een klein voortgangsteken.
+    var botDenkt = false
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(naam)
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(Color.accentColor)
-                .lineLimit(1)
-            Text("Pijl \(pijl) van 3")
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-                .fixedSize()
+            if botDenkt {
+                botTekst
+            } else {
+                spelerTekst
+            }
             Spacer(minLength: 8)
             Text(pijlenTekst)
                 .font(.headline)
@@ -172,6 +185,27 @@ struct CricketPijlRegel: View {
                 .accessibilityIdentifier("cricketPijlen")
         }
         .padding(.horizontal, 4)
+    }
+
+    @ViewBuilder private var spelerTekst: some View {
+        Text(naam)
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(Color.accentColor)
+            .lineLimit(1)
+            .accessibilityIdentifier("cricketAanBeurt")
+        Text("Pijl \(pijl) van 3")
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    @ViewBuilder private var botTekst: some View {
+        ProgressView().controlSize(.small)
+        Text("Dartbot gooit…")
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .accessibilityIdentifier("cricketAanBeurt")
     }
 
     private var pijlenTekst: String {

@@ -66,7 +66,7 @@ struct NieuwPotjeScherm: View {
 
                 Section("Spelers") {
                     Picker("Aantal spelers", selection: $aantal) {
-                        ForEach(cricket ? 2...4 : 1...4, id: \.self) { Text("\($0)").tag($0) }
+                        ForEach(1...4, id: \.self) { Text("\($0)").tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("aantalSpelers")
@@ -121,10 +121,6 @@ struct NieuwPotjeScherm: View {
             .onChange(of: metBot) { _, _ in
                 if beginner >= aantalDeelnemers { beginner = 0 }
             }
-            .onChange(of: cricket) { _, metCricket in
-                // Cricket kent geen 1 speler.
-                if metCricket && aantal < 2 { aantal = 2 }
-            }
             .navigationTitle("Nieuw potje")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -140,10 +136,10 @@ struct NieuwPotjeScherm: View {
         }
     }
 
-    /// Tegen Dartbot spelen kan alleen bij X01 en 1 speler.
-    private var botKeuze: Bool { !cricket && aantal == 1 }
+    /// Tegen Dartbot spelen kan met 1 speler. Bij Cricket is Dartbot dan de enige tegenstander.
+    private var botKeuze: Bool { aantal == 1 }
 
-    private var bot: Bool { botKeuze && metBot }
+    private var bot: Bool { botKeuze && (cricket || metBot) }
 
     /// Aantal spelers aan het bord, Dartbot meegeteld.
     private var aantalDeelnemers: Int { bot ? 2 : aantal }
@@ -166,13 +162,18 @@ struct NieuwPotjeScherm: View {
 
     private var tegenstander: some View {
         Section {
-            Picker("Tegenstander", selection: $metBot) {
-                Text("Niemand").tag(false)
-                Text("Dartbot").tag(true)
+            if cricket {
+                // Cricket alleen kan niet: met 1 speler is Dartbot de tegenstander.
+                LabeledContent("Je speelt tegen", value: "Dartbot")
+            } else {
+                Picker("Tegenstander", selection: $metBot) {
+                    Text("Niemand").tag(false)
+                    Text("Dartbot").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("tegenstander")
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("tegenstander")
-            if metBot {
+            if bot {
                 Stepper(value: $niveau, in: 1...10) {
                     Text("Niveau \(niveau) · gem. ±\(Dartbot.verwachtGemiddelde(niveau))")
                         .monospacedDigit()
@@ -182,7 +183,7 @@ struct NieuwPotjeScherm: View {
         } header: {
             Text("Tegenstander")
         } footer: {
-            Text(metBot
+            Text(bot
                  ? "Hoe hoger het niveau, hoe beter Dartbot gooit."
                  : "Wil je tegen de computer spelen? Kies dan Dartbot.")
         }
@@ -255,16 +256,26 @@ struct NieuwPotjeScherm: View {
         return n.isEmpty ? "Speler \(i + 1)" : n
     }
 
+    private func beginCricket(_ spelers: [String]) {
+        voorkeuren.cricketLegs = cricketLegs
+        voorkeuren.cricketSpelers = aantal
+        var instellingen = CricketInstellingen(spelers: spelers, legs: cricketLegs, beginner: beginner)
+        if bot {
+            voorkeuren.dartbotNiveau = niveau
+            instellingen.spelers.append("Dartbot")
+            instellingen.dartbot = niveau
+        }
+        startCricket(instellingen)
+        dismiss()
+    }
+
     private func begin() {
         let spelers = (0..<aantal).map(naam)
         voorkeuren.onthoud(spelers)
-        if botKeuze { voorkeuren.dartbotAan = metBot }
+        if botKeuze && !cricket { voorkeuren.dartbotAan = metBot }
         voorkeuren.laatsteIsCricket = cricket
         if cricket {
-            voorkeuren.cricketLegs = cricketLegs
-            voorkeuren.cricketSpelers = aantal
-            startCricket(CricketInstellingen(spelers: spelers, legs: cricketLegs, beginner: beginner))
-            dismiss()
+            beginCricket(spelers)
             return
         }
         voorkeuren.scoreInvoer = scoreInvoer

@@ -190,11 +190,11 @@ struct Voorkeuren {
         nonmutating set { opslag.set(newValue, forKey: "darts.cricketLegs") }
     }
 
-    /// Aantal spelers bij Cricket (2 tot 4, standaard 2).
+    /// Aantal spelers bij Cricket (1 tot 4, standaard 2); bij 1 speler is Dartbot de tegenstander.
     var cricketSpelers: Int {
         get {
             let w = opslag.integer(forKey: "darts.cricketSpelers")
-            return (2...4).contains(w) ? w : 2
+            return (1...4).contains(w) ? w : 2
         }
         nonmutating set { opslag.set(newValue, forKey: "darts.cricketSpelers") }
     }

@@ -23,6 +23,13 @@ enum Proef {
             v.laatsteIsCricket = true
             v.cricketLegs = 3
         }
+        if UserDefaults.standard.string(forKey: "dartsScherm") == "nieuw-cricket-bot" {
+            let v = Voorkeuren(opslag: d)
+            v.onthoud(["Jan"])
+            v.laatsteIsCricket = true
+            v.cricketSpelers = 1
+            v.cricketLegs = 3
+        }
         if UserDefaults.standard.string(forKey: "dartsScherm") == "nieuw-bot" {
             let v = Voorkeuren(opslag: d)
             v.onthoud(["Jan"])

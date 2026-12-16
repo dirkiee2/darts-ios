@@ -185,7 +185,11 @@ final class CricketModelTests: XCTestCase {
         XCTAssertEqual(v.cricketLegs, 3)
         XCTAssertEqual(v.cricketSpelers, 4)
         opslag.set(1, forKey: "darts.cricketSpelers")
-        XCTAssertEqual(v.cricketSpelers, 2, "Cricket kent geen 1 speler")
+        XCTAssertEqual(v.cricketSpelers, 1, "1 speler is Cricket tegen Dartbot")
+        opslag.set(0, forKey: "darts.cricketSpelers")
+        XCTAssertEqual(v.cricketSpelers, 2, "onzin valt terug op 2")
+        opslag.set(5, forKey: "darts.cricketSpelers")
+        XCTAssertEqual(v.cricketSpelers, 2)
     }
 
     func testProefVoorbeelden() throws {
