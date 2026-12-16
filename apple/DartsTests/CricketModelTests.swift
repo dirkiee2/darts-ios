@@ -211,6 +211,14 @@ final class CricketModelTests: XCTestCase {
         XCTAssertEqual(uitslagen[0].standTekst, "2–1")
     }
 
+    func testProefBotDenktHeeftDartbotAanDeBeurtNaEenPijl() throws {
+        let s = try XCTUnwrap(Proef.cricket("cricket-bot-denkt"))
+        XCTAssertEqual(s.instellingen.dartbot, 5)
+        XCTAssertEqual(s.stand.aanBeurt, 1)
+        XCTAssertEqual(s.stand.pijlInBeurt, 1)
+        XCTAssertTrue(Proef.isBotModus("cricket-bot-denkt"))
+    }
+
     func testStemInstellingIsGedeeld() {
         let stem = Stem(aan: true)
         let x01 = SpelModel(opslag: opslag, stem: stem)
@@ -322,6 +330,57 @@ final class CricketModelTests: XCTestCase {
         XCTAssertEqual(spel.stand.pijlInBeurt, 2)
         XCTAssertFalse(model.botDenkt)
         XCTAssertNil(model.botTaak)
+    }
+
+    func testBotBeurtBlijftInBeeldTotJouwEerstePijl() async throws {
+        let model = botModel()
+        XCTAssertNil(model.botBeurt)
+        mis(model)
+        await model.botTaak?.value
+        let spel = try XCTUnwrap(model.spel)
+        XCTAssertEqual(model.botBeurt, Array(spel.pijlen.suffix(3)))
+        XCTAssertEqual(model.botBeurt?.map(\.speler), [1, 1, 1])
+        model.gooi(20)
+        XCTAssertNil(model.botBeurt, "jouw eerste pijl haalt zijn pijlen weg")
+    }
+
+    func testBotBeurtVerdwijntNaDeZichttijd() async throws {
+        let model = botModel()
+        model.zichttijd = .milliseconds(30)
+        mis(model)
+        await model.botTaak?.value
+        XCTAssertNotNil(model.botBeurt)
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertNil(model.botBeurt)
+    }
+
+    func testBotBeurtWegBijOngedaanStoppenEnNieuwPotje() async throws {
+        let model = botModel()
+        mis(model)
+        await model.botTaak?.value
+        XCTAssertNotNil(model.botBeurt)
+        model.ongedaan()
+        XCTAssertNil(model.botBeurt)
+
+        mis(model, 1)
+        await model.botTaak?.value
+        XCTAssertNotNil(model.botBeurt)
+        model.pauzeBot()
+        XCTAssertNil(model.botBeurt, "stoppen van de bot")
+
+        model.hervatBot()
+        mis(model, 1)
+        await model.botTaak?.value
+        model.zet(CricketSpel(CricketInstellingen(spelers: ["Jan", "Piet"], legs: 1, beginner: 0)))
+        XCTAssertNil(model.botBeurt, "nieuw potje")
+    }
+
+    func testEigenPijlenTellenAlleenJouwPijlen() async throws {
+        let model = botModel()
+        mis(model)
+        await model.botTaak?.value
+        XCTAssertEqual(model.eigenPijlen, 3)
+        XCTAssertEqual(model.spel?.pijlen.count, 6)
     }
 
     func testOngedaanTijdensBotDenktAnnuleertDeBot() throws {

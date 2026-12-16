@@ -408,7 +408,7 @@ final class DartsUITests: XCTestCase {
         let cricket = app.buttons["Cricket"].firstMatch
         XCTAssertTrue(cricket.waitForExistence(timeout: 5))
         cricket.tap()
-        XCTAssertFalse(app.segmentedControls["botNiveau"].exists, "Dartbot hoort bij 1 speler")
+        XCTAssertFalse(app.steppers["botNiveau"].exists, "Dartbot hoort niet bij 2 spelers")
         app.buttons["start"].tap()
 
         XCTAssertTrue(app.buttons["cricketKnop-20"].waitForExistence(timeout: 5))
@@ -503,12 +503,28 @@ final class DartsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["ongedaan"].isEnabled)
     }
 
+    /// Dartbot is aan de beurt (proefstand, hij wacht een uur): "Dartbot gooit…" en de knoppen staan uit.
+    @MainActor
+    func testCricketBotDenkt() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "cricket-bot-denkt", "-dartsScherm", "cricket"]
+        app.launch()
+
+        let beurt = app.staticTexts["cricketAanBeurt"]
+        XCTAssertTrue(beurt.waitForExistence(timeout: 10))
+        let bot = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH 'Dartbot'"), object: beurt)
+        XCTAssertEqual(XCTWaiter().wait(for: [bot], timeout: 10), .completed, "Dartbot gooit: \(beurt.label)")
+        XCTAssertTrue(beurt.label.contains("gooit"), beurt.label)
+        XCTAssertFalse(app.buttons["cricketKnop-Mis"].isEnabled, "jij kunt niet gooien als Dartbot aan de beurt is")
+        XCTAssertFalse(app.buttons["cricketKnop-20"].isEnabled)
+    }
+
     /// Cricket tegen Dartbot (proefstand: Jan aan de beurt): jij gooit drie pijlen, dan gooit Dartbot de zijne,
     /// daarna is Jan weer aan de beurt; ongedaan haalt Dartbot en jouw laatste pijl weg.
     @MainActor
     func testCricketTegenDartbot() {
         let app = XCUIApplication()
-        app.launchArguments = ["-dartsProef", "cricket-bot", "-dartsScherm", "cricket", "-dartsBotWacht", "1000"]
+        app.launchArguments = ["-dartsProef", "cricket-bot", "-dartsScherm", "cricket", "-dartsBotWacht", "0"]
         app.launch()
 
         XCTAssertTrue(app.buttons["cricketKnop-Mis"].waitForExistence(timeout: 5))
@@ -519,20 +535,14 @@ final class DartsUITests: XCTestCase {
 
         mis(app)
 
-        // Dartbot is aan de beurt: de knoppen staan uit.
-        let bot = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH 'Dartbot'"), object: beurt)
-        XCTAssertEqual(XCTWaiter().wait(for: [bot], timeout: 10), .completed, "Dartbot gooit: \(beurt.label)")
-        XCTAssertFalse(app.buttons["cricketKnop-Mis"].isEnabled, "jij kunt niet gooien als Dartbot aan de beurt is")
-
-        // Na zijn drie pijlen is Jan weer aan de beurt, op pijl 1.
-        let jan = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Jan'"), object: beurt)
-        XCTAssertEqual(XCTWaiter().wait(for: [jan], timeout: 20), .completed, "Jan weer aan de beurt: \(beurt.label)")
-        XCTAssertTrue(app.staticTexts["Pijl 1 van 3"].waitForExistence(timeout: 5))
+        // Dartbot gooit zijn drie pijlen; daarna is Jan weer aan de beurt, op pijl 1.
+        XCTAssertTrue(app.staticTexts["Pijl 1 van 3"].waitForExistence(timeout: 30), "Jan weer aan de beurt: \(beurt.label)")
+        XCTAssertEqual(beurt.label, "Jan")
         XCTAssertTrue(app.buttons["cricketKnop-Mis"].isEnabled)
 
         // Ongedaan: Dartbot zijn pijlen en jouw laatste pijl zijn weg, dus Jan staat op pijl 3.
         app.buttons["ongedaan"].tap()
-        XCTAssertTrue(app.staticTexts["Pijl 3 van 3"].waitForExistence(timeout: 5), "Jan staat weer op pijl 3")
+        XCTAssertTrue(app.staticTexts["Pijl 3 van 3"].waitForExistence(timeout: 10), "Jan staat weer op pijl 3")
         XCTAssertEqual(beurt.label, "Jan")
         XCTAssertTrue(app.buttons["cricketKnop-Mis"].isEnabled)
     }

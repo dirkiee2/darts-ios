@@ -14,6 +14,8 @@ struct SpelScherm: View {
     @Environment(\.accessibilityReduceMotion) private var minderBeweging
     @Environment(\.scenePhase) private var fase
     @State private var vraagStop = false
+    /// "Later verder" is ingedrukt: Dartbot mag niet meer beginnen terwijl het scherm wegschuift.
+    @State private var gaatWeg = false
     @State private var vraagPijlen = false
     @State private var meldingTekst: String?
     @State private var foutTekst: String?
@@ -59,7 +61,7 @@ struct SpelScherm: View {
         .padding(.bottom, 8)
         .dartsAchtergrond()
         .navigationTitle(titel(spel, stand))
-        .navigationSubtitle(spelvorm(spel))
+        .metOndertitel(spelvorm(spel))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -93,10 +95,13 @@ struct SpelScherm: View {
         }
         .onChange(of: vraagStop) { _, open in
             // Terwijl de vraag openstaat wacht Dartbot, zodat er niets onder de vraag verandert.
-            if open { model.pauzeBot() } else { model.hervatBot() }
+            if open { model.pauzeBot() } else if !gaatWeg { model.hervatBot() }
         }
         .confirmationDialog("Potje stoppen?", isPresented: $vraagStop, titleVisibility: .visible) {
-            Button("Later verder") { dismiss() }
+            Button("Later verder") {
+                gaatWeg = true
+                dismiss()
+            }
             Button("Potje beëindigen", role: .destructive) { model.stop() }
             Button("Annuleer", role: .cancel) {}
         } message: {
@@ -372,11 +377,11 @@ struct SpelScherm: View {
         return "Leg \(stand.legNummer + 1)"
     }
 
-    /// De spelvorm als ondertitel, alleen als het niet gewoon 501 is ("301", "701", "501 double-in"); anders leeg.
-    private func spelvorm(_ spel: Spel) -> String {
+    /// De spelvorm als ondertitel, alleen als het niet gewoon 501 is ("301", "701", "501 double-in"); anders nil.
+    private func spelvorm(_ spel: Spel) -> String? {
         let i = spel.instellingen
         if i.doubleIn { return "\(i.startScore) double-in" }
-        return i.startScore == 501 ? "" : "\(i.startScore)"
+        return i.startScore == 501 ? nil : "\(i.startScore)"
     }
 
     private func toonMelding(_ spel: Spel) {

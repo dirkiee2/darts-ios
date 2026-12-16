@@ -46,8 +46,42 @@ final class CricketBotTests: XCTestCase {
         let tien = try meting(niveau: 10, potjes: 300, zaad: 11).marks
         XCTAssertLessThan(een, vijf)
         XCTAssertLessThan(vijf, tien)
-        XCTAssertTrue((0.8...1.4).contains(een), "niveau 1: \(een)")
-        XCTAssertTrue((3.0...4.5).contains(tien), "niveau 10: \(tien)")
+        XCTAssertTrue((0.9...1.3).contains(een), "niveau 1: \(een)")
+        XCTAssertTrue((3.1...3.8).contains(tien), "niveau 10: \(tien)")
+    }
+
+    func testVerwachtMarksPastBijDeMeting() throws {
+        XCTAssertEqual(CricketBot.verwachtMarks(1), 1.09, accuracy: 0.001)
+        XCTAssertEqual(CricketBot.verwachtMarks(10), 3.44, accuracy: 0.001)
+        XCTAssertEqual(CricketBot.verwachtMarks(0), CricketBot.verwachtMarks(1))
+        XCTAssertEqual(CricketBot.verwachtMarks(99), CricketBot.verwachtMarks(10))
+        for n in 1..<10 { XCTAssertLessThan(CricketBot.verwachtMarks(n), CricketBot.verwachtMarks(n + 1)) }
+        // Tussenliggende niveaus liggen dicht bij wat de bot echt haalt.
+        for n in [3, 5, 7] {
+            let echt = try meting(niveau: n, potjes: 400, zaad: 5).marks
+            XCTAssertEqual(CricketBot.verwachtMarks(n), echt, accuracy: 0.3, "niveau \(n)")
+        }
+    }
+
+    func testDubbeleBullIsNooitMakkelijkerDanTwintigTreble() {
+        for n in 1...10 {
+            let k = Dartbot.Kansen(niveau: n).verzwakt(enkel: CricketBot.enkelFactor, treble: CricketBot.trebleFactor, bull: CricketBot.bullFactor)
+            XCTAssertLessThanOrEqual(k.bull, k.treble + 0.0001, "niveau \(n)")
+        }
+    }
+
+    func testBuitensteBullWordtOpHoogNiveauGeraakt() {
+        var rng = VasteToeval(zaad: 21)
+        let stand = CricketSpel(CricketInstellingen(spelers: ["A", "B"])).stand
+        var dicht = stand
+        for d in CricketSpel.doelen where d != 25 { dicht.marks[1][d] = 3 }
+        dicht.punten = [0, 100] // voor in punten: hij mikt dan op de bull
+        var enkel = 0
+        for _ in 0..<2000 {
+            let p = CricketBot(niveau: 10).pijl(stand: dicht, ik: 1, rng: &rng)
+            if p.doel == 25 && p.keer == 1 { enkel += 1 }
+        }
+        XCTAssertGreaterThan(enkel, 60, "buitenste bull op niveau 10: \(enkel) van 2000")
     }
 
     func testHeleLegBotTegenBotEindigt() throws {

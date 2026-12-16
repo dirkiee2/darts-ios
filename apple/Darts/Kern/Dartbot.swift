@@ -36,9 +36,9 @@ struct Dartbot: Sendable {
         /// Hoeveel plekken langs het bord een misser maximaal opschuift.
         let spreiding: Int
 
-        /// Zelfde kansen met een eigen kans op enkel en treble (voor Cricket).
-        func verzwakt(enkel e: Double, treble t: Double) -> Kansen {
-            Kansen(enkel: enkel * e, treble: treble * t, dubbel: dubbel, bull: bull, ernaast: ernaast, spreiding: spreiding)
+        /// Zelfde kansen met een eigen kans op enkel, treble en bull (voor Cricket).
+        func verzwakt(enkel e: Double, treble t: Double, bull b: Double) -> Kansen {
+            Kansen(enkel: enkel * e, treble: treble * t, dubbel: dubbel, bull: bull * b, ernaast: ernaast, spreiding: spreiding)
         }
 
         private init(enkel: Double, treble: Double, dubbel: Double, bull: Double, ernaast: Double, spreiding: Int) {

@@ -160,33 +160,48 @@ struct NieuwPotjeScherm: View {
             })
     }
 
-    private var tegenstander: some View {
-        Section {
-            if cricket {
-                // Cricket alleen kan niet: met 1 speler is Dartbot de tegenstander.
-                LabeledContent("Je speelt tegen", value: "Dartbot")
-            } else {
+    @ViewBuilder private var tegenstander: some View {
+        if cricket {
+            // Cricket alleen kan niet: met 1 speler is Dartbot de tegenstander.
+            Section {
+                LabeledContent("Tegenstander", value: "Dartbot")
+                botNiveauRij
+            } footer: {
+                Text("Hoe hoger het niveau, hoe beter Dartbot gooit.")
+            }
+        } else {
+            Section {
                 Picker("Tegenstander", selection: $metBot) {
                     Text("Niemand").tag(false)
                     Text("Dartbot").tag(true)
                 }
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("tegenstander")
+                if bot { botNiveauRij }
+            } header: {
+                Text("Tegenstander")
+            } footer: {
+                Text(bot
+                     ? "Hoe hoger het niveau, hoe beter Dartbot gooit."
+                     : "Wil je tegen de computer spelen? Kies dan Dartbot.")
             }
-            if bot {
-                Stepper(value: $niveau, in: 1...10) {
-                    Text("Niveau \(niveau) · gem. ±\(Dartbot.verwachtGemiddelde(niveau))")
-                        .monospacedDigit()
-                }
-                .accessibilityIdentifier("botNiveau")
-            }
-        } header: {
-            Text("Tegenstander")
-        } footer: {
-            Text(bot
-                 ? "Hoe hoger het niveau, hoe beter Dartbot gooit."
-                 : "Wil je tegen de computer spelen? Kies dan Dartbot.")
         }
+    }
+
+    private var botNiveauRij: some View {
+        Stepper(value: $niveau, in: 1...10) {
+            Text(niveauTekst)
+                .monospacedDigit()
+        }
+        .accessibilityIdentifier("botNiveau")
+    }
+
+    /// X01: het gemiddelde per beurt van drie pijlen; Cricket: de marks per ronde.
+    private var niveauTekst: String {
+        if cricket {
+            return "Niveau \(niveau) · ± \(Opmaak.decimaal(CricketBot.verwachtMarks(niveau))) marks per ronde"
+        }
+        return "Niveau \(niveau) · gem. ±\(Dartbot.verwachtGemiddelde(niveau))"
     }
 
     @ViewBuilder private var x01Potje: some View {

@@ -10,6 +10,8 @@ struct CricketScherm: View {
 
     @Environment(\.accessibilityReduceMotion) private var minderBeweging
     @State private var vraagStop = false
+    /// "Later verder" is ingedrukt: Dartbot mag niet meer beginnen terwijl het scherm wegschuift.
+    @State private var gaatWeg = false
     @State private var meldingTekst: String?
 
     var body: some View {
@@ -42,7 +44,7 @@ struct CricketScherm: View {
                 .frame(maxHeight: .infinity)
             CricketPijlRegel(naam: spel.instellingen.spelers[stand.aanBeurt],
                              pijl: min(stand.pijlInBeurt + 1, 3), pijlen: stand.laatsteBeurt,
-                             botDenkt: model.botDenkt)
+                             botDenkt: model.botDenkt, botBeurt: model.botBeurt)
             CricketInvoer(keer: model.keer, kiesKeer: { model.keer = $0 }, gooi: { model.gooi($0) })
                 .disabled(model.botDenkt)
                 .opacity(model.botDenkt ? 0.4 : 1)
@@ -57,10 +59,13 @@ struct CricketScherm: View {
         .zonderStatusbalk()
         .onChange(of: vraagStop) { _, open in
             // Terwijl de vraag openstaat wacht Dartbot, zodat er niets onder de vraag verandert.
-            if open { model.pauzeBot() } else { model.hervatBot() }
+            if open { model.pauzeBot() } else if !gaatWeg { model.hervatBot() }
         }
         .confirmationDialog("Potje stoppen?", isPresented: $vraagStop, titleVisibility: .visible) {
-            Button("Later verder") { dismiss() }
+            Button("Later verder") {
+                gaatWeg = true
+                dismiss()
+            }
             Button("Potje beëindigen", role: .destructive) { model.stop() }
             Button("Annuleer", role: .cancel) {}
         } message: {
@@ -74,7 +79,7 @@ struct CricketScherm: View {
         .overlay(alignment: .top) { legmelding }
         .sensoryFeedback(.error, trigger: model.fouten)
         .sensoryFeedback(.success, trigger: model.successen)
-        .sensoryFeedback(.selection, trigger: spel.pijlen.count)
+        .sensoryFeedback(.selection, trigger: model.eigenPijlen)
         .onChange(of: model.meldingen) { _, _ in toonMelding(spel) }
         .onChange(of: spel.pijlen.count) { oud, nieuw in
             // Een pijl teruggedraaid: de melding over de gewonnen leg klopt niet meer.
@@ -167,6 +172,8 @@ struct CricketPijlRegel: View {
     let pijlen: [CricketPijl]
     /// Dartbot gooit: dan staat er "Dartbot gooit…" met een klein voortgangsteken.
     var botDenkt = false
+    /// De pijlen van Dartbots laatste beurt, kort in beeld zodra Jan weer aan de beurt is.
+    var botBeurt: [CricketPijl]?
 
     var body: some View {
         HStack(spacing: 8) {
@@ -176,13 +183,23 @@ struct CricketPijlRegel: View {
                 spelerTekst
             }
             Spacer(minLength: 8)
-            Text(pijlenTekst)
-                .font(.headline)
-                .monospacedDigit()
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .accessibilityIdentifier("cricketPijlen")
+            if let botTekst = botBeurtTekst {
+                Text(botTekst)
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityIdentifier("cricketBotBeurt")
+            } else {
+                Text(pijlenTekst)
+                    .font(.headline)
+                    .monospacedDigit()
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityIdentifier("cricketPijlen")
+            }
         }
         .padding(.horizontal, 4)
     }
@@ -206,6 +223,12 @@ struct CricketPijlRegel: View {
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .accessibilityIdentifier("cricketAanBeurt")
+    }
+
+    /// "Dartbot: T20 · 19 · mis", alleen terwijl jij nog niet gegooid hebt.
+    private var botBeurtTekst: String? {
+        guard !botDenkt, pijl == 1, pijlen.isEmpty, let botBeurt, !botBeurt.isEmpty else { return nil }
+        return "Dartbot: " + botBeurt.map(Opmaak.cricketPijl).joined(separator: " · ")
     }
 
     private var pijlenTekst: String {

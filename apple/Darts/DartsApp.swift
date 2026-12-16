@@ -39,7 +39,13 @@ struct DartsApp: App {
             if modus == "bot" || modus == "bot-uitgooi" { model.toonBotBeurt(pijlen: Proef.botBeurt, score: 85) }
             _model = State(initialValue: model)
             let cricketModel = CricketModel(opslag: opslag)
-            if UserDefaults.standard.object(forKey: "dartsBotWacht") != nil {
+            if modus == "cricket-bot-denkt" {
+                cricketModel.wachtijd = .seconds(3600)
+                cricketModel.pijlWacht = .seconds(3600)
+                cricketModel.zichttijd = .seconds(3600)
+            }
+            // 0 mag (Dartbot gooit meteen); negatieve waarden tellen niet mee.
+            if UserDefaults.standard.object(forKey: "dartsBotWacht") != nil, botWacht >= 0 {
                 cricketModel.wachtijd = .milliseconds(botWacht)
                 cricketModel.pijlWacht = .milliseconds(min(botWacht, 700))
             }

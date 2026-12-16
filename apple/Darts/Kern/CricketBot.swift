@@ -11,10 +11,20 @@ struct CricketBot: Sendable {
     /// Daarom raakt hij hier minder vaak dan in X01 (vaste factoren op de X01-kansen, zodat het niveau meeloopt).
     static let trebleFactor = 0.5
     static let enkelFactor = 0.4
+    /// De dubbele bull is op niveau 10 zo moeilijk als een treble (anders is hij makkelijker dan T20).
+    static let bullFactor = 0.5
+
+    /// Schatting van de marks per ronde bij dit niveau (lineair door de gemeten waarden, zie `CricketBotTests`).
+    static func verwachtMarks(_ niveau: Int) -> Double {
+        let n = Double(min(max(niveau, 1), 10))
+        return marksNiveau1 + (marksNiveau10 - marksNiveau1) * (n - 1) / 9
+    }
+    static let marksNiveau1 = 1.09
+    static let marksNiveau10 = 3.44
 
     /// Eén pijl voor speler `ik`: `doel` is 15…20 of 25 (nil = mis), `keer` 1…3 (bij mis 0).
     func pijl(stand: CricketStand, ik: Int, rng: inout some RandomNumberGenerator) -> (doel: Int?, keer: Int) {
-        let kansen = Dartbot.Kansen(niveau: niveau).verzwakt(enkel: Self.enkelFactor, treble: Self.trebleFactor)
+        let kansen = Dartbot.Kansen(niveau: niveau).verzwakt(enkel: Self.enkelFactor, treble: Self.trebleFactor, bull: Self.bullFactor)
         let mik = Self.doel(stand: stand, ik: ik)
         if mik == 25 { return Self.gooiBull(kansen: kansen, rng: &rng) }
         return Self.gooiGetal(mik, kansen: kansen, rng: &rng)
@@ -49,7 +59,7 @@ struct CricketBot: Sendable {
     /// Mikken op de bull: bull telt dubbel, de buitenste ring (25) enkel.
     private static func gooiBull(kansen: Dartbot.Kansen, rng: inout some RandomNumberGenerator) -> (doel: Int?, keer: Int) {
         if Double.random(in: 0..<1, using: &rng) < kansen.bull { return (25, 2) }
-        if Double.random(in: 0..<1, using: &rng) < (kansen.enkel - kansen.bull) / 2 { return (25, 1) }
+        if Double.random(in: 0..<1, using: &rng) < max(0.05, (kansen.enkel - kansen.bull) / 2) { return (25, 1) }
         return (nil, 0)
     }
 }

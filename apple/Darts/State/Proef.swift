@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// Voorbeeldgegevens voor tests en schermafbeeldingen: `-dartsProef leeg|opnieuw|twee|een|vier|doublein|einde|eindevier|cricket-bot|toernooi|toernooiklaar`.
+/// Voorbeeldgegevens voor tests en schermafbeeldingen: `-dartsProef leeg|opnieuw|twee|een|vier|doublein|einde|eindevier|cricket-bot|cricket-bot-denkt|toernooi|toernooiklaar`.
 /// Gebruikt een eigen opslag, zodat echte gegevens nooit geraakt worden.
 enum Proef {
     static var modus: String? { UserDefaults.standard.string(forKey: "dartsProef") }
@@ -97,7 +97,7 @@ enum Proef {
     }
 
     /// `bot` en `bot-denkt` kijken niet naar de klok: Dartbot wacht een uur, zodat de schermafbeelding niet verandert.
-    static func isBotModus(_ modus: String) -> Bool { modus == "bot" || modus == "bot-denkt" || modus == "bot-uitgooi" }
+    static func isBotModus(_ modus: String) -> Bool { modus == "cricket-bot-denkt" || modus == "bot" || modus == "bot-denkt" || modus == "bot-uitgooi" }
 
     /// De pijlen die bij de proefstand `bot` op de kaart van Dartbot staan (samen 85).
     static let botBeurt = ["T20", "20", "5"]
@@ -115,6 +115,7 @@ enum Proef {
         case "cricket-vier": return cricketVier()
         case "cricket-einde": return cricketEinde()
         case "cricket-bot": return cricketBot()
+        case "cricket-bot-denkt": return cricketBotDenkt()
         default: return nil
         }
     }
@@ -139,6 +140,17 @@ enum Proef {
         let beurten: [[Dart]] = [
             [(20, 3), (19, 2), (18, 1)], [(20, 1), (20, 1), (19, 1)], // Jan, Dartbot
             [(19, 1), (18, 2), (17, 3)], [(20, 1), (18, 1), (nil, 0)],
+        ]
+        speelCricket(&s, beurten)
+        return s
+    }
+
+    /// Dartbot is aan de beurt, heeft één pijl gegooid en wacht (de wachttijd is hier een uur).
+    private static func cricketBotDenkt() -> CricketSpel {
+        var s = CricketSpel(CricketInstellingen(spelers: ["Jan", "Dartbot"], legs: 3, beginner: 0, dartbot: 5))
+        let beurten: [[Dart]] = [
+            [(20, 3), (19, 2), (18, 1)], [(20, 1), (20, 1), (19, 1)], // Jan, Dartbot
+            [(19, 1), (18, 2), (17, 3)], [(20, 1)],
         ]
         speelCricket(&s, beurten)
         return s

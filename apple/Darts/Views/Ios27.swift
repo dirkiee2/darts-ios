@@ -12,6 +12,15 @@ extension View {
         }
     }
 
+    /// Een ondertitel in de navigatiebalk, alleen als er een is (een lege ondertitel kan toch ruimte innemen).
+    @ViewBuilder func metOndertitel(_ tekst: String?) -> some View {
+        if let tekst {
+            self.navigationSubtitle(tekst)
+        } else {
+            self
+        }
+    }
+
     /// Eindschermen die als blad komen: op iOS 27 zacht invloeien in plaats van schuiven.
     @ViewBuilder func zachtInvloeien() -> some View {
         if #available(iOS 27.0, *) {

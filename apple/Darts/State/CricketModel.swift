@@ -22,8 +22,14 @@ final class CricketModel {
 
     /// Dartbot is aan de beurt en gooit zijn pijlen: de invoer staat dan uit.
     private(set) var botDenkt = false
+    /// De pijlen van zijn laatste beurt, kort in beeld na zijn worp ("T20 · 19 · mis").
+    private(set) var botBeurt: [CricketPijl]?
     /// Telt op bij elke leg of het potje dat de mens wint (voor de trilling; de bot trilt nooit).
     private(set) var successen = 0
+    /// Telt jouw eigen pijlen (voor de tik; de pijlen van Dartbot tikken niet).
+    private(set) var eigenPijlen = 0
+    /// Hoe lang zijn pijlen in beeld blijven nadat hij gegooid heeft.
+    var zichttijd: Duration
     /// Hoe lang Dartbot "nadenkt" voordat hij zijn eerste pijl gooit (tests zetten `.zero`).
     var wachtijd: Duration
     /// De tijd tussen twee pijlen van Dartbot, zodat je de marks één voor één ziet verschijnen.
@@ -31,6 +37,7 @@ final class CricketModel {
 
     @ObservationIgnored private let opslag: UserDefaults
     @ObservationIgnored private let stem: Stem?
+    @ObservationIgnored private var zichtTaak: Task<Void, Never>?
     /// De lopende bot-beurt (wachten, dan drie pijlen gooien); `nil` als hij niets te doen heeft.
     @ObservationIgnored private(set) var botTaak: Task<Void, Never>?
     /// Dartbot plant en gooit alleen zolang het spelscherm in beeld is.
@@ -40,11 +47,13 @@ final class CricketModel {
     @ObservationIgnored var toeval = VasteToeval(zaad: UInt64.random(in: 0...UInt64.max))
 
     init(opslag: UserDefaults = .standard, stem: Stem? = nil,
-         wachtijd: Duration = .milliseconds(1500), pijlWacht: Duration = .milliseconds(700)) {
+         wachtijd: Duration = .milliseconds(1500), pijlWacht: Duration = .milliseconds(700),
+         zichttijd: Duration = .seconds(2)) {
         self.opslag = opslag
         self.stem = stem
         self.wachtijd = wachtijd
         self.pijlWacht = pijlWacht
+        self.zichttijd = zichttijd
         eigenStemAan = Voorkeuren(opslag: opslag).stem
         stem?.aan = eigenStemAan
         if let data = opslag.data(forKey: CricketModel.sleutel) {
@@ -67,6 +76,7 @@ final class CricketModel {
     func zet(_ nieuw: CricketSpel?) {
         stem?.stil()
         stopBot()
+        botBeurt = nil
         spel = nieuw
         keer = 1
         melding = nil
@@ -99,6 +109,8 @@ final class CricketModel {
         do {
             let g = try spel.gooi(doel: doel, keer: keer)
             self.spel = spel
+            botBeurt = nil
+            eigenPijlen += 1
             keer = 1
             meld(g)
             omroep(g)
@@ -121,6 +133,7 @@ final class CricketModel {
     func ongedaan() {
         guard var spel, kanOngedaan else { return }
         stopBot()
+        botBeurt = nil
         stem?.stil()
         if spel.instellingen.dartbot != nil {
             while spel.pijlen.last?.speler == 1 { spel.ongedaan() }
@@ -161,6 +174,8 @@ final class CricketModel {
     private func stopBot() {
         botTaak?.cancel()
         botTaak = nil
+        zichtTaak?.cancel()
+        zichtTaak = nil
         botDenkt = false
     }
 
@@ -168,6 +183,7 @@ final class CricketModel {
     func pauzeBot() {
         zichtbaar = false
         stopBot()
+        botBeurt = nil
     }
 
     /// Het scherm komt terug: Dartbot gooit na de volle wachttijd, als hij aan de beurt is.
@@ -209,11 +225,32 @@ final class CricketModel {
         omroep(g)
         bewaar()
         if botIsAanBeurt { return pijlWacht }
-        // Zijn beurt is af (of het potje is voorbij); misschien is hij meteen weer aan de beurt in een nieuwe leg.
+        // Zijn beurt is af (of het potje is voorbij): zijn pijlen blijven nog even in beeld.
+        toonBotBeurt()
+        // Misschien is hij meteen weer aan de beurt in een nieuwe leg.
         botTaak = nil
         botDenkt = false
         planBot()
         return nil
+    }
+
+    /// Zijn laatste drie pijlen (of minder, als de leg eerder eindigde) blijven `zichttijd` in beeld.
+    private func toonBotBeurt() {
+        guard let spel else { return }
+        var pijlen: [CricketPijl] = []
+        for p in spel.pijlen.reversed() {
+            guard p.speler == 1, pijlen.count < 3 else { break }
+            pijlen.insert(p, at: 0)
+        }
+        guard !pijlen.isEmpty else { return }
+        botBeurt = pijlen
+        zichtTaak?.cancel()
+        let wacht = zichttijd
+        zichtTaak = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: wacht) } catch { return }
+            guard let self, self.botBeurt == pijlen else { return }
+            self.botBeurt = nil
+        }
     }
 
     // MARK: Intern
