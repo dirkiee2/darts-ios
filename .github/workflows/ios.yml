@@ -38,6 +38,18 @@ jobs:
           xcodebuild -version
           brew install xcodegen
           cd apple && xcodegen generate
+      - name: App-icoon controleren (Icon Composer)
+        run: |
+          mkdir -p shots
+          ICTOOL="$(dirname "$(xcode-select -p)")/Applications/Icon Composer.app/Contents/Executables/ictool"
+          if [ -x "$ICTOOL" ]; then
+            "$ICTOOL" --version || true
+            for mode in Default Dark ClearLight TintedDark; do
+              "$ICTOOL" apple/Darts/AppIcon.icon \
+                --export-image --output-file "shots/0-icoon-${mode}.png" \
+                --platform iOS --rendition "$mode" --width 512 --height 512 --scale 2
+            done
+          fi
       - name: Simulator kiezen
         run: |
           SIM_UDID=$(xcrun simctl list devices available -j | python3 -c '
@@ -65,7 +77,12 @@ jobs:
           xcodebuild build -project apple/Darts.xcodeproj -scheme Darts \
             -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build-native ARCHS=arm64 ONLY_ACTIVE_ARCH=YES | tail -n 40
-          test -f build-native/Build/Products/Release-iphonesimulator/Darts.app/PrivacyInfo.xcprivacy
+          APP="build-native/Build/Products/Release-iphonesimulator/Darts.app"
+          test -f "$APP/PrivacyInfo.xcprivacy"
+          test -f "$APP/Assets.car"
+          ICON_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName" "$APP/Info.plist" 2>/dev/null || /usr/libexec/PlistBuddy -c "Print :CFBundleIconName" "$APP/Info.plist")
+          echo "Gecompileerd app-icoon: $ICON_NAME"
+          test "$ICON_NAME" = "AppIcon"
       - name: Schermafbeeldingen (licht & donker)
         run: bash scripts/schermen.sh build-native/Build/Products/Release-iphonesimulator/Darts.app shots
       - uses: actions/upload-artifact@v4

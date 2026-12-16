@@ -48,4 +48,4 @@ Alles onder `apple/Darts/`. Bewaard op het toestel: `darts.lopend` (X01), `darts
 | `Views/Stijl.swift` | Kleuren, kaarten, kopjes, knopstijl en cijferopmaak. `Opmaak`: getallen en datums altijd met `Locale(identifier: "nl_NL")` (komma, 24 uur), ook op een telefoon met een andere regio; gebruik nooit `.formatted()` of `String(format:)` zonder die locale. |
 
 Swift-compiler bij GitHub: houd uitdrukkingen klein, anders "unable to type-check".
-Icoon opnieuw maken: `python3 scripts/maak-icoon.py apple/Darts/Assets.xcassets/AppIcon.appiconset/AppIcon.png`.
+Icoon opnieuw maken: `python3 scripts/maak-icoon.py apple/Darts/AppIcon.icon`.
