@@ -20,6 +20,7 @@ struct CricketScherm: View {
                 Color.clear.dartsAchtergrond()
             }
         }
+        .zonderStatusbalk()
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }

@@ -21,7 +21,10 @@ pick = []
 for rt in reversed(runtimes):
     pick = [d for d in data[rt] if d["name"].startswith("iPhone") and not any(w in d["name"] for w in uit) and "e" != d["name"][-1]]
     if pick: break
-print((pick or devs)[-1]["udid"])
+gekozen = (pick or devs)[-1]
+rt = next((r for r in runtimes if gekozen in data[r]), "?")
+print("Gekozen:", gekozen["name"], rt.split(".")[-1], file=sys.stderr)
+print(gekozen["udid"])
 ')
 echo "Simulator: $DEVICE"
 xcrun simctl boot "$DEVICE" || true

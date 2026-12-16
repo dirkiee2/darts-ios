@@ -54,7 +54,10 @@ jobs:
           for rt in reversed(runtimes):
               pick = [d for d in data[rt] if d["name"].startswith("iPhone") and not any(w in d["name"] for w in uit)]
               if pick: break
-          print((pick or devs)[-1]["udid"])
+          gekozen = (pick or devs)[-1]
+          rt = next((r for r in runtimes if gekozen in data[r]), "?")
+          print("Gekozen:", gekozen["name"], rt.split(".")[-1], file=sys.stderr)
+          print(gekozen["udid"])
           ')
           echo "Test-simulator: $SIM_UDID"
           echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"

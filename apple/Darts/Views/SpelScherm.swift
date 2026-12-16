@@ -27,6 +27,7 @@ struct SpelScherm: View {
                 Color.clear.dartsAchtergrond()
             }
         }
+        .zonderStatusbalk()
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             model.hervatBot()

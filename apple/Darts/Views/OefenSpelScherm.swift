@@ -52,6 +52,7 @@ struct OefenSpelScherm: View {
             .onChange(of: model.klaar) { _, klaar in if klaar { toonEinde() } }
             .task { await proefEinde() }
         }
+        .zonderStatusbalk()
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }

@@ -20,6 +20,7 @@ struct KillerScherm: View {
                 Color.clear.dartsAchtergrond()
             }
         }
+        .zonderStatusbalk()
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: model.bezig) { _, bezig in
