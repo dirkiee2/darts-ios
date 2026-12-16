@@ -40,6 +40,14 @@ shot() {
   xcrun simctl launch "$DEVICE" "$BUNDLE" "$@"
   sleep "${SLAAP:-5}"
   xcrun simctl io "$DEVICE" screenshot "$OUT/$name.png"
+  # Een leeg scherm (alleen de statusbalk) is een heel klein bestand: de app was nog niet klaar. Dan één keer opnieuw, langer wachten.
+  if [ "$(wc -c < "$OUT/$name.png")" -lt 100000 ]; then
+    echo "  $name lijkt leeg, nog een keer"
+    xcrun simctl terminate "$DEVICE" "$BUNDLE" 2>/dev/null || true
+    xcrun simctl launch "$DEVICE" "$BUNDLE" "$@"
+    sleep 12
+    xcrun simctl io "$DEVICE" screenshot "$OUT/$name.png"
+  fi
   echo "Schermafbeelding: $name ($mode)"
 }
 
