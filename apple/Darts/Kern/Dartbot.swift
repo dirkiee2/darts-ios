@@ -22,11 +22,11 @@ struct Dartbot: Sendable {
     }
 
     /// De getallen in de volgorde waarin ze op het bord staan.
-    private static let bord = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5]
+    static let bord = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5]
 
     /// Kansen per niveau. `t` loopt van 0 (niveau 1) tot 1 (niveau 10); alles loopt er lineair mee op.
     /// Treble, dubbel en bull zijn moeilijker dan een enkel; lage niveaus missen dubbels vaker.
-    private struct Kansen {
+    struct Kansen {
         let enkel: Double
         let treble: Double
         let dubbel: Double
@@ -35,6 +35,20 @@ struct Dartbot: Sendable {
         let ernaast: Double
         /// Hoeveel plekken langs het bord een misser maximaal opschuift.
         let spreiding: Int
+
+        /// Zelfde kansen met een eigen kans op enkel en treble (voor Cricket).
+        func verzwakt(enkel e: Double, treble t: Double) -> Kansen {
+            Kansen(enkel: enkel * e, treble: treble * t, dubbel: dubbel, bull: bull, ernaast: ernaast, spreiding: spreiding)
+        }
+
+        private init(enkel: Double, treble: Double, dubbel: Double, bull: Double, ernaast: Double, spreiding: Int) {
+            self.enkel = enkel
+            self.treble = treble
+            self.dubbel = dubbel
+            self.bull = bull
+            self.ernaast = ernaast
+            self.spreiding = spreiding
+        }
 
         init(niveau: Int) {
             let t = Double(niveau - 1) / 9
