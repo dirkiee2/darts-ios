@@ -59,6 +59,7 @@ struct SpelScherm: View {
         .padding(.bottom, 8)
         .dartsAchtergrond()
         .navigationTitle(titel(spel, stand))
+        .navigationSubtitle(spelvorm(spel))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -367,11 +368,15 @@ struct SpelScherm: View {
     private func titel(_ spel: Spel, _ stand: Stand) -> String {
         if stand.winnaar != nil { return "Afgelopen" }
         let leg = stand.legs.reduce(0, +) + 1
+        if spel.instellingen.sets > 1 { return "Set \(stand.setNummer + 1) · Leg \(leg)" }
+        return "Leg \(stand.legNummer + 1)"
+    }
+
+    /// De spelvorm als ondertitel, alleen als het niet gewoon 501 is ("301", "701", "501 double-in"); anders leeg.
+    private func spelvorm(_ spel: Spel) -> String {
         let i = spel.instellingen
-        let vorm = i.doubleIn ? "\(i.startScore) double-in" : "\(i.startScore)"
-        let voorop = (i.startScore != 501 || i.doubleIn) ? "\(vorm) · " : ""
-        if i.sets > 1 { return "\(voorop)Set \(stand.setNummer + 1) · Leg \(leg)" }
-        return "\(voorop)Leg \(stand.legNummer + 1)"
+        if i.doubleIn { return "\(i.startScore) double-in" }
+        return i.startScore == 501 ? "" : "\(i.startScore)"
     }
 
     private func toonMelding(_ spel: Spel) {
