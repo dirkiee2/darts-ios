@@ -27,7 +27,7 @@ enum LaatstePotje: Equatable {
             if i.dartbot == nil, i.spelers.count > 1 { i.beginner = (i.beginner + 1) % i.spelers.count }
             return .x01(i)
         case .cricket(var i):
-            if i.spelers.count > 1 { i.beginner = (i.beginner + 1) % i.spelers.count }
+            if i.dartbot == nil, i.spelers.count > 1 { i.beginner = (i.beginner + 1) % i.spelers.count }
             return .cricket(i)
         }
     }
@@ -52,7 +52,9 @@ enum LaatstePotje: Equatable {
             if let niveau = i.dartbot { tekst += " · Dartbot niveau \(niveau)" }
             return tekst
         case .cricket(let i):
-            return i.legs > 1 ? "Cricket · best of \(2 * i.legs - 1) legs" : "Cricket"
+            var tekst = i.legs > 1 ? "Cricket · best of \(2 * i.legs - 1) legs" : "Cricket"
+            if let niveau = i.dartbot { tekst += " · Dartbot niveau \(niveau)" }
+            return tekst
         }
     }
 }
@@ -224,6 +226,9 @@ struct Voorkeuren {
                   let i = try? JSONDecoder().decode(CricketInstellingen.self, from: data) else { return nil }
             let n = i.spelers.count
             guard (2...4).contains(n), (1...5).contains(i.legs), (0..<n).contains(i.beginner) else { return nil }
+            if let niveau = i.dartbot {
+                guard (1...10).contains(niveau), n == 2 else { return nil }
+            }
             return i
         }
         nonmutating set {

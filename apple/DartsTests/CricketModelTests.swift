@@ -251,4 +251,160 @@ final class CricketModelTests: XCTestCase {
         u.soort = "iets-anders"
         XCTAssertEqual(Statistiek.speler("Jan", [u]).potjes, 0)
     }
+
+    // MARK: Dartbot
+
+    /// Een model waarin Dartbot meteen (zonder wachttijd) gooit; het scherm is in beeld.
+    private func botModel(beginner: Int = 0, wachtijd: Duration = .zero) -> CricketModel {
+        let model = CricketModel(opslag: opslag, stem: nil, wachtijd: wachtijd, pijlWacht: .zero)
+        model.start(CricketInstellingen(spelers: ["Jan", "Dartbot"], legs: 1, beginner: beginner, dartbot: 5))
+        model.hervatBot()
+        return model
+    }
+
+    func testBotGooitDrieNaJouwBeurt() async throws {
+        let model = botModel()
+        XCTAssertFalse(model.botDenkt, "Jan begint")
+        mis(model)
+        XCTAssertTrue(model.botDenkt)
+        await model.botTaak?.value
+        XCTAssertFalse(model.botDenkt)
+        XCTAssertNil(model.botTaak)
+        let spel = try XCTUnwrap(model.spel)
+        XCTAssertEqual(spel.pijlen.count, 6)
+        XCTAssertEqual(spel.pijlen.map(\.speler), [0, 0, 0, 1, 1, 1])
+        XCTAssertEqual(spel.stand.aanBeurt, 0)
+        XCTAssertEqual(spel.stand.pijlInBeurt, 0)
+    }
+
+    func testBotBegintAlsHijAanDeBeurtIs() async throws {
+        let model = botModel(beginner: 1)
+        XCTAssertTrue(model.botDenkt)
+        await model.botTaak?.value
+        let spel = try XCTUnwrap(model.spel)
+        XCTAssertEqual(spel.pijlen.map(\.speler), [1, 1, 1])
+        XCTAssertEqual(spel.stand.aanBeurt, 0)
+        XCTAssertFalse(model.kanOngedaan, "alleen de bot heeft gegooid")
+    }
+
+    func testInvoerGeweigerdAlsBotAanDeBeurtIs() throws {
+        let model = botModel(wachtijd: .seconds(3600))
+        mis(model)
+        XCTAssertTrue(model.botDenkt)
+        model.gooi(20)
+        XCTAssertEqual(model.spel?.pijlen.count, 3, "de pijl van jou telt niet terwijl Dartbot aan de beurt is")
+        // Ook als hij even niet denkt (scherm weg), blijft het zijn beurt.
+        model.pauzeBot()
+        XCTAssertFalse(model.botDenkt)
+        model.gooi(20)
+        XCTAssertEqual(model.spel?.pijlen.count, 3)
+        XCTAssertEqual(model.spel?.stand.aanBeurt, 1)
+    }
+
+    func testOngedaanHaaltBotPijlenEnJouwLaatstePijlWeg() async throws {
+        let model = botModel()
+        XCTAssertFalse(model.kanOngedaan, "nog niets van jou")
+        model.gooi(20)
+        model.gooi(19)
+        model.gooi(18)
+        await model.botTaak?.value
+        XCTAssertEqual(model.spel?.pijlen.count, 6)
+        XCTAssertTrue(model.kanOngedaan)
+        model.ongedaan()
+        let spel = try XCTUnwrap(model.spel)
+        XCTAssertEqual(spel.pijlen.count, 2, "de drie pijlen van Dartbot en jouw laatste pijl zijn weg")
+        XCTAssertEqual(spel.pijlen.map(\.speler), [0, 0])
+        XCTAssertEqual(spel.stand.aanBeurt, 0)
+        XCTAssertEqual(spel.stand.pijlInBeurt, 2)
+        XCTAssertFalse(model.botDenkt)
+        XCTAssertNil(model.botTaak)
+    }
+
+    func testOngedaanTijdensBotDenktAnnuleertDeBot() throws {
+        let model = botModel(wachtijd: .seconds(3600))
+        mis(model)
+        XCTAssertTrue(model.botDenkt)
+        model.ongedaan()
+        XCTAssertFalse(model.botDenkt)
+        XCTAssertNil(model.botTaak)
+        XCTAssertEqual(model.spel?.pijlen.count, 2)
+        XCTAssertEqual(model.spel?.stand.aanBeurt, 0)
+    }
+
+    func testBotWachtTotHetSchermInBeeldIs() async throws {
+        let model = CricketModel(opslag: opslag, stem: nil, wachtijd: .zero, pijlWacht: .zero)
+        model.start(CricketInstellingen(spelers: ["Jan", "Dartbot"], legs: 1, beginner: 1, dartbot: 5))
+        XCTAssertFalse(model.botDenkt, "het scherm is nog niet in beeld")
+        XCTAssertNil(model.botTaak)
+        model.hervatBot()
+        XCTAssertTrue(model.botDenkt)
+        model.pauzeBot()
+        XCTAssertFalse(model.botDenkt)
+        XCTAssertNil(model.botTaak)
+        XCTAssertEqual(model.spel?.pijlen.count, 0)
+    }
+
+    func testStoppenZegtDeBotAf() throws {
+        let model = botModel(wachtijd: .seconds(3600))
+        mis(model)
+        XCTAssertTrue(model.botDenkt)
+        model.stop()
+        XCTAssertFalse(model.botDenkt)
+        XCTAssertNil(model.botTaak)
+        XCTAssertNil(model.spel)
+    }
+
+    func testRevancheMetBotWisseltBeginner() async throws {
+        let model = botModel()
+        model.revanche()
+        XCTAssertEqual(model.spel?.stand.aanBeurt, 1, "Dartbot begint de revanche")
+        XCTAssertEqual(model.spel?.instellingen.dartbot, 5)
+        XCTAssertTrue(model.botDenkt)
+        await model.botTaak?.value
+        XCTAssertEqual(model.spel?.pijlen.count, 3)
+        XCTAssertEqual(Voorkeuren(opslag: opslag).laatsteCricket?.beginner, 1)
+        XCTAssertEqual(Voorkeuren(opslag: opslag).laatsteCricket?.dartbot, 5)
+    }
+
+    func testBotPotjeBewaartEnOpentWeer() throws {
+        let model = botModel(wachtijd: .seconds(3600))
+        mis(model)
+        model.pauzeBot()
+        let nieuw = CricketModel(opslag: opslag, stem: nil)
+        XCTAssertEqual(nieuw.spel?.instellingen.dartbot, 5)
+        XCTAssertEqual(nieuw.spel?.pijlen.count, 3)
+    }
+
+    func testUitslagMetBotTeltDartbotNietMee() throws {
+        var spel = CricketSpel(CricketInstellingen(spelers: ["Jan", "Dartbot"], legs: 1, beginner: 0, dartbot: 5))
+        for groep in [[20, 19, 18], [17, 16, 15]] {
+            for doel in groep { try spel.gooi(doel: doel, keer: 3) }
+            for _ in 0..<3 { try spel.gooi(doel: nil, keer: 0) }
+        }
+        try spel.gooi(doel: 25, keer: 2)
+        try spel.gooi(doel: 25, keer: 1)
+        XCTAssertEqual(spel.stand.winnaar, 0)
+        let model = botModel()
+        model.zet(spel)
+        let u = try XCTUnwrap(Uitslag.van(try XCTUnwrap(model.spel)))
+        XCTAssertEqual(u.bot, 5)
+        XCTAssertEqual(u.namen, ["Jan", "Dartbot"])
+        XCTAssertEqual(u.soort, "cricket")
+        XCTAssertNotNil(Statistiek.cricket("Jan", [u]))
+        XCTAssertNil(Statistiek.cricket("Dartbot", [u]), "Dartbot telt niet mee in de statistieken")
+        XCTAssertEqual(Statistiek.namen([u]), ["Jan"])
+        // Zonder Dartbot blijft het veld leeg.
+        let gewoon = CricketSpel(CricketInstellingen(spelers: ["Jan", "Piet"], legs: 1))
+        XCTAssertNil(gewoon.instellingen.dartbot)
+    }
+
+    func testProefCricketBot() throws {
+        let s = try XCTUnwrap(Proef.cricket("cricket-bot"))
+        XCTAssertEqual(s.instellingen.spelers, ["Jan", "Dartbot"])
+        XCTAssertEqual(s.instellingen.dartbot, 5)
+        XCTAssertNil(s.stand.winnaar)
+        XCTAssertEqual(s.stand.aanBeurt, 0, "Jan is aan de beurt")
+        XCTAssertEqual(s.stand.pijlInBeurt, 0)
+        XCTAssertTrue(s.pijlen.contains { $0.speler == 1 }, "Dartbot heeft al gegooid")
+    }
 }

@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// Voorbeeldgegevens voor tests en schermafbeeldingen: `-dartsProef leeg|opnieuw|twee|een|vier|doublein|einde|eindevier|toernooi|toernooiklaar`.
+/// Voorbeeldgegevens voor tests en schermafbeeldingen: `-dartsProef leeg|opnieuw|twee|een|vier|doublein|einde|eindevier|cricket-bot|toernooi|toernooiklaar`.
 /// Gebruikt een eigen opslag, zodat echte gegevens nooit geraakt worden.
 enum Proef {
     static var modus: String? { UserDefaults.standard.string(forKey: "dartsProef") }
@@ -107,6 +107,7 @@ enum Proef {
         case "cricket-drie": return cricketDrie()
         case "cricket-vier": return cricketVier()
         case "cricket-einde": return cricketEinde()
+        case "cricket-bot": return cricketBot()
         default: return nil
         }
     }
@@ -119,6 +120,18 @@ enum Proef {
             [(20, 3), (19, 2), (18, 1)], [(20, 1), (20, 2), (19, 1)], // Piet, Jan
             [(19, 3), (18, 1), (18, 1)], [(17, 2), (17, 1), (17, 3)],
             [(17, 2), (16, 1), (16, 2)], [(15, 1)],
+        ]
+        speelCricket(&s, beurten)
+        return s
+    }
+
+    /// Jan tegen Dartbot (niveau 5), halverwege een leg: Jan heeft 20, 19 en 18 open gegooid, Dartbot heeft er ook wat
+    /// van geraakt en Jan is weer aan de beurt.
+    private static func cricketBot() -> CricketSpel {
+        var s = CricketSpel(CricketInstellingen(spelers: ["Jan", "Dartbot"], legs: 3, beginner: 0, dartbot: 5))
+        let beurten: [[Dart]] = [
+            [(20, 3), (19, 2), (18, 1)], [(20, 1), (20, 1), (19, 1)], // Jan, Dartbot
+            [(19, 1), (18, 2), (17, 3)], [(20, 1), (18, 1), (nil, 0)],
         ]
         speelCricket(&s, beurten)
         return s

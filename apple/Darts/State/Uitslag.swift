@@ -91,6 +91,7 @@ final class Uitslag {
                         legsPerSet: c.instellingen.legs, startScore: 0)
         u.soort = "cricket"
         u.marksPerRonde = (0..<n).map { c.marksPerRonde($0) }
+        u.bot = c.instellingen.dartbot
         return u
     }
 

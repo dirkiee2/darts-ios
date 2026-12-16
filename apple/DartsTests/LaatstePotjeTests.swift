@@ -73,6 +73,25 @@ final class LaatstePotjeTests: XCTestCase {
         XCTAssertEqual(bot.volgende, bot)
         let c = LaatstePotje.cricket(CricketInstellingen(spelers: ["Jan", "Piet", "Klaas"], beginner: 0))
         XCTAssertEqual(c.volgende, .cricket(CricketInstellingen(spelers: ["Jan", "Piet", "Klaas"], beginner: 1)))
+        let cricketBot = LaatstePotje.cricket(CricketInstellingen(spelers: ["Jan", "Dartbot"], beginner: 0, dartbot: 5))
+        XCTAssertEqual(cricketBot.volgende, cricketBot, "bij Dartbot blijft de beginner staan")
+    }
+
+    func testCricketMetDartbotOpslaanEnControleren() {
+        let d = nieuweOpslag()
+        let v = Voorkeuren(opslag: d)
+        let goed = CricketInstellingen(spelers: ["Jan", "Dartbot"], legs: 2, beginner: 1, dartbot: 7)
+        v.bewaarLaatste(goed)
+        XCTAssertEqual(v.laatsteCricket, goed)
+        XCTAssertEqual(v.laatstePotje, .cricket(goed))
+        XCTAssertEqual(LaatstePotje.cricket(goed).spelvorm, "Cricket · best of 3 legs · Dartbot niveau 7")
+        let slecht = [CricketInstellingen(spelers: ["Jan", "Dartbot"], dartbot: 11),
+                      CricketInstellingen(spelers: ["Jan", "Dartbot"], dartbot: 0),
+                      CricketInstellingen(spelers: ["Jan", "Piet", "Dartbot"], dartbot: 5)]
+        for c in slecht {
+            d.set(try? JSONEncoder().encode(c), forKey: "darts.laatsteCricket")
+            XCTAssertNil(v.laatsteCricket, "\(c)")
+        }
     }
 
     func testSpelvorm() {
