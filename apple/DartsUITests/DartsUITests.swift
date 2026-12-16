@@ -88,7 +88,10 @@ final class DartsUITests: XCTestCase {
         if !lijst.waitForNonExistence(timeout: 5), lijst.exists {
             lijst.swipeDown(velocity: .fast)
         }
-        XCTAssertTrue(deel.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        // Terug op het eindscherm: het deelvenster is weg en de deelknop staat er nog.
+        XCTAssertTrue(lijst.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(deel.exists)
+        XCTAssertTrue(app.staticTexts["winnaar"].exists)
     }
 
     @MainActor

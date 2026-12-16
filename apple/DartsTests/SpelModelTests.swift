@@ -263,6 +263,8 @@ final class SpelModelTests: XCTestCase {
         XCTAssertEqual(model.spel?.worpen.count, 0, "binnen de rusttijd telt de eerste pijl niet")
         let alleen = SpelModel(opslag: opslag, tikRust: .seconds(5))
         alleen.start(Instellingen(spelers: ["A"], startScore: 501))
+        // De opslag onthoudt "per pijl" van het eerste model; snelknoppen werken alleen bij totaal.
+        alleen.zetPerPijl(false)
         alleen.snel(60)
         alleen.snel(45)
         XCTAssertEqual(alleen.spel?.beurten.count, 2, "dezelfde speler: geen rusttijd")

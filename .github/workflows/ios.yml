@@ -102,6 +102,8 @@ jobs:
             }
           grep -E "✔|✘|Test run|Executed|passed|failed" test.log | tail -n 40
       - name: App bouwen voor de simulator
+        # Ook als een test faalt: dan zijn de schermafbeeldingen er toch om te bekijken.
+        if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           xcodebuild build -project apple/Darts.xcodeproj -scheme Darts \
@@ -114,6 +116,7 @@ jobs:
           echo "Gecompileerd app-icoon: $ICON_NAME"
           test "$ICON_NAME" = "AppIcon"
       - name: Schermafbeeldingen (licht & donker)
+        if: ${{ !cancelled() }}
         run: bash scripts/schermen.sh build-native/Build/Products/Release-iphonesimulator/Darts.app shots
       - uses: actions/upload-artifact@v4
         if: always()
