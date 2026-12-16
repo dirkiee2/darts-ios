@@ -30,13 +30,11 @@ struct DeelKnop<Plaatje: View>: View {
             }
     }
 
-    @ViewBuilder private var knop: some View {
-        if let beeld {
-            ShareLink(item: beeld, preview: SharePreview("Uitslag", image: beeld)) { label }
-        } else {
-            Button {} label: { label }
-                .disabled(true)
-        }
+    /// Altijd dezelfde `ShareLink`: tot het plaatje klaar is uitgeschakeld, zodat de knop niet verspringt.
+    private var knop: some View {
+        let item = beeld ?? Image(systemName: "square.and.arrow.up")
+        return ShareLink(item: item, preview: SharePreview("Uitslag", image: item)) { label }
+            .disabled(beeld == nil)
     }
 
     private var label: some View {

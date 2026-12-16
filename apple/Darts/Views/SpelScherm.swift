@@ -242,9 +242,11 @@ struct SpelScherm: View {
                 SnelKnoppen { model.snel($0) }
                     .disabled(model.botDenkt)
                     .opacity(model.botDenkt ? 0.4 : 1)
-                Cijferblok(okLabel: model.invoer.isEmpty ? "0 punten" : "OK",
+                Cijferblok(okLabel: okTekst,
                            okNeutraal: model.invoer.isEmpty,
-                           terugActief: model.invoer.isEmpty && model.kanOngedaan,
+                           terugActief: model.invoer.isEmpty && model.kanOngedaan && !model.wisBlok,
+                           wisGedimd: model.invoer.isEmpty && model.wisBlok && model.kanOngedaan,
+                           terugLabel: terugTekst(spel),
                            tik: { model.tik($0) },
                            wis: { model.wis() },
                            terug: { model.ongedaan() },
@@ -256,11 +258,18 @@ struct SpelScherm: View {
         .frame(height: hoogte)
     }
 
+    /// "0 punten" bij lege invoer, anders "60 punten" (een ongeldig getal blijft gewoon "… punten").
+    private var okTekst: String {
+        if model.invoer.isEmpty { return "0 punten" }
+        return "\(Int(model.invoer) ?? 0) punten"
+    }
+
     private func pijlRegel(_ spel: Spel, _ stand: Stand) -> some View {
         let naam = spel.instellingen.spelers[stand.aanBeurt]
         return HStack(spacing: 5) {
             if model.botDenkt {
-                Text("Dartbot gooit…")
+                ProgressView().controlSize(.small)
+                Text("Dartbot gooit…").foregroundStyle(.secondary)
             } else if spraak.aan {
                 Text(naam).foregroundStyle(Color.accentColor)
                 Text("· Spraak werkt bij Totaal").foregroundStyle(.secondary).layoutPriority(1)
@@ -461,6 +470,7 @@ struct SpelerKaart: View {
                 if aanBeurt {
                     Image(systemName: "play.fill")
                         .font(.caption2).foregroundStyle(Color.accentColor)
+                        .accessibilityHidden(true)
                 }
                 Text(naam).font(compact ? .subheadline.bold() : .headline)
                     .lineLimit(1).minimumScaleFactor(0.75)
@@ -546,28 +556,45 @@ struct SpelerKaart: View {
         }
     }
 
-    /// Bij de speler die gooit groot genoeg om op afstand te lezen; bij de anderen klein.
-    private var tipFont: Font {
-        if !aanBeurt { return compact ? .caption.bold() : .callout.bold() }
-        if klein { return .footnote.weight(.semibold) }
-        return compact ? .headline.weight(.semibold) : .title3.weight(.semibold)
+    /// De lettergroottes die de tip-rij kan krijgen, van groot naar klein. De hele rij krijgt er één (`ViewThatFits`).
+    private var tipFonts: [Font] {
+        if !aanBeurt { return compact ? [.caption.bold()] : [.callout.bold(), .caption.bold()] }
+        if klein { return [.footnote.weight(.semibold)] }
+        if compact { return [.headline.weight(.semibold), .subheadline.weight(.semibold), .footnote.weight(.semibold)] }
+        return [.title3.weight(.semibold), .headline.weight(.semibold), .callout.weight(.semibold)]
     }
 
-    private var tip: some View {
-        let advies = isIn ? Uitgooi.advies(rest, over: resterendePijlen) : nil
-        let pijlen = advies?.vakjes ?? [isIn ? "–" : "Nog niet in"]
-        return HStack(spacing: 4) {
+    /// Vaste hoogte van de tip-rij, voor de actieve en de andere kaart even hoog.
+    private var tipHoogte: CGFloat {
+        if klein { return 24 }
+        return compact ? 30 : 38
+    }
+
+    private func tipRij(_ pijlen: [String], font: Font) -> some View {
+        HStack(spacing: 4) {
             ForEach(pijlen.indices, id: \.self) { index in
                 Text(pijlen[index])
-                    .font(tipFont)
+                    .font(font)
                     .monospacedDigit()
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .fixedSize()
                     .padding(.horizontal, aanBeurt ? 8 : 6)
                     .padding(.vertical, aanBeurt ? (compact ? 3 : 6) : (compact ? 2 : 4))
                     .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
             }
         }
+    }
+
+    private var tip: some View {
+        let advies = isIn ? Uitgooi.advies(rest, over: resterendePijlen) : nil
+        let pijlen = advies?.vakjes ?? [isIn ? "–" : "Nog niet in"]
+        let fonts = tipFonts
+        return ViewThatFits(in: .horizontal) {
+            tipRij(pijlen, font: fonts[0])
+            tipRij(pijlen, font: fonts[min(1, fonts.count - 1)])
+            tipRij(pijlen, font: fonts[min(2, fonts.count - 1)])
+        }
+        .frame(maxWidth: .infinity, minHeight: tipHoogte, maxHeight: tipHoogte, alignment: .leading)
         .foregroundStyle(aanBeurt ? Color.primary : Color.secondary)
         .padding(.top, compact ? 1 : 3)
         .accessibilityElement(children: .ignore)
@@ -644,6 +671,9 @@ struct Cijferblok: View {
     var okNeutraal = false
     /// Is de invoer leeg en kan er iets terug, dan is de wis-toets een terug-toets.
     var terugActief = false
+    /// De wis-toets is nog in rust (na het laatste cijfer, OK of ongedaan): hij doet niets en staat gedimd.
+    var wisGedimd = false
+    var terugLabel = "Laatste beurt terugdraaien"
     let tik: (Int) -> Void
     let wis: () -> Void
     var terug: () -> Void = {}
@@ -660,27 +690,56 @@ struct Cijferblok: View {
             }
             HStack(spacing: 8) {
                 if terugActief {
-                    toets(Image(systemName: "arrow.uturn.backward"), id: "toetsTerug",
-                          label: "Laatste beurt terugdraaien") { terug() }
+                    terugToets
                 } else {
                     toets(Image(systemName: "delete.left"), id: "toetsWis", label: "Wis") { wis() }
+                        .opacity(wisGedimd ? 0.4 : 1)
                 }
                 toets(Text("0"), id: "toets0") { tik(0) }
                 Button(action: ok) {
                     Text(okLabel)
                         .font(.system(size: okLabel == "OK" ? 26 : 20, weight: .bold, design: .rounded))
-                        .lineLimit(1).minimumScaleFactor(0.75)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                        .padding(.horizontal, 4)
                         .foregroundStyle(okNeutraal ? Color.primary : Color.white)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(okNeutraal ? Color.kaart : Color.knopGroen,
                                     in: RoundedRectangle(cornerRadius: KaartHoek.binnen, style: .continuous))
+                        .overlay { okRand }
                 }
                 .buttonStyle(DrukStijl())
                 .accessibilityIdentifier("toetsOK")
-                .accessibilityLabel(okLabel == "0 punten" ? "Nul gooien" : "Bevestig")
+                .accessibilityLabel(okNeutraal ? "Nul gooien" : "Bevestig")
             }
         }
         .frame(maxHeight: .infinity)
+    }
+
+    /// Een fijne groene rand zolang OK neutraal is, zodat hij niet op een cijfertoets lijkt.
+    @ViewBuilder private var okRand: some View {
+        if okNeutraal {
+            RoundedRectangle(cornerRadius: KaartHoek.binnen, style: .continuous)
+                .strokeBorder(Color.knopGroen.opacity(0.5), lineWidth: 1.5)
+        }
+    }
+
+    /// De terug-toets ziet er duidelijk anders uit dan wis: een gekleurd pijltje met het woord "Terug".
+    private var terugToets: some View {
+        Button(action: terug) {
+            VStack(spacing: 2) {
+                Image(systemName: "arrow.uturn.backward")
+                    .font(.system(size: 26, weight: .semibold, design: .rounded))
+                Text("Terug")
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+            }
+            .foregroundStyle(Color.knopGroen)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.kaart, in: RoundedRectangle(cornerRadius: KaartHoek.binnen, style: .continuous))
+        }
+        .buttonStyle(DrukStijl())
+        .frame(minHeight: 48)
+        .accessibilityIdentifier("toetsTerug")
+        .accessibilityLabel(terugLabel)
     }
 
     private func toets(_ inhoud: some View, id: String, label: String? = nil, actie: @escaping () -> Void) -> some View {

@@ -153,9 +153,10 @@ struct CricketKop: View {
         VStack(spacing: 2) {
             HStack(spacing: 5) {
                 Image(systemName: "play.fill")
-                    .font(.system(size: 8))
+                    .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(aanBeurt ? Color.accentColor : Color.clear)
-                    .frame(width: 8, height: 8)
+                    .frame(width: 10, height: 10)
+                    .accessibilityHidden(true)
                 Text(naam)
                     .font(compact ? .subheadline.weight(.semibold) : .headline)
                     .lineLimit(1)

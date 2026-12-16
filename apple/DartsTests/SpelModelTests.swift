@@ -228,6 +228,46 @@ final class SpelModelTests: XCTestCase {
         XCTAssertEqual(model.spel?.beurten.count, 2, "na de rusttijd telt de tik weer")
     }
 
+    /// Na het laatste cijfer wissen (en na OK en ongedaan) blijft de wis-toets even in rust; daarna kan hij terug worden.
+    func testWisRustBlijftEvenActief() async throws {
+        let model = SpelModel(opslag: opslag, tikRust: .zero, wisRust: .milliseconds(150))
+        model.start(Instellingen(spelers: ["A", "B"], startScore: 501))
+        model.tik(1)
+        model.tik(4)
+        model.wis()
+        XCTAssertFalse(model.wisBlok, "er staat nog een cijfer")
+        model.wis()
+        XCTAssertTrue(model.wisBlok, "het laatste cijfer is gewist")
+        model.wis()
+        XCTAssertEqual(model.invoer, "")
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertFalse(model.wisBlok)
+        model.snel(60)
+        XCTAssertTrue(model.wisBlok, "na een beurt")
+        model.ongedaan()
+        XCTAssertTrue(model.wisBlok, "na ongedaan")
+        let zonder = SpelModel(opslag: opslag, tikRust: .zero, wisRust: .zero)
+        zonder.start(Instellingen(spelers: ["A", "B"], startScore: 501))
+        zonder.snel(60)
+        XCTAssertFalse(zonder.wisBlok)
+    }
+
+    /// De eerste pijl van een nieuwe speler (per pijl) telt niet direct na de vorige beurt; dezelfde speler wel.
+    func testEerstePijlInRust() {
+        let model = SpelModel(opslag: opslag, tikRust: .seconds(5))
+        model.start(Instellingen(spelers: ["A", "B"], startScore: 501))
+        model.zetPerPijl(true)
+        for _ in 0..<3 { model.gooiPijl(20, keer: 1) }
+        XCTAssertEqual(model.spel?.beurten.count, 1)
+        model.gooiPijl(20, keer: 1)
+        XCTAssertEqual(model.spel?.worpen.count, 0, "binnen de rusttijd telt de eerste pijl niet")
+        let alleen = SpelModel(opslag: opslag, tikRust: .seconds(5))
+        alleen.start(Instellingen(spelers: ["A"], startScore: 501))
+        alleen.snel(60)
+        alleen.snel(45)
+        XCTAssertEqual(alleen.spel?.beurten.count, 2, "dezelfde speler: geen rusttijd")
+    }
+
     // MARK: Dartbot
 
     private func botSpel(beginner: Int = 0, legs: Int = 3) -> Spel {

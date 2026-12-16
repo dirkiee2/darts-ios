@@ -66,7 +66,7 @@ final class DartsUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-dartsProef", "einde", "-dartsScherm", "spel"]
         app.launch()
-        let deel = app.buttons["deelUitslag"]
+        let deel = app.buttons["deelUitslag"].firstMatch
         XCTAssertTrue(deel.waitForExistence(timeout: 10))
         // Tot het plaatje klaar is staat er een uitgeschakelde knop.
         XCTAssertTrue(deel.wait(for: \.isEnabled, toEqual: true, timeout: 10))

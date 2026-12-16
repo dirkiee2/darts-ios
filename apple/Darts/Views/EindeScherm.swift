@@ -18,6 +18,7 @@ struct EindeScherm: View {
         NavigationStack {
             inhoud(stand, namen, rijen)
                 .navigationBarTitleDisplayMode(.inline)
+                .toolbar(toernooi ? .hidden : .automatic, for: .navigationBar)
                 .toolbar {
                     if !toernooi {
                         ToolbarItem(placement: .topBarTrailing) {

@@ -476,7 +476,7 @@ struct VerderToernooiKaart: View {
                 HStack(spacing: 12) {
                     Image(systemName: "trophy").font(.title2).foregroundStyle(Color.accentColor)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Toernooi verder spelen").font(.headline)
+                        Text(toernooi.klaar ? "Toernooi afgelopen" : "Toernooi").font(.headline)
                         Text(ondertitel).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         Text(voortgang).font(.footnote).foregroundStyle(.secondary)
                     }

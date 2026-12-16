@@ -185,9 +185,11 @@ private struct SoortKaart: View {
                 .kaartStijl()
                 .contentShape(Rectangle())
             }
-            .buttonStyle(DrukStijl())
+            // Geen indrukeffect dat de kaart kleiner maakt: de i-knop erboven zou dan verspringen.
+            .buttonStyle(.plain)
             .tint(.primary)
             .accessibilityIdentifier("oefen-\(soort.rawValue)")
+            .accessibilityAction(named: "Uitleg") { toonUitleg = true }
             uitlegKnop
         }
     }

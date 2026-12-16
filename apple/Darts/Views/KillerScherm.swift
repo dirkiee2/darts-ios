@@ -292,6 +292,7 @@ struct KillerKaart: View {
                 if aanBeurt {
                     Image(systemName: "play.fill")
                         .font(.caption2).foregroundStyle(Color.accentColor)
+                        .accessibilityHidden(true)
                 }
                 Text(naam)
                     .font(.headline)

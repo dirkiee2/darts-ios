@@ -25,7 +25,7 @@ enum Spelvorm {
     }
 
     private static func winnen(sets: Int, legsPerSet: Int) -> String {
-        if sets > 1 { return "eerst tot " + Self.sets(sets) + " · " + legs(legsPerSet) + " per set" }
+        if sets > 1 { return "eerst tot " + Self.sets(sets) + " · per set eerst tot " + legs(legsPerSet) }
         return "eerst tot " + legs(legsPerSet)
     }
 }

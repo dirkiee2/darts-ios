@@ -100,7 +100,8 @@ struct CricketScherm: View {
             .accessibilityIdentifier("stem")
         }
         ToolbarItem(placement: .vastRechts) {
-            Button("Laatste pijl terugdraaien", systemImage: "arrow.uturn.backward") { model.ongedaan() }
+            Button(spel.instellingen.dartbot == nil ? "Laatste pijl terugdraaien" : "Jouw laatste pijl terugdraaien",
+                   systemImage: "arrow.uturn.backward") { model.ongedaan() }
                 .disabled(!model.kanOngedaan)
                 .accessibilityIdentifier("ongedaan")
         }

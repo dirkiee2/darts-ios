@@ -100,7 +100,10 @@ final class LaatstePotjeTests: XCTestCase {
         XCTAssertEqual(LaatstePotje.x01(Instellingen(spelers: ["Jan", "Piet"], legsPerSet: 1, startScore: 301,
                                                      doubleIn: true)).spelvorm, "301 double-in · eerst tot 1 leg")
         XCTAssertEqual(LaatstePotje.x01(Instellingen(spelers: ["Jan", "Piet"], legsPerSet: 3, sets: 3)).spelvorm,
-                       "501 · eerst tot 3 sets · 3 legs per set")
-        XCTAssertEqual(LaatstePotje.cricket(CricketInstellingen(spelers: ["Jan", "Piet"])).spelvorm, "Cricket · eerst tot 3 legs")
+                       "501 · eerst tot 3 sets · per set eerst tot 3 legs")
+        XCTAssertEqual(LaatstePotje.cricket(CricketInstellingen(spelers: ["Jan", "Piet"])).spelvorm, "Cricket · eerst tot 1 leg")
+        var drie = CricketInstellingen(spelers: ["Jan", "Piet"])
+        drie.legs = 3
+        XCTAssertEqual(LaatstePotje.cricket(drie).spelvorm, "Cricket · eerst tot 3 legs")
     }
 }

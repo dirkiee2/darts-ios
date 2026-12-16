@@ -14,7 +14,7 @@ final class SpelvormTests: XCTestCase {
         XCTAssertEqual(Spelvorm.x01(startScore: 501, doubleIn: true, sets: 1, legsPerSet: 3),
                        "501 double-in · eerst tot 3 legs")
         XCTAssertEqual(Spelvorm.x01(startScore: 501, doubleIn: false, sets: 2, legsPerSet: 3),
-                       "501 · eerst tot 2 sets · 3 legs per set")
+                       "501 · eerst tot 2 sets · per set eerst tot 3 legs")
     }
 
     func testCricketEnToernooi() {
