@@ -455,9 +455,9 @@ final class DartsUITests: XCTestCase {
         // Het potje openen, een pijl terugdraaien en weer stoppen.
         app.buttons["verderSpelen"].firstMatch.tap()
         XCTAssertTrue(app.buttons["cricketKnop-15"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Pijl 2 van 3"].exists)
+        XCTAssertTrue(app.staticTexts["· pijl 2 van 3"].exists)
         app.buttons["ongedaan"].tap()
-        XCTAssertTrue(app.staticTexts["Pijl 1 van 3"].waitForExistence(timeout: 5), "de laatste pijl is teruggedraaid")
+        XCTAssertTrue(app.staticTexts["· pijl 1 van 3"].waitForExistence(timeout: 5), "de laatste pijl is teruggedraaid")
         XCTAssertTrue(app.buttons["stop"].exists)
     }
 
@@ -531,18 +531,18 @@ final class DartsUITests: XCTestCase {
         let beurt = app.staticTexts["cricketAanBeurt"]
         XCTAssertTrue(beurt.waitForExistence(timeout: 5))
         XCTAssertEqual(beurt.label, "Jan")
-        XCTAssertTrue(app.staticTexts["Pijl 1 van 3"].exists)
+        XCTAssertTrue(app.staticTexts["· pijl 1 van 3"].exists)
 
         mis(app)
 
         // Dartbot gooit zijn drie pijlen; daarna is Jan weer aan de beurt, op pijl 1.
-        XCTAssertTrue(app.staticTexts["Pijl 1 van 3"].waitForExistence(timeout: 30), "Jan weer aan de beurt: \(beurt.label)")
+        XCTAssertTrue(app.staticTexts["· pijl 1 van 3"].waitForExistence(timeout: 30), "Jan weer aan de beurt: \(beurt.label)")
         XCTAssertEqual(beurt.label, "Jan")
         XCTAssertTrue(app.buttons["cricketKnop-Mis"].isEnabled)
 
         // Ongedaan: Dartbot zijn pijlen en jouw laatste pijl zijn weg, dus Jan staat op pijl 3.
         app.buttons["ongedaan"].tap()
-        XCTAssertTrue(app.staticTexts["Pijl 3 van 3"].waitForExistence(timeout: 10), "Jan staat weer op pijl 3")
+        XCTAssertTrue(app.staticTexts["· pijl 3 van 3"].waitForExistence(timeout: 10), "Jan staat weer op pijl 3")
         XCTAssertEqual(beurt.label, "Jan")
         XCTAssertTrue(app.buttons["cricketKnop-Mis"].isEnabled)
     }

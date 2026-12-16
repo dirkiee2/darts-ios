@@ -164,7 +164,7 @@ struct CricketScherm: View {
 
 // MARK: Pijlregel
 
-/// "Jan · pijl 2 van 3" links, de pijlen van deze beurt rechts ("T20 · 19").
+/// "Jan · pijl 2 van 3" links, de pijlen van deze beurt rechts ("T20 · 19 · –").
 struct CricketPijlRegel: View {
     let naam: String
     /// 1 tot 3 (na de beslissende pijl kan het 3 zijn).
@@ -210,7 +210,7 @@ struct CricketPijlRegel: View {
             .foregroundStyle(Color.accentColor)
             .lineLimit(1)
             .accessibilityIdentifier("cricketAanBeurt")
-        Text("Pijl \(pijl) van 3")
+        Text("· pijl \(pijl) van 3")
             .font(.subheadline.weight(.semibold))
             .lineLimit(1)
             .fixedSize()
@@ -232,7 +232,8 @@ struct CricketPijlRegel: View {
     }
 
     private var pijlenTekst: String {
-        pijlen.map(Opmaak.cricketPijl).joined(separator: " · ")
+        let delen = (0..<3).map { k in k < pijlen.count ? Opmaak.cricketPijl(pijlen[k]) : "–" }
+        return delen.joined(separator: " · ")
     }
 }
 

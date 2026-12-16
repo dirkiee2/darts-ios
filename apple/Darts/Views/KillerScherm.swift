@@ -289,6 +289,10 @@ struct KillerKaart: View {
     private var inhoud: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
+                if aanBeurt {
+                    Image(systemName: "play.fill")
+                        .font(.caption2).foregroundStyle(Color.accentColor)
+                }
                 Text(naam)
                     .font(.headline)
                     .lineLimit(1)

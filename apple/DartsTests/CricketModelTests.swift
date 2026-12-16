@@ -221,7 +221,7 @@ final class CricketModelTests: XCTestCase {
 
     func testStemInstellingIsGedeeld() {
         let stem = Stem(aan: true)
-        let x01 = SpelModel(opslag: opslag, stem: stem)
+        let x01 = SpelModel(opslag: opslag, tikRust: .zero, stem: stem)
         let cricket = CricketModel(opslag: opslag, stem: stem)
         XCTAssertTrue(x01.stemAan)
         XCTAssertTrue(cricket.stemAan)
@@ -234,7 +234,7 @@ final class CricketModelTests: XCTestCase {
     }
 
     func testNieuwPotjeVervangtHetAndereSoort() throws {
-        let x01 = SpelModel(opslag: opslag)
+        let x01 = SpelModel(opslag: opslag, tikRust: .zero)
         let cricket = CricketModel(opslag: opslag)
         let killer = KillerModel(opslag: opslag)
         let toernooi = ToernooiModel(opslag: opslag)

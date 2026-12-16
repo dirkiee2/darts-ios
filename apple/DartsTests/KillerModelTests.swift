@@ -100,7 +100,7 @@ final class KillerModelTests: XCTestCase {
 
     func testStemInstellingIsGedeeld() {
         let stem = Stem(aan: true)
-        let x01 = SpelModel(opslag: opslag, stem: stem)
+        let x01 = SpelModel(opslag: opslag, tikRust: .zero, stem: stem)
         let killer = KillerModel(opslag: opslag, stem: stem)
         XCTAssertTrue(killer.stemAan)
         killer.zetStem(false)
@@ -109,7 +109,7 @@ final class KillerModelTests: XCTestCase {
     }
 
     func testNieuwPotjeVervangtDeAndereSoorten() throws {
-        let x01 = SpelModel(opslag: opslag)
+        let x01 = SpelModel(opslag: opslag, tikRust: .zero)
         let cricket = CricketModel(opslag: opslag)
         let killer = KillerModel(opslag: opslag)
         let toernooi = ToernooiModel(opslag: opslag)

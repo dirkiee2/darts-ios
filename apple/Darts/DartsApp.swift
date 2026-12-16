@@ -14,7 +14,7 @@ struct DartsApp: App {
         if let modus = Proef.modus {
             let opslag = Proef.opslag()
             voorkeuren = Voorkeuren(opslag: opslag)
-            let model = SpelModel(opslag: opslag)
+            let model = SpelModel(opslag: opslag, tikRust: .zero)
             let toernooiModel = ToernooiModel(opslag: opslag)
             if let t = Proef.toernooi(modus) { toernooiModel.begin(t) }
             _toernooiModel = State(initialValue: toernooiModel)

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Het krijtbord: per speler een kolom met punten en marks, de getallen 20 tot 15 en de bull in het midden.
-/// Wie aan de beurt is heeft de accentrand en het stipje, zoals op de X01-kaart. Een getal dat iedereen
+/// Wie aan de beurt is heeft de accentrand en de ▶, zoals op de X01-kaart. Een getal dat iedereen
 /// gesloten heeft is gedimd en doorgestreept.
 struct CricketBord: View {
     let spel: CricketSpel
@@ -140,7 +140,7 @@ struct CricketBord: View {
     }
 }
 
-/// Bovenaan een kolom: naam met stipje, de punten groot en bij meerdere legs de gewonnen legs.
+/// Bovenaan een kolom: naam met een ▶ voor wie aan de beurt is, de punten groot en bij meerdere legs de gewonnen legs.
 struct CricketKop: View {
     let naam: String
     let punten: Int
@@ -152,12 +152,14 @@ struct CricketKop: View {
     var body: some View {
         VStack(spacing: 2) {
             HStack(spacing: 5) {
-                Circle()
-                    .fill(aanBeurt ? Color.accentColor : Color.clear)
+                Image(systemName: "play.fill")
+                    .font(.system(size: 8))
+                    .foregroundStyle(aanBeurt ? Color.accentColor : Color.clear)
                     .frame(width: 8, height: 8)
                 Text(naam)
                     .font(compact ? .subheadline.weight(.semibold) : .headline)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
             Text("\(punten)")
                 .font(.system(size: compact ? 34 : 46, weight: .bold, design: .rounded))

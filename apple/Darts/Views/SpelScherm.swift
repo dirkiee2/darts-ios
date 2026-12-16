@@ -243,8 +243,11 @@ struct SpelScherm: View {
                     .disabled(model.botDenkt)
                     .opacity(model.botDenkt ? 0.4 : 1)
                 Cijferblok(okLabel: model.invoer.isEmpty ? "0 punten" : "OK",
+                           okNeutraal: model.invoer.isEmpty,
+                           terugActief: model.invoer.isEmpty && model.kanOngedaan,
                            tik: { model.tik($0) },
                            wis: { model.wis() },
+                           terug: { model.ongedaan() },
                            ok: { model.bevestig() })
                     .disabled(model.botDenkt)
                     .opacity(model.botDenkt ? 0.4 : 1)
@@ -263,7 +266,7 @@ struct SpelScherm: View {
                 Text("· Spraak werkt bij Totaal").foregroundStyle(.secondary).layoutPriority(1)
             } else {
                 Text(naam).foregroundStyle(Color.accentColor)
-                Text("· Pijl \(spel.worpen.count + 1) van 3").layoutPriority(1)
+                Text("· pijl \(spel.worpen.count + 1) van 3").layoutPriority(1)
             }
             Spacer(minLength: 0)
         }
@@ -331,8 +334,12 @@ struct SpelScherm: View {
             } else if spraak.aan && !model.botDenkt {
                 luisterRegel
             } else {
-                Text(model.botDenkt ? "Even wachten…" : "\(naam) gooit")
-                    .foregroundStyle(Color.accentColor)
+                if model.botDenkt {
+                    ProgressView().controlSize(.small)
+                    Text("Dartbot gooit…").foregroundStyle(.secondary)
+                } else {
+                    Text("\(naam) gooit").foregroundStyle(Color.accentColor)
+                }
             }
             Spacer(minLength: 0)
             Text(model.invoer.isEmpty ? "0" : model.invoer)
@@ -452,7 +459,7 @@ struct SpelerKaart: View {
         VStack(alignment: .leading, spacing: compact ? 1 : 5) {
             HStack(spacing: 5) {
                 if aanBeurt {
-                    Image(systemName: "arrowtriangle.right.fill")
+                    Image(systemName: "play.fill")
                         .font(.caption2).foregroundStyle(Color.accentColor)
                 }
                 Text(naam).font(compact ? .subheadline.bold() : .headline)
@@ -539,18 +546,25 @@ struct SpelerKaart: View {
         }
     }
 
+    /// Bij de speler die gooit groot genoeg om op afstand te lezen; bij de anderen klein.
+    private var tipFont: Font {
+        if !aanBeurt { return compact ? .caption.bold() : .callout.bold() }
+        if klein { return .footnote.weight(.semibold) }
+        return compact ? .headline.weight(.semibold) : .title3.weight(.semibold)
+    }
+
     private var tip: some View {
         let advies = isIn ? Uitgooi.advies(rest, over: resterendePijlen) : nil
         let pijlen = advies?.vakjes ?? [isIn ? "–" : "Nog niet in"]
         return HStack(spacing: 4) {
             ForEach(pijlen.indices, id: \.self) { index in
                 Text(pijlen[index])
-                    .font(compact ? .caption.bold() : .callout.bold())
+                    .font(tipFont)
                     .monospacedDigit()
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, compact ? 2 : 4)
+                    .minimumScaleFactor(0.6)
+                    .padding(.horizontal, aanBeurt ? 8 : 6)
+                    .padding(.vertical, aanBeurt ? (compact ? 3 : 6) : (compact ? 2 : 4))
                     .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
             }
         }
@@ -626,8 +640,13 @@ struct SnelKnoppen: View {
 /// Groot cijferblok dat de rest van het scherm vult.
 struct Cijferblok: View {
     let okLabel: String
+    /// Bij een lege invoer is OK neutraal (geen groen), zodat een misklik minder opvalt.
+    var okNeutraal = false
+    /// Is de invoer leeg en kan er iets terug, dan is de wis-toets een terug-toets.
+    var terugActief = false
     let tik: (Int) -> Void
     let wis: () -> Void
+    var terug: () -> Void = {}
     let ok: () -> Void
 
     var body: some View {
@@ -640,15 +659,21 @@ struct Cijferblok: View {
                 }
             }
             HStack(spacing: 8) {
-                toets(Image(systemName: "delete.left"), id: "toetsWis", label: "Wis") { wis() }
+                if terugActief {
+                    toets(Image(systemName: "arrow.uturn.backward"), id: "toetsTerug",
+                          label: "Laatste beurt terugdraaien") { terug() }
+                } else {
+                    toets(Image(systemName: "delete.left"), id: "toetsWis", label: "Wis") { wis() }
+                }
                 toets(Text("0"), id: "toets0") { tik(0) }
                 Button(action: ok) {
                     Text(okLabel)
                         .font(.system(size: okLabel == "OK" ? 26 : 20, weight: .bold, design: .rounded))
                         .lineLimit(1).minimumScaleFactor(0.75)
-                        .foregroundStyle(Color(UIColor.systemBackground))
+                        .foregroundStyle(okNeutraal ? Color.primary : Color(UIColor.systemBackground))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color.accentColor, in: RoundedRectangle(cornerRadius: KaartHoek.binnen, style: .continuous))
+                        .background(okNeutraal ? Color.kaart : Color.accentColor,
+                                    in: RoundedRectangle(cornerRadius: KaartHoek.binnen, style: .continuous))
                 }
                 .buttonStyle(DrukStijl())
                 .accessibilityIdentifier("toetsOK")

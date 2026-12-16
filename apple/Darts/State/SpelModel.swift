@@ -58,7 +58,9 @@ final class SpelModel {
     var wachtijd: Duration
     /// Hoe lang zijn pijlen in beeld blijven nadat hij gegooid heeft.
     var zichttijd: Duration
-
+    /// Na een spelerwissel telt een tik op OK of een snelknop zo lang niet (een dubbele tik wordt dan geen 0
+    /// voor de volgende speler). Tests en proefstanden zetten `.zero`.
+    var tikRust: Duration
     @ObservationIgnored private let opslag: UserDefaults
     @ObservationIgnored private let stem: Stem?
     /// De lopende bot-beurt (wachten, dan gooien); `nil` als hij niets te doen heeft.
@@ -66,14 +68,17 @@ final class SpelModel {
     @ObservationIgnored private var zichtTaak: Task<Void, Never>?
     /// Dartbot plant en gooit alleen zolang het spelscherm in beeld is.
     @ObservationIgnored private var zichtbaar = false
+    /// Het moment waarop de laatste beurt is afgerond (voor `tikRust`).
+    @ObservationIgnored private var laatsteWissel: ContinuousClock.Instant?
     @ObservationIgnored var toeval = VasteToeval(zaad: UInt64.random(in: 0...UInt64.max))
 
-    init(opslag: UserDefaults = .standard, stem: Stem? = nil,
+    init(opslag: UserDefaults = .standard, tikRust: Duration = .milliseconds(400), stem: Stem? = nil,
          wachtijd: Duration = .milliseconds(1500), zichttijd: Duration = .seconds(2)) {
         self.opslag = opslag
         self.stem = stem
         self.wachtijd = wachtijd
         self.zichttijd = zichttijd
+        self.tikRust = tikRust
         scoreInvoer = Voorkeuren(opslag: opslag).scoreInvoer
         eigenStemAan = Voorkeuren(opslag: opslag).stem
         stem?.aan = eigenStemAan
@@ -98,6 +103,7 @@ final class SpelModel {
         stem?.stil()
         stopBot()
         botPijlen = nil
+        laatsteWissel = nil
         spel = nieuw
         keer = 1
         scoreInvoer = Voorkeuren(opslag: opslag).scoreInvoer
@@ -176,6 +182,7 @@ final class SpelModel {
         self.spel = spel
         invoer = ""
         botPijlen = nil
+        laatsteWissel = .now
         meld(resultaat)
         omroep(resultaat, score: spel.beurten.last?.score ?? 0, voor: voor)
         bewaar()
@@ -204,8 +211,14 @@ final class SpelModel {
         gooi(score)
     }
 
+    /// Valt een tik binnen de rusttijd na de vorige beurt? Dan telt hij niet.
+    private var inRust: Bool {
+        guard let laatsteWissel else { return false }
+        return ContinuousClock.now < laatsteWissel.advanced(by: tikRust)
+    }
+
     func gooi(_ score: Int) {
-        guard !perPijl, var spel, !botDenkt, !botIsAanBeurt else { return }
+        guard !perPijl, var spel, !botDenkt, !botIsAanBeurt, !inRust else { return }
         let stand = spel.stand
         let rest = stand.rest[stand.aanBeurt]
         if score == rest, let minst = Uitgooi.minstePijlen(rest), minst < 3 {
@@ -253,6 +266,7 @@ final class SpelModel {
         botPijlen = nil
         stem?.stil()
         keer = 1
+        laatsteWissel = nil
         // Bij een nieuwe, nog onvoltooide beurt blijft het antwoord van de bot staan.
         if spel.worpen.isEmpty, spel.instellingen.dartbot != nil {
             while spel.beurten.last?.speler == 1 { spel.ongedaan() }
@@ -341,6 +355,7 @@ final class SpelModel {
         botPijlen = beurt.pijlen
         botScore = bust ? 0 : beurt.score
         botBust = bust
+        laatsteWissel = .now
         meld(gebeurtenis, bot: true)
         omroep(gebeurtenis, score: beurt.score, voor: stand)
         bewaar()

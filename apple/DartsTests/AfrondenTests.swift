@@ -15,7 +15,7 @@ final class AfrondenTests: XCTestCase {
     override func setUpWithError() throws {
         opslag = UserDefaults(suiteName: "darts.tests.\(UUID().uuidString)")
         container = try Opslag.inGeheugen()
-        x01 = SpelModel(opslag: opslag, stem: nil)
+        x01 = SpelModel(opslag: opslag, tikRust: .zero, stem: nil)
         cricket = CricketModel(opslag: opslag, stem: nil)
         killer = KillerModel(opslag: opslag, stem: nil)
         toernooi = ToernooiModel(opslag: opslag)
