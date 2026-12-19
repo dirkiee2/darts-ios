@@ -60,8 +60,12 @@ final class NetwerkLeider: LeiderKanaal {
     var weg: (@MainActor (UUID) -> Void)?
     var veranderd: (@MainActor () -> Void)?
     /// Waar toegang tot het lokale netwerk geweigerd is (de leider adverteert dan niet).
-    private(set) var geweigerd = false {
-        didSet { if geweigerd != oldValue { veranderd?() } }
+    var geweigerd: Bool { luisterGeweigerd || browserGeweigerd }
+    private var luisterGeweigerd = false { didSet { meldWijziging(oud: oldValue || browserGeweigerd) } }
+    private var browserGeweigerd = false { didSet { meldWijziging(oud: luisterGeweigerd || oldValue) } }
+
+    private func meldWijziging(oud: Bool) {
+        if geweigerd != oud { veranderd?() }
     }
 
     private var omschrijving = ""
@@ -74,11 +78,13 @@ final class NetwerkLeider: LeiderKanaal {
     private var klaar: Set<UUID> = []
     private var buffers: [UUID: Data] = [:]
     private var herstelTaak: Task<Void, Never>?
+    private var browserHerstelTaak: Task<Void, Never>?
 
     init() {}
 
     isolated deinit {
         herstelTaak?.cancel()
+        browserHerstelTaak?.cancel()
         luisteraar?.cancel()
         toestemmingBrowser?.cancel()
         for c in verbindingen.values { c.cancel() }
@@ -102,13 +108,32 @@ final class NetwerkLeider: LeiderKanaal {
         b.start(queue: .main)
     }
 
+    /// Na een mislukte detectie-browser (zonder beleidsfout) na 2 s opnieuw starten.
+    private func plantBrowserHerstel() {
+        browserHerstelTaak?.cancel()
+        browserHerstelTaak = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: NetwerkHulp.wachtOpnieuw)
+            guard let self, !Task.isCancelled else { return }
+            self.browserHerstelTaak = nil
+            if self.actief, self.toestemmingBrowser == nil { self.startToestemmingBrowser() }
+        }
+    }
+
     private func toestemmingStaat(_ staat: NWBrowser.State) {
         guard actief else { return }
         switch staat {
-        case .waiting(let fout), .failed(let fout):
-            if NetwerkHulp.isGeweigerd(fout) { geweigerd = true }
+        case .waiting(let fout):
+            if NetwerkHulp.isGeweigerd(fout) { browserGeweigerd = true }
+        case .failed(let fout):
+            toestemmingBrowser?.cancel()
+            toestemmingBrowser = nil
+            if NetwerkHulp.isGeweigerd(fout) {
+                browserGeweigerd = true
+            } else {
+                plantBrowserHerstel()
+            }
         case .ready:
-            geweigerd = false
+            browserGeweigerd = false
         default:
             break
         }
@@ -121,9 +146,12 @@ final class NetwerkLeider: LeiderKanaal {
         luisterVolgnummer += 1
         luisteraar?.cancel()
         luisteraar = nil
+        browserHerstelTaak?.cancel()
+        browserHerstelTaak = nil
         toestemmingBrowser?.cancel()
         toestemmingBrowser = nil
-        geweigerd = false
+        luisterGeweigerd = false
+        browserGeweigerd = false
         // Eerst leegmaken: de `cancelled`-meldingen vinden dan niets meer en roepen geen `weg` aan.
         let alle = verbindingen.values
         verbindingen = [:]
@@ -169,11 +197,11 @@ final class NetwerkLeider: LeiderKanaal {
         guard nummer == luisterVolgnummer, actief else { return }
         switch staat {
         case .ready:
-            geweigerd = false
+            luisterGeweigerd = false
         case .waiting(let fout):
-            if NetwerkHulp.isGeweigerd(fout) { geweigerd = true }
+            if NetwerkHulp.isGeweigerd(fout) { luisterGeweigerd = true }
         case .failed(let fout):
-            if NetwerkHulp.isGeweigerd(fout) { geweigerd = true }
+            if NetwerkHulp.isGeweigerd(fout) { luisterGeweigerd = true }
             luisteraar?.cancel()
             luisteraar = nil
             luisterVolgnummer += 1
@@ -188,10 +216,9 @@ final class NetwerkLeider: LeiderKanaal {
         herstelTaak?.cancel()
         herstelTaak = Task { @MainActor [weak self] in
             try? await Task.sleep(for: NetwerkHulp.wachtOpnieuw)
-            guard let self else { return }
-            // Een geannuleerde taak is vervangen of gestopt en laat `herstelTaak` met rust.
-            defer { if !Task.isCancelled { self.herstelTaak = nil } }
-            guard !Task.isCancelled, self.actief, self.luisteraar == nil else { return }
+            guard let self, !Task.isCancelled else { return }
+            self.herstelTaak = nil
+            guard self.actief, self.luisteraar == nil else { return }
             self.maakLuisteraar()
         }
     }
@@ -499,10 +526,9 @@ final class NetwerkDeelnemer: DeelnemerKanaal {
         herstelTaak?.cancel()
         herstelTaak = Task { @MainActor [weak self] in
             try? await Task.sleep(for: NetwerkHulp.wachtOpnieuw)
-            guard let self else { return }
-            // Een geannuleerde taak is vervangen of gestopt en laat `herstelTaak` met rust.
-            defer { if !Task.isCancelled { self.herstelTaak = nil } }
-            guard !Task.isCancelled, self.zoekt || self.doel != nil else { return }
+            guard let self, !Task.isCancelled else { return }
+            self.herstelTaak = nil
+            guard self.zoekt || self.doel != nil else { return }
             self.startBrowser()
             if self.doel != nil { self.verbindNu() }
         }

@@ -24,7 +24,7 @@ final class BordenModel {
     let telefoon: Telefoon
     private(set) var aantalVerbonden = 0
     private(set) var leiderBereikbaar = false
-    /// Deelnemer: toegang tot het lokale netwerk is geweigerd (het scherm wijst naar Instellingen).
+    /// Leider of deelnemer: toegang tot het lokale netwerk is geweigerd (het scherm wijst naar Instellingen).
     private(set) var netwerkGeweigerd = false
     var melding: String?
     private(set) var gevonden: [GevondenToernooi] = []
@@ -218,7 +218,6 @@ final class BordenModel {
         guard let k = deelnemerKanaal else { return }
         gevonden = k.gevonden
         let nu = k.verbonden
-        leiderBereikbaar = nu
         netwerkGeweigerd = k.geweigerd
         if nu && !laatstVerbonden {
             laatstVerbonden = true
@@ -226,7 +225,9 @@ final class BordenModel {
             meldAan()
         } else if !nu {
             laatstVerbonden = false
+            wachtrijVrij = false
         }
+        leiderBereikbaar = nu && wachtrijVrij
     }
 
     /// Na (her)verbinden: eerst meedoen. De wachtende uitslagen gaan pas na de eerste toestand
@@ -252,7 +253,7 @@ final class BordenModel {
             klaar(antwoord == .ok)
             return
         }
-        guard rol == .deelnemer, let k = deelnemerKanaal, k.verbonden else {
+        guard rol == .deelnemer, let k = deelnemerKanaal, k.verbonden, wachtrijVrij else {
             melding = "Geen verbinding met het toernooi"
             klaar(false)
             return
@@ -301,7 +302,7 @@ final class BordenModel {
         } else if rol == .deelnemer {
             wachtrij[wedstrijd] = spel
             bewaar()
-            if deelnemerKanaal?.verbonden == true {
+            if deelnemerKanaal?.verbonden == true, wachtrijVrij {
                 stuur(.uitslag(wedstrijd: wedstrijd, spel: spel, telefoon: telefoon.id))
             }
         }
@@ -332,7 +333,7 @@ final class BordenModel {
             klaar(spel)
             return
         }
-        guard rol == .deelnemer, let k = deelnemerKanaal, k.verbonden else {
+        guard rol == .deelnemer, let k = deelnemerKanaal, k.verbonden, wachtrijVrij else {
             melding = "Geen verbinding met het toernooi"
             klaar(nil)
             return
@@ -475,7 +476,9 @@ final class BordenModel {
         switch bericht {
         case .toestand(let t):
             if !wachtrijVrij, let oud = toestand, oud.toernooi.id != t.toernooi.id {
-                // Een ander toernooi onder dezelfde naam: het oude is gestopt.
+                // Een ander toernooi onder dezelfde naam: het oude is gestopt. Meld ons wel af,
+                // anders blijft er een bord zonder telefoon in de nieuwe leider staan.
+                stuur(.verlaat(telefoon.id))
                 gestoptDoorLeider()
                 return
             }
@@ -486,6 +489,7 @@ final class BordenModel {
             if !alleenTussenstand { bewaar() }
             if !wachtrijVrij {
                 wachtrijVrij = true
+                leiderBereikbaar = deelnemerKanaal?.verbonden == true
                 stuurWachtrij()
             }
         case .startAntwoord(let wedstrijd, let antwoord):

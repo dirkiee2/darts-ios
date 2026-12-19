@@ -385,6 +385,7 @@ final class BordenModelTests: XCTestCase {
         XCTAssertTrue(d.model.wachtendeUitslagen.isEmpty)
         XCTAssertEqual(d.model.melding, "Het toernooi is gestopt")
         XCTAssertFalse(nieuweLeider.model.toernooi?.wedstrijden[id].gespeeld == true)
+        XCTAssertEqual(nieuweLeider.model.toestand?.telefoons.count, 1)
     }
 
     func testToernooiGestopt() {
