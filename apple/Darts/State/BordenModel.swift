@@ -24,6 +24,8 @@ final class BordenModel {
     let telefoon: Telefoon
     private(set) var aantalVerbonden = 0
     private(set) var leiderBereikbaar = false
+    /// Deelnemer: toegang tot het lokale netwerk is geweigerd (het scherm wijst naar Instellingen).
+    private(set) var netwerkGeweigerd = false
     var melding: String?
     private(set) var gevonden: [GevondenToernooi] = []
     /// Deelnemer: afgeronde potjes (wedstrijd → spel) die de leider nog niet bevestigd heeft.
@@ -214,6 +216,7 @@ final class BordenModel {
         gevonden = k.gevonden
         let nu = k.verbonden
         leiderBereikbaar = nu
+        netwerkGeweigerd = k.geweigerd
         if nu && !laatstVerbonden {
             laatstVerbonden = true
             meldAan()
@@ -552,6 +555,7 @@ final class BordenModel {
         verbindingen = [:]
         aantalVerbonden = 0
         leiderBereikbaar = false
+        netwerkGeweigerd = false
         laatstVerbonden = false
         gevonden = []
     }

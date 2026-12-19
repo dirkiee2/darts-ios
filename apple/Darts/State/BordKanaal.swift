@@ -31,11 +31,17 @@ protocol DeelnemerKanaal: AnyObject {
     var veranderd: (@MainActor () -> Void)? { get set }
     var ontvangen: (@MainActor (Data) -> Void)? { get set }
     var verbonden: Bool { get }
+    /// Waar toegang tot het lokale netwerk geweigerd is; `veranderd` meldt de wijziging.
+    var geweigerd: Bool { get }
     func zoek()
     func stopZoeken()
     func verbind(_ t: GevondenToernooi)
     func verbreek()
     func stuur(_ data: Data)
+}
+
+extension DeelnemerKanaal {
+    var geweigerd: Bool { false }
 }
 
 // MARK: Nep-net
