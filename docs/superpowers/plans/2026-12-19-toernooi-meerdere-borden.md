@@ -36,7 +36,7 @@ Network-framework (Bonjour + peer-to-peer). `BordenModel` koppelt dat aan de sch
 
 ---
 
-### Taak 1: Rekenkern — `BordToestand`, berichten en framing (Linux)
+### Task 1: Rekenkern — `BordToestand`, berichten en framing (Linux)
 
 **Files:**
 - Create: `apple/Darts/Kern/Borden.swift`
@@ -97,7 +97,7 @@ Regels (uit de spec, met keuzes vastgelegd):
 - [ ] **Stap 4: Draai** `swift test`. Verwacht: alles PASS, ook de bestaande tests.
 - [ ] **Stap 5: Commit** ("Kern voor toernooi op meerdere borden: toestand, regels, berichten").
 
-### Taak 2: Kanaal, nep-net en `BordenModel` (zonder echt netwerk)
+### Task 2: Kanaal, nep-net en `BordenModel` (zonder echt netwerk)
 
 **Files:**
 - Create: `apple/Darts/State/BordKanaal.swift` (protocollen en `NepNet`)
@@ -187,7 +187,7 @@ Gedrag:
 - [ ] **Stap 3: Draai** `swift test`. Verwacht: Kern blijft PASS. De nieuwe app-tests draaien pas bij GitHub; noteer dat in het verslag.
 - [ ] **Stap 4: Commit** ("BordenModel en nep-net voor toernooi op meerdere borden").
 
-### Taak 3: Echt netwerk — Network-framework
+### Task 3: Echt netwerk — Network-framework
 
 **Files:**
 - Create: `apple/Darts/State/BordNetwerk.swift` (`NetwerkLeider: LeiderKanaal`, `NetwerkDeelnemer: DeelnemerKanaal`)
@@ -212,7 +212,7 @@ Aanpak (de bouwer schrijft de code; dit zijn de beslissingen):
 - [ ] **Stap 2: Controleer** dat in de rest van de app niets `NetwerkLeider` of `NetwerkDeelnemer` maakt behalve `DartsApp`, en dat het maken lui gebeurt: alleen bij `BordenModel.begin` of `zoek`. Zo vraagt iOS geen toestemming bij een gewoon toernooi.
 - [ ] **Stap 3: Commit** ("Network-framework voor toernooi op meerdere borden").
 
-### Taak 4: Schermen, proefstanden, UI-test en documentatie
+### Task 4: Schermen, proefstanden, UI-test en documentatie
 
 **Files:**
 - Modify: `apple/Darts/DartsApp.swift` (`BordenModel` in de environment; bij proef een `NepNet`)
