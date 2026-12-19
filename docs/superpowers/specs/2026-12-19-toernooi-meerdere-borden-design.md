@@ -171,6 +171,10 @@ de leider houdt de officiële stand bij en beslist over elke wijziging. Zo kunne
 
 ## Wat vastligt (beslissingen)
 - Alle telefoons gelijk voor de gebruiker; achter de schermen beslist de startende telefoon (leider).
+- **Het scherm van de leider blijft aan** zolang een toernooi op meerdere borden open is (keuze van Dirk), ook op het
+  toernooischerm, zodat de leider bereikbaar blijft. Op het toernooischerm van de leider staat een korte tip: "Laat deze
+  telefoon aan, liefst aan de lader: hij houdt het toernooi bij." Gaat de leider toch naar de achtergrond, dan geldt
+  het gedrag bij "Valt de leider weg".
 - Network-framework met Bonjour en peer-to-peer; alleen in dezelfde ruimte; geen account, geen internet, geen code.
 - Alleen het toernooi (X01). Twee borden is het gewone geval, meer mag.
 - Uitslag met het hele `Spel`, zodat de statistieken kloppen. De statistieken staan op de leider.
