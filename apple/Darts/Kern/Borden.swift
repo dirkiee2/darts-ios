@@ -69,6 +69,12 @@ struct BordToestand: Codable, Equatable, Sendable {
         return !bezet.contains(a) && !bezet.contains(b)
     }
 
+    /// Kan dit potje nu beginnen (niet gespeeld, spelers bekend, niet bezig en geen speler op een ander bord)?
+    func kanStarten(_ wedstrijd: Int) -> Bool {
+        guard toernooi.wedstrijden.indices.contains(wedstrijd) else { return false }
+        return isVrij(toernooi.wedstrijden[wedstrijd], bezet: bezetteSpelers)
+    }
+
     /// Potjes die nu gestart mogen worden, hooguit `borden` (minstens 1).
     /// Wie net klaar is, komt achter de anderen.
     func vrijePotjes(borden: Int) -> [Wedstrijd] {

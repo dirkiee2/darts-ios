@@ -153,22 +153,36 @@ final class BordenModelTests: XCTestCase {
         XCTAssertEqual(d2.model.toestand?.bezig.count, 2)
 
         XCTAssertFalse(start(d2, tweede.id))
-        XCTAssertNotNil(d2.model.melding)
+        XCTAssertEqual(d2.model.melding, "Dit potje is net op een ander bord begonnen")
         XCTAssertFalse(start(l, tweede.id))
-        XCTAssertNotNil(l.model.melding)
+        XCTAssertEqual(l.model.melding, "Dit potje is net op een ander bord begonnen")
+
+        // Een potje met een speler die al op een ander bord speelt is niet vrij.
+        let bezet = Set([eerste.a, eerste.b])
+        if let overlap = l.model.toernooi?.wedstrijden.first(where: {
+            $0.fase == .poule && $0.id != eerste.id && $0.id != tweede.id
+                && !Set([$0.a, $0.b]).isDisjoint(with: bezet)
+        }) {
+            XCTAssertFalse(start(d2, overlap.id))
+            XCTAssertEqual(d2.model.melding, "Dit potje is niet meer vrij")
+        }
     }
 
-    func testStartZonderAntwoordLooptAf() async {
+    func testStartZonderAntwoordLooptAf() async throws {
+        let stil = StilKanaal()
         let model = BordenModel(opslag: suite(), toernooi: ToernooiModel(opslag: suite()),
                                 maakLeider: { fatalError("geen leider") },
-                                maakDeelnemer: { StilKanaal() },
+                                maakDeelnemer: { stil },
                                 startWacht: .milliseconds(30))
         model.meedoen(GevondenToernooi(id: "x", omschrijving: "Jan, Piet · 501"))
+        stil.ontvangen?(try BerichtCodec.codeer(.toestand(BordToestand(toernooi: nieuwToernooi()))))
         var uitkomst: Bool?
         model.vraagStart(0) { uitkomst = $0 }
         XCTAssertNil(uitkomst)
+        XCTAssertTrue(model.wachtOpAntwoord)
         try? await Task.sleep(for: .milliseconds(300))
         XCTAssertEqual(uitkomst, false)
+        XCTAssertFalse(model.wachtOpAntwoord)
         XCTAssertEqual(model.melding, "Geen antwoord van het toernooi")
     }
 
@@ -447,6 +461,40 @@ final class BordenModelTests: XCTestCase {
         XCTAssertTrue(d.model.isVanMij(id))
     }
 
+    func testStopPotjeZonderVerbindingWachtTotHerstel() {
+        let l = leider()
+        let d = deelnemer(l)
+        let id = l.model.vrijePotjes()[0].id
+        XCTAssertTrue(start(d, id))
+        net.knip(d.doos.deelnemer!)
+        d.model.stopPotje(id)
+        XCTAssertNotNil(l.model.bezig(id))
+
+        // Ook na een herstart van de deelnemer gaat het vrijgeven alsnog mee bij herverbinden.
+        let nieuw = maak(opslag: d.opslag, toernooiOpslag: d.toernooiOpslag)
+        nieuw.model.hervat()
+        XCTAssertNil(l.model.bezig(id))
+        XCTAssertNil(nieuw.model.bezig(id))
+    }
+
+    func testDubbeleVerbindingVanDezelfdeTelefoonTeltEenKeer() throws {
+        let stub = StubLeider()
+        let l = BordenModel(opslag: suite(), toernooi: ToernooiModel(opslag: suite()),
+                            maakLeider: { stub }, maakDeelnemer: { fatalError() })
+        l.begin(nieuwToernooi())
+        let tel = Telefoon(id: UUID(), naam: "Bord")
+        let v1 = UUID(), v2 = UUID()
+        let bericht = try BerichtCodec.codeer(.meedoen(tel))
+        stub.ontvangen?(v1, bericht)
+        XCTAssertEqual(l.aantalVerbonden, 1)
+        stub.ontvangen?(v2, bericht)
+        XCTAssertEqual(l.aantalVerbonden, 1)
+        stub.weg?(v1)
+        XCTAssertEqual(l.aantalVerbonden, 1)
+        stub.weg?(v2)
+        XCTAssertEqual(l.aantalVerbonden, 0)
+    }
+
     // MARK: Zonder netwerk
 
     func testGewoonToernooiGebruiktGeenKanaal() {
@@ -473,4 +521,16 @@ private final class StilKanaal: DeelnemerKanaal {
     func verbind(_ t: GevondenToernooi) {}
     func verbreek() {}
     func stuur(_ data: Data) {}
+}
+
+/// Een leiderkanaal voor tests die zelf verbindingen en berichten aanleveren.
+@MainActor
+private final class StubLeider: LeiderKanaal {
+    var ontvangen: (@MainActor (UUID, Data) -> Void)?
+    var weg: (@MainActor (UUID) -> Void)?
+    var veranderd: (@MainActor () -> Void)?
+    func start(omschrijving: String) {}
+    func stop() {}
+    func stuur(_ data: Data, naar verbinding: UUID) {}
+    func stuurIedereen(_ data: Data) {}
 }

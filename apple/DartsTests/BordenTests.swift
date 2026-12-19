@@ -58,6 +58,30 @@ final class BordenTests: XCTestCase {
         XCTAssertEqual(b.vrijePotjes(borden: 2).count, 2)
     }
 
+    func testKanStarten() {
+        var b = toestand()
+        XCTAssertTrue(b.kanStarten(0))
+        XCTAssertFalse(b.kanStarten(99))
+        let finale = b.toernooi.wedstrijden.last!.id
+        XCTAssertFalse(b.kanStarten(finale))
+
+        _ = b.start(0, door: tA)
+        XCTAssertFalse(b.kanStarten(0))
+        let bezet = spelers(b.toernooi.wedstrijden[0])
+        let overlap = b.toernooi.wedstrijden.first {
+            $0.fase == .poule && $0.id != 0 && !spelers($0).isDisjoint(with: bezet)
+        }!
+        let vrij = b.toernooi.wedstrijden.first {
+            $0.fase == .poule && spelers($0).isDisjoint(with: bezet)
+        }!
+        XCTAssertFalse(b.kanStarten(overlap.id))
+        XCTAssertTrue(b.kanStarten(vrij.id))
+
+        _ = b.uitslag(0, spel: spelsVoor(b, 0), van: tA)
+        XCTAssertFalse(b.kanStarten(0))
+        XCTAssertTrue(b.kanStarten(overlap.id))
+    }
+
     func testUitgerustEerst() {
         var b = toestand()
         // Het eerste potje van het programma heeft spelers die net klaar zijn.

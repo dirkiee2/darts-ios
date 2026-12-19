@@ -50,6 +50,70 @@ private enum NetwerkHulp {
         if case .service(let naam, _, _, _) = endpoint { return naam }
         return nil
     }
+
+    /// Sluit een klare verbinding pas nadat wachtende berichten (zoals "toernooi gestopt" of "verlaat")
+    /// zijn verstuurd, of uiterlijk na 1 seconde.
+    @MainActor
+    static func sluitNetjes(_ c: NWConnection) {
+        SluitNetjes(c).start()
+    }
+}
+
+/// Houdt één afsluitende verbinding even vast totdat de andere kant sluit (na het laatste bericht)
+/// of uiterlijk 1 seconde, zodat een directe `cancel()` geen laatste bericht afbreekt.
+@MainActor
+private final class SluitNetjes {
+    private var verbinding: NWConnection?
+    private var taak: Task<Void, Never>?
+
+    init(_ c: NWConnection) {
+        self.verbinding = c
+    }
+
+    func start() {
+        guard let c = verbinding else { return }
+        c.stateUpdateHandler = { staat in
+            MainActor.assumeIsolated {
+                switch staat {
+                case .failed, .cancelled: self.klaar()
+                default: break
+                }
+            }
+        }
+        c.send(content: nil, contentContext: .finalMessage, isComplete: true,
+               completion: .contentProcessed { fout in
+                   MainActor.assumeIsolated {
+                       if fout != nil { self.klaar() }
+                   }
+               })
+        wachtOpEinde()
+        taak = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            self.klaar()
+        }
+    }
+
+    private func wachtOpEinde() {
+        guard let c = verbinding else { return }
+        c.receive(minimumIncompleteLength: 1, maximumLength: 4096) { _, _, eof, fout in
+            MainActor.assumeIsolated {
+                if eof || fout != nil {
+                    self.klaar()
+                } else {
+                    self.wachtOpEinde()
+                }
+            }
+        }
+    }
+
+    private func klaar() {
+        guard let c = verbinding else { return }
+        verbinding = nil
+        taak?.cancel()
+        taak = nil
+        c.stateUpdateHandler = nil
+        c.cancel()
+    }
 }
 
 // MARK: Leider
@@ -127,11 +191,8 @@ final class NetwerkLeider: LeiderKanaal {
         case .failed(let fout):
             toestemmingBrowser?.cancel()
             toestemmingBrowser = nil
-            if NetwerkHulp.isGeweigerd(fout) {
-                browserGeweigerd = true
-            } else {
-                plantBrowserHerstel()
-            }
+            if NetwerkHulp.isGeweigerd(fout) { browserGeweigerd = true }
+            plantBrowserHerstel()
         case .ready:
             browserGeweigerd = false
         default:
@@ -153,11 +214,18 @@ final class NetwerkLeider: LeiderKanaal {
         luisterGeweigerd = false
         browserGeweigerd = false
         // Eerst leegmaken: de `cancelled`-meldingen vinden dan niets meer en roepen geen `weg` aan.
-        let alle = verbindingen.values
+        let alle = verbindingen
+        let warenKlaar = klaar
         verbindingen = [:]
         buffers = [:]
         klaar = []
-        for c in alle { c.cancel() }
+        for (id, c) in alle {
+            if warenKlaar.contains(id) {
+                NetwerkHulp.sluitNetjes(c)
+            } else {
+                c.cancel()
+            }
+        }
     }
 
     func stuur(_ data: Data, naar verbinding: UUID) {
@@ -346,7 +414,7 @@ final class NetwerkDeelnemer: DeelnemerKanaal {
         doel = nil
         herstelTaak?.cancel()
         herstelTaak = nil
-        sluit()
+        sluit(netjes: true)
         stopBrowserAlsOverbodig()
     }
 
@@ -503,16 +571,23 @@ final class NetwerkDeelnemer: DeelnemerKanaal {
         }
     }
 
-    /// Sluit zonder te melden en zonder opnieuw te verbinden (bij `verbreek` en een ander doel).
-    private func sluit() {
+    /// Sluit de verbinding zonder opnieuw te verbinden. Bij `netjes` (verlaten) gaan wachtende berichten eerst nog weg.
+    private func sluit(netjes: Bool = false) {
         verbindingVolgnummer += 1
         let c = verbinding
+        let wasVerbonden = verbonden
         verbinding = nil
         buffer = Data()
-        c?.cancel()
-        if verbonden {
+        if wasVerbonden {
             verbonden = false
             veranderd?()
+        }
+        if let c {
+            if netjes && wasVerbonden {
+                NetwerkHulp.sluitNetjes(c)
+            } else {
+                c.cancel()
+            }
         }
     }
 

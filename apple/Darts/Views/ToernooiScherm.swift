@@ -52,6 +52,9 @@ struct ToernooiScherm: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { menu }
         }
+        .onAppear {
+            if weg { dismiss() }
+        }
         .onChange(of: weg) { _, weg in
             if weg { dismiss() }
         }
@@ -129,10 +132,16 @@ struct ToernooiScherm: View {
                              knop: open ? "Verder spelen" : "Start") { begin(w) }
     }
 
+    /// Mag dit bord nu een nieuw potje starten of heropenen?
+    private var magNieuwPotje: Bool {
+        if borden.rol == .geen { return true }
+        let bereikbaar = borden.rol == .leider || borden.leiderBereikbaar
+        return bereikbaar && !borden.speeltOpDitBord && !borden.wachtOpAntwoord
+    }
+
     private func programma(_ t: Toernooi) -> some View {
         let poule = t.wedstrijden.filter { $0.fase == .poule }
-        let mag = borden.rol != .deelnemer || borden.leiderBereikbaar
-        let kanAanpassen = mag && t.wedstrijden.contains { borden.kanAanpassen(t, $0.id) }
+        let kanAanpassen = magNieuwPotje && t.wedstrijden.contains { borden.kanAanpassen(t, $0.id) }
         return VStack(alignment: .leading, spacing: 8) {
             Bovenkop("Programma").padding(.top, 8)
             rijen(t, poule)
@@ -173,17 +182,17 @@ struct ToernooiScherm: View {
     @ViewBuilder
     private func rij(_ t: Toernooi, _ w: Wedstrijd) -> some View {
         let bezig = !w.gespeeld && wordtGespeeld(w.id)
-        let andermans = bezig && borden.rol != .geen && !borden.isVanMij(w.id)
-        // Zonder verbinding kan een meedoende telefoon niets nieuws starten of aanpassen; zijn eigen potje wel hervatten.
-        let mag = borden.rol != .deelnemer || borden.leiderBereikbaar
-        let tikbaar = !andermans && (mag || (bezig && borden.isVanMij(w.id)))
+        let eigenBezig = bezig && (borden.rol == .geen || (borden.isVanMij(w.id) && model.toernooiWedstrijd == w.id))
+        let speelbaar = borden.rol == .geen ? (w.a != nil && w.b != nil) : borden.kanStarten(w.id)
+        // Zonder verbinding of met een eigen lopend potje start dit bord niets nieuws; zijn eigen potje hervat hij wel.
+        let tikbaar = eigenBezig || (magNieuwPotje && speelbaar)
         let regel = WedstrijdRij(kop: ToernooiTekst.kop(w), titel: ToernooiTekst.namen(t, w),
                                  uitslag: ToernooiTekst.uitslag(w), klaarOmTeSpelen: w.a != nil && w.b != nil,
-                                 bezig: bezig)
+                                 bezig: bezig, tikbaar: tikbaar)
         if w.gespeeld {
             regel
                 .contextMenu {
-                    if mag && borden.kanAanpassen(t, w.id) {
+                    if magNieuwPotje && borden.kanAanpassen(t, w.id) {
                         Button("Uitslag aanpassen", systemImage: "arrow.uturn.backward") { aanpassen = w }
                     }
                 }
@@ -234,16 +243,16 @@ struct ToernooiScherm: View {
     private func voerUit(_ a: Aanvraag) {
         switch a {
         case .start(let id, let beginner):
-            Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel,
-                                         context: context, borden: borden)
             if borden.rol == .geen {
+                Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel,
+                                             context: context, borden: borden)
                 guard let t = toernooiModel.toernooi else { return }
                 startPotje(t, id, beginner)
             } else {
-                // De leider beslist of dit potje nog vrij is.
-                sluitAfgehandeld()
+                // De leider beslist eerst of dit potje nog vrij is; pas daarna wordt een ander open potje afgerond.
                 borden.vraagStart(id) { gelukt in
                     guard gelukt, let t = borden.schermToernooi(toernooiModel.toernooi) else { return }
+                    rondOpenPotjeAf(nieuweWedstrijd: id)
                     startPotje(t, id, beginner)
                 }
             }
@@ -252,11 +261,12 @@ struct ToernooiScherm: View {
         }
     }
 
-    /// Wat `Afronden` al verwerkt heeft (een afgerond potje, of een lopend potje dat is vrijgegeven) gaat dicht,
-    /// wat de leider ook antwoordt. Anders blijft het potje open staan en kan het later dubbel binnenkomen.
-    private func sluitAfgehandeld() {
-        if model.spel?.stand.winnaar != nil || model.toernooiWedstrijd != nil { model.stop() }
-        if cricket.spel?.stand.winnaar != nil { cricket.stop() }
+    /// Rondt een ander open potje af vlak voordat een nieuw potje start.
+    /// Als dit toestel datzelfde potje nog had staan nadat het was vrijgegeven, gaat het oude weg zonder opnieuw te sturen.
+    private func rondOpenPotjeAf(nieuweWedstrijd: Int) {
+        if model.toernooiWedstrijd == nieuweWedstrijd { model.stop() }
+        Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel,
+                                     context: context, borden: borden)
     }
 
     private func startPotje(_ t: Toernooi, _ id: Int, _ beginner: Int) {
@@ -268,16 +278,17 @@ struct ToernooiScherm: View {
 
     /// Haalt het potje terug uit de uitslagen en zet het weer open op het moment waarop het eindigde.
     private func heropen(_ id: Int) {
-        Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel,
-                                     context: context, borden: borden)
         if borden.rol == .geen {
+            Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel,
+                                         context: context, borden: borden)
             guard let spel = toernooiModel.heropen(id) else { return }
             zetHeropend(spel, id)
         } else {
             // De leider beslist; de oude uitslag blijft meetellen tot het potje opnieuw is uitgespeeld.
-            sluitAfgehandeld()
             borden.vraagHeropen(id) { spel in
-                if let spel { zetHeropend(spel, id) }
+                guard let spel else { return }
+                rondOpenPotjeAf(nieuweWedstrijd: id)
+                zetHeropend(spel, id)
             }
         }
     }
@@ -360,8 +371,8 @@ extension ToernooiScherm {
 
     private func vrijeKaarten(_ t: Toernooi, _ vrij: [Wedstrijd]) -> some View {
         // Een meedoende telefoon kan alleen starten als de leider bereikbaar is.
-        let speeltAl = (borden.toestand?.bezig ?? []).contains { $0.telefoon == borden.telefoon.id }
-        let startMag = (borden.rol == .leider || borden.leiderBereikbaar) && !speeltAl
+        let speeltAl = borden.speeltOpDitBord
+        let startMag = magNieuwPotje
         return VStack(alignment: .leading, spacing: 12) {
             Bovenkop("Vrije potjes")
             if speeltAl {
@@ -389,10 +400,12 @@ extension ToernooiScherm {
     private func bezigKaart(_ t: Toernooi, _ b: Bezig, _ nummer: Int) -> some View {
         if t.wedstrijden.indices.contains(b.wedstrijd) {
             let eigen = borden.isVanMij(b.wedstrijd)
+            let wacht = eigen && borden.wachtrij[b.wedstrijd] != nil
             let speelt = eigen && model.toernooiWedstrijd == b.wedstrijd
             let bord = borden.bordNaam(b.telefoon) + (eigen ? " (deze telefoon)" : "")
+            let stand = wacht ? "Uitslag wacht op verbinding" : BordenTekst.stand(t, b)
             BezigKaart(titel: ToernooiTekst.namen(t, t.wedstrijden[b.wedstrijd]), bord: bord,
-                       stand: BordenTekst.stand(t, b),
+                       stand: stand,
                        verder: speelt ? { openSpel() } : nil,
                        vrijgeven: borden.rol == .leider && !speelt ? { vrijTeGeven = b.wedstrijd } : nil,
                        nummer: nummer)
@@ -673,6 +686,7 @@ private struct WedstrijdRij: View {
     let uitslag: String?
     let klaarOmTeSpelen: Bool
     var bezig: Bool = false
+    var tikbaar: Bool = true
 
     private var symbool: String {
         if uitslag != nil { return "checkmark.circle.fill" }
@@ -696,7 +710,7 @@ private struct WedstrijdRij: View {
                 Text(uitslag).monospacedDigit().foregroundStyle(.secondary)
             } else if bezig {
                 Text("Bezig").font(.subheadline.weight(.medium)).foregroundStyle(Color.accentColor)
-            } else if klaarOmTeSpelen {
+            } else if klaarOmTeSpelen && tikbaar {
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
         }

@@ -85,7 +85,7 @@ struct StartScherm: View {
                     if let vorige {
                         NogEenKeerKaart(potje: vorige) { nogEenKeer(vorige) }
                     }
-                    if openPotje == nil && toernooi == nil && vorige == nil {
+                    if openPotje == nil && toernooi == nil && borden.rol == .geen && borden.laatsteEindstand == nil && vorige == nil {
                         nieuwPotje.buttonStyle(.borderedProminent).tint(Color.knopGroen)
                     } else {
                         nieuwPotje.buttonStyle(.bordered)

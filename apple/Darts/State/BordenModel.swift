@@ -15,6 +15,7 @@ final class BordenModel {
     static let sleutelRol = "darts.borden.rol"
     static let sleutelToestand = "darts.borden.toestand"
     static let sleutelWachtrij = "darts.borden.wachtrij"
+    static let sleutelTeStoppen = "darts.borden.teStoppen"
     static let sleutelGevonden = "darts.borden.gevonden"
     static let sleutelTelefoon = "darts.borden.telefoon"
 
@@ -24,6 +25,8 @@ final class BordenModel {
     let telefoon: Telefoon
     private(set) var aantalVerbonden = 0
     private(set) var leiderBereikbaar = false
+    /// Deelnemer: er loopt een start- of heropen-verzoek bij de leider.
+    private(set) var wachtOpAntwoord = false
     /// Leider of deelnemer: toegang tot het lokale netwerk is geweigerd (het scherm wijst naar Instellingen).
     private(set) var netwerkGeweigerd = false
     var melding: String?
@@ -49,6 +52,8 @@ final class BordenModel {
     @ObservationIgnored private var laatstVerbonden = false
     /// Deelnemer: de wachtrij gaat pas mee als de eerste toestand na het verbinden bij hetzelfde toernooi hoort.
     @ObservationIgnored private var wachtrijVrij = false
+    /// Deelnemer: afgebroken potjes die zonder verbinding nog niet bij de leider zijn vrijgegeven.
+    @ObservationIgnored private var teStoppen: Set<Int> = []
     @ObservationIgnored private var startWachten: [Int: Wachtend<Bool>] = [:]
     @ObservationIgnored private var heropenWachten: [Int: Wachtend<Spel?>] = [:]
 
@@ -84,6 +89,10 @@ final class BordenModel {
         if let data = opslag.data(forKey: BordenModel.sleutelWachtrij) {
             wachtrij = (try? decoder.decode([Int: Spel].self, from: data)) ?? [:]
         }
+        if let data = opslag.data(forKey: BordenModel.sleutelTeStoppen),
+           let lijst = try? decoder.decode([Int].self, from: data) {
+            teStoppen = Set(lijst)
+        }
         if let data = opslag.data(forKey: BordenModel.sleutelGevonden) {
             laatsteGevonden = try? decoder.decode(GevondenToernooi.self, from: data)
         }
@@ -95,6 +104,14 @@ final class BordenModel {
     func vrijePotjes() -> [Wedstrijd] {
         guard let t = toestand else { return [] }
         return t.vrijePotjes(borden: max(1, t.telefoons.count))
+    }
+
+    func kanStarten(_ wedstrijd: Int) -> Bool {
+        toestand?.kanStarten(wedstrijd) ?? false
+    }
+
+    var speeltOpDitBord: Bool {
+        (toestand?.bezig ?? []).contains { $0.telefoon == telefoon.id }
     }
 
     func bezig(_ wedstrijd: Int) -> Bezig? {
@@ -115,6 +132,7 @@ final class BordenModel {
         rol = .leider
         toestand = nieuw
         wachtrij = [:]
+        teStoppen = []
         laatsteGevonden = nil
         laatsteEindstand = nil
         melding = nil
@@ -186,6 +204,7 @@ final class BordenModel {
         if laatsteGevonden?.id != g.id {
             toestand = nil
             wachtrij = [:]
+            teStoppen = []
         }
         rol = .deelnemer
         laatsteGevonden = g
@@ -205,6 +224,7 @@ final class BordenModel {
         rol = .geen
         toestand = nil
         wachtrij = [:]
+        teStoppen = []
         laatsteGevonden = nil
         bewaar()
     }
@@ -245,6 +265,13 @@ final class BordenModel {
             guard let spel = wachtrij[wedstrijd] else { continue }
             stuur(.uitslag(wedstrijd: wedstrijd, spel: spel, telefoon: telefoon.id))
         }
+        for wedstrijd in teStoppen.sorted() {
+            stuur(.stopPotje(wedstrijd: wedstrijd, telefoon: telefoon.id))
+        }
+    }
+
+    private func werkWachtBij() {
+        wachtOpAntwoord = !startWachten.isEmpty || !heropenWachten.isEmpty
     }
 
     // MARK: Acties van de schermen
@@ -262,6 +289,7 @@ final class BordenModel {
             klaar(false)
             return
         }
+        if teStoppen.remove(wedstrijd) != nil { bewaar() }
         if let oud = startWachten.removeValue(forKey: wedstrijd) {
             oud.taak.cancel()
             oud.klaar(false)
@@ -272,17 +300,23 @@ final class BordenModel {
             self?.startTijdUit(wedstrijd)
         }
         startWachten[wedstrijd] = Wachtend(klaar: klaar, taak: taak)
+        werkWachtBij()
         stuur(.start(wedstrijd: wedstrijd, telefoon: telefoon.id))
     }
 
     private func startTijdUit(_ wedstrijd: Int) {
         guard let w = startWachten.removeValue(forKey: wedstrijd) else { return }
+        werkWachtBij()
         melding = "Geen antwoord van het toernooi"
         w.klaar(false)
     }
 
     private func meldStart(_ antwoord: StartAntwoord) {
-        if antwoord != .ok { melding = "Dit potje is net op een ander bord begonnen" }
+        switch antwoord {
+        case .ok: break
+        case .alBezig: melding = "Dit potje is net op een ander bord begonnen"
+        case .nietVrij: melding = "Dit potje is niet meer vrij"
+        }
     }
 
     func tussenstand(_ wedstrijd: Int, _ spel: Spel) {
@@ -304,6 +338,7 @@ final class BordenModel {
             if antwoord == .geweigerd { melding = geweigerdTekst(wedstrijd) }
             if veranderd { stuurToestand() }
         } else if rol == .deelnemer {
+            teStoppen.remove(wedstrijd)
             wachtrij[wedstrijd] = spel
             bewaar()
             if deelnemerKanaal?.verbonden == true, wachtrijVrij {
@@ -318,7 +353,11 @@ final class BordenModel {
             t.stopPotje(wedstrijd, van: telefoon.id)
             if neem(t) { stuurToestand() }
         } else if rol == .deelnemer {
-            stuur(.stopPotje(wedstrijd: wedstrijd, telefoon: telefoon.id))
+            teStoppen.insert(wedstrijd)
+            bewaar()
+            if deelnemerKanaal?.verbonden == true, wachtrijVrij {
+                stuur(.stopPotje(wedstrijd: wedstrijd, telefoon: telefoon.id))
+            }
         }
     }
 
@@ -352,11 +391,13 @@ final class BordenModel {
             self?.heropenTijdUit(wedstrijd)
         }
         heropenWachten[wedstrijd] = Wachtend(klaar: klaar, taak: taak)
+        werkWachtBij()
         stuur(.heropen(wedstrijd: wedstrijd, telefoon: telefoon.id))
     }
 
     private func heropenTijdUit(_ wedstrijd: Int) {
         guard let w = heropenWachten.removeValue(forKey: wedstrijd) else { return }
+        werkWachtBij()
         melding = "Geen antwoord van het toernooi"
         w.klaar(nil)
     }
@@ -394,7 +435,7 @@ final class BordenModel {
             guard var t = toestand else { return }
             t.verlaat(id)
             for (v, tel) in verbindingen where tel == id { verbindingen[v] = nil }
-            aantalVerbonden = verbindingen.count
+            aantalVerbonden = Set(verbindingen.values).count
             if neem(t) { stuurToestand() }
         case .toestand, .startAntwoord, .uitslagAntwoord, .heropenAntwoord, .toernooiGestopt:
             break
@@ -403,13 +444,13 @@ final class BordenModel {
 
     private func leiderWeg(_ verbinding: UUID) {
         verbindingen[verbinding] = nil
-        aantalVerbonden = verbindingen.count
+        aantalVerbonden = Set(verbindingen.values).count
     }
 
     private func leiderMeedoen(_ verbinding: UUID, _ tel: Telefoon) {
         guard var t = toestand else { return }
         verbindingen[verbinding] = tel.id
-        aantalVerbonden = verbindingen.count
+        aantalVerbonden = Set(verbindingen.values).count
         var inschrijving = tel
         if let bestaand = t.telefoons.first(where: { $0.id == tel.id }) {
             inschrijving = bestaand
@@ -490,7 +531,10 @@ final class BordenModel {
                 BordenModel.zonderTussenstand($0) == BordenModel.zonderTussenstand(t)
             } ?? false
             toestand = t
-            if !alleenTussenstand { bewaar() }
+            let eigenBezig = Set(t.bezig.filter { $0.telefoon == telefoon.id }.map(\.wedstrijd))
+            let voorStop = teStoppen
+            teStoppen.formIntersection(eigenBezig)
+            if !alleenTussenstand || teStoppen != voorStop { bewaar() }
             if !wachtrijVrij {
                 wachtrijVrij = true
                 leiderBereikbaar = deelnemerKanaal?.verbonden == true
@@ -503,6 +547,7 @@ final class BordenModel {
                 return
             }
             w.taak.cancel()
+            werkWachtBij()
             meldStart(antwoord)
             w.klaar(antwoord == .ok)
         case .heropenAntwoord(let wedstrijd, let spel):
@@ -512,6 +557,7 @@ final class BordenModel {
                 return
             }
             w.taak.cancel()
+            werkWachtBij()
             if spel == nil { melding = "Dit potje kan niet meer worden aangepast" }
             w.klaar(spel)
         case .uitslagAntwoord(let wedstrijd, let antwoord):
@@ -535,6 +581,7 @@ final class BordenModel {
         rol = .geen
         toestand = nil
         wachtrij = [:]
+        teStoppen = []
         laatsteGevonden = nil
         melding = afgelopen ? "Het toernooi is afgelopen" : "Het toernooi is gestopt"
         bewaar()
@@ -573,6 +620,7 @@ final class BordenModel {
         for (_, w) in heropenWachten { w.taak.cancel() }
         startWachten = [:]
         heropenWachten = [:]
+        wachtOpAntwoord = false
         if let k = leiderKanaal {
             k.ontvangen = nil
             k.weg = nil
@@ -602,6 +650,8 @@ final class BordenModel {
         zet(toestand.flatMap { try? encoder.encode($0) }, BordenModel.sleutelToestand)
         let rij: Data? = wachtrij.isEmpty ? nil : try? encoder.encode(wachtrij)
         zet(rij, BordenModel.sleutelWachtrij)
+        let stoppen: Data? = teStoppen.isEmpty ? nil : try? encoder.encode(teStoppen.sorted())
+        zet(stoppen, BordenModel.sleutelTeStoppen)
         zet(laatsteGevonden.flatMap { try? encoder.encode($0) }, BordenModel.sleutelGevonden)
     }
 
