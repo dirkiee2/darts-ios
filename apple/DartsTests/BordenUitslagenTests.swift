@@ -48,4 +48,21 @@ final class BordenUitslagenTests: XCTestCase {
         // Potje 0 wordt opnieuw gespeeld: zijn oude rij blijft tot de nieuwe uitslag er is.
         XCTAssertEqual(try context.fetch(FetchDescriptor<Uitslag>()).count, 2)
     }
+
+    /// Een verse bewaarder (app herstart, toernooi stoppen) schrijft niets opnieuw: aantal en datum blijven gelijk.
+    func testVerseBewaarderLaatBestaandeRijenStaan() throws {
+        let container = try Opslag.inGeheugen()
+        let context = container.mainContext
+        var t = toernooi()
+        t.verwerk(0, gespeeld(t, 0))
+        BordenUitslagBewaarder().bewaar(t, in: context)
+        let eerste = try context.fetch(FetchDescriptor<Uitslag>())
+        XCTAssertEqual(eerste.count, 1)
+        let datum = eerste[0].datum
+        t.verwerk(1, gespeeld(t, 1))
+        BordenUitslagBewaarder().bewaar(t, in: context)
+        let rijen = try context.fetch(FetchDescriptor<Uitslag>())
+        XCTAssertEqual(rijen.count, 2)
+        XCTAssertEqual(rijen.first { $0.toernooiWedstrijd == 0 }?.datum, datum)
+    }
 }

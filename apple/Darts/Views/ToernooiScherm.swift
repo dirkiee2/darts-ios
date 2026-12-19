@@ -5,6 +5,7 @@ import SwiftData
 struct ToernooiScherm: View {
     @Environment(ToernooiModel.self) private var toernooiModel
     @Environment(BordenModel.self) private var borden
+    @Environment(BordenUitslagBewaarder.self) private var bordenBewaarder
     @Environment(SpelModel.self) private var model
     @Environment(CricketModel.self) private var cricket
     @Environment(KillerModel.self) private var killer
@@ -286,7 +287,7 @@ struct ToernooiScherm: View {
         // Alle gespeelde potjes (ook die van andere borden) bewaren, dan de borden stoppen: anders haalt de
         // volgende start van de app het toernooi weer terug.
         if borden.rol == .leider, let echt = borden.toestand?.toernooi {
-            BordenUitslagBewaarder().bewaar(echt, in: context)
+            bordenBewaarder.bewaar(echt, in: context)
         }
         borden.stopToernooi()
         toernooiModel.stop()
@@ -404,7 +405,12 @@ extension ToernooiScherm {
     fileprivate var verlaatTekst: String {
         let algemeen = "Alleen deze telefoon gaat eruit. Het toernooi loopt door voor de anderen."
         guard let t = toernooi else { return algemeen }
-        let wacht = borden.wachtendeUitslagen.compactMap { id -> String? in
+        var wachtIDs = borden.wachtendeUitslagen
+        // Een afgerond potje dat nog niet verstuurd is, telt als wachtende uitslag.
+        if let id = model.toernooiWedstrijd, model.spel?.stand.winnaar != nil, !wachtIDs.contains(id) {
+            wachtIDs.append(id)
+        }
+        let wacht = wachtIDs.compactMap { id -> String? in
             t.wedstrijden.indices.contains(id) ? ToernooiTekst.namen(t, t.wedstrijden[id]) : nil
         }
         if wacht.count == 1, let eerste = wacht.first {

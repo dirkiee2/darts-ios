@@ -8,6 +8,7 @@ struct StartScherm: View {
     @Environment(KillerModel.self) private var killerModel
     @Environment(ToernooiModel.self) private var toernooiModel
     @Environment(BordenModel.self) private var borden
+    @Environment(BordenUitslagBewaarder.self) private var bordenBewaarder
     @Environment(\.modelContext) private var context
     @Query(StartVragen.uitslagen) private var uitslagen: [Uitslag]
     @Query(StartVragen.toernooien) private var toernooien: [ToernooiUitslag]
@@ -35,7 +36,6 @@ struct StartScherm: View {
     @State private var toonMeedoen = false
     @State private var meedoenNaVenster = false
     @State private var vraagEigenToernooi = false
-    @State private var bordenBewaarder = BordenUitslagBewaarder()
     @State private var toonOefenen = false
     @State private var proefOefening: String?
     @State private var statistiekNaam: String?
@@ -132,7 +132,7 @@ struct StartScherm: View {
                 }
             }) {
                 NieuwToernooiScherm(voorkeuren: voorkeuren) { t, opBorden in
-                    if opBorden { borden.begin(t) } else { toernooiModel.begin(t) }
+                    if opBorden { borden.begin(t) } else { toernooiModel.begin(t); borden.wisEindstand() }
                     toernooiNaVenster = true
                 }
             }
@@ -211,6 +211,8 @@ struct StartScherm: View {
 
     /// Een eigen (gewoon) toernooi gaat eerst dicht; een afgelopen toernooi wordt bewaard zoals bij Klaar.
     private func stopEigenEnMeedoen() {
+        Afronden.bewaarAfgerondPotje(x01: model, cricket: cricketModel, toernooi: toernooiModel,
+                                     context: context, borden: borden)
         if let t = toernooiModel.toernooi {
             if t.klaar, let u = ToernooiUitslag.van(t) {
                 context.insert(u)

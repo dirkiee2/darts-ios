@@ -8,6 +8,7 @@ struct DartsApp: App {
     @State private var killerModel: KillerModel
     @State private var toernooiModel: ToernooiModel
     @State private var bordenModel: BordenModel
+    @State private var bordenBewaarder = BordenUitslagBewaarder()
     /// Alleen in proefmodus: houdt het nep-net en de nagebootste telefoons in leven.
     private let bordenProef: BordenProef?
     private let voorkeuren: Voorkeuren
@@ -101,6 +102,7 @@ struct DartsApp: App {
                 .environment(killerModel)
                 .environment(toernooiModel)
                 .environment(bordenModel)
+                .environment(bordenBewaarder)
                 .environment(\.locale, Opmaak.nl)
         }
         .modelContainer(container)
