@@ -472,3 +472,100 @@ enum Proef {
         return 26
     }
 }
+
+// MARK: Toernooi op meerdere borden
+
+/// Een hele "tweede telefoon" voor de proefstanden van het toernooi op meerdere borden, zonder netwerk:
+/// alles loopt over een `NepNet` in het geheugen. Houdt het net en de nagebootste telefoons in leven
+/// (de kanalen verwijzen alleen zwak naar het net).
+/// `-dartsProef borden`: leider met twee telefoons. `borden-deelnemer`: deelnemer, verbinding kwijt.
+/// `-dartsScherm meedoen`: een leider adverteert "Jan, Piet, Klaas, Kees · 501"; `meedoen-leeg`: niemand.
+@MainActor
+final class BordenProef {
+    /// Het model van de telefoon waarop de app "draait".
+    let model: BordenModel
+    /// Een potje dat de getoonde telefoon zelf speelt (alleen bij `borden-deelnemer`).
+    private(set) var eigenPotje: (spel: Spel, wedstrijd: Int)?
+
+    private let net: NepNet
+    private var anderen: [(model: BordenModel, toernooi: ToernooiModel)] = []
+    private let doos: KanaalDoos
+
+    /// Het laatste deelnemerskanaal dat het getoonde model gemaakt heeft, om de verbinding te kunnen knippen.
+    @MainActor
+    private final class KanaalDoos {
+        var kanaal: DeelnemerKanaal?
+    }
+
+    init(modus: String, scherm: String?, opslag: UserDefaults, toernooi: ToernooiModel) {
+        let net = NepNet()
+        let doos = KanaalDoos()
+        self.net = net
+        self.doos = doos
+        model = BordenModel(opslag: opslag, toernooi: toernooi,
+                            maakLeider: { net.leider() },
+                            maakDeelnemer: { let k = net.deelnemer(); doos.kanaal = k; return k })
+        switch modus {
+        case "borden": leiderMetAnderBord()
+        case "borden-deelnemer": deelnemerKwijt()
+        default: if scherm == "meedoen" { adverteer() }
+        }
+    }
+
+    static let spelers = ["Jan", "Piet", "Klaas", "Kees"]
+
+    private static func toernooi() -> Toernooi {
+        Toernooi(spelers: spelers, startScore: 501, pouleBestOf: 3, naPoule: .finale, knockoutBestOf: 5)
+    }
+
+    /// Een andere nagebootste telefoon met een eigen opslag.
+    private func telefoon(_ naam: String) -> (model: BordenModel, toernooi: ToernooiModel) {
+        let opslag = UserDefaults(suiteName: naam)!
+        opslag.removePersistentDomain(forName: naam)
+        let toernooi = ToernooiModel(opslag: opslag)
+        let net = self.net
+        let m = BordenModel(opslag: opslag, toernooi: toernooi,
+                            maakLeider: { net.leider() }, maakDeelnemer: { net.deelnemer() })
+        anderen.append((m, toernooi))
+        return (m, toernooi)
+    }
+
+    /// Het eerste potje van het programma, met een paar beurten gespeeld: Jan wint de eerste leg, in de tweede staat Jan op 261.
+    private func eerstePotje(_ t: Toernooi) -> (spel: Spel, wedstrijd: Int) {
+        let a = t.wedstrijden[0].a ?? 0
+        var spel = Spel(t.instellingen(0, beginner: a))
+        Proef.speel(&spel, [180, 100, 180, 60, 141, 100, 140, 60, 100])
+        return (spel, 0)
+    }
+
+    private func leiderMetAnderBord() {
+        let t = BordenProef.toernooi()
+        model.begin(t)
+        let (tel, _) = telefoon("darts.proef.telefoon2")
+        tel.zoek()
+        guard let g = tel.gevonden.first else { return }
+        tel.meedoen(g)
+        let potje = eerstePotje(t)
+        tel.vraagStart(potje.wedstrijd) { _ in }
+        tel.tussenstand(potje.wedstrijd, potje.spel)
+    }
+
+    private func deelnemerKwijt() {
+        let t = BordenProef.toernooi()
+        let (leider, _) = telefoon("darts.proef.leider")
+        leider.begin(t)
+        model.zoek()
+        guard let g = model.gevonden.first else { return }
+        model.meedoen(g)
+        let potje = eerstePotje(t)
+        model.vraagStart(potje.wedstrijd) { _ in }
+        model.tussenstand(potje.wedstrijd, potje.spel)
+        eigenPotje = potje
+        if let k = doos.kanaal { net.knip(k) }
+    }
+
+    private func adverteer() {
+        let (leider, _) = telefoon("darts.proef.leider")
+        leider.begin(BordenProef.toernooi())
+    }
+}

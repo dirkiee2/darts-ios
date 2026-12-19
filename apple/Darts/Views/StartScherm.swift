@@ -6,6 +6,7 @@ struct StartScherm: View {
     @Environment(CricketModel.self) private var cricketModel
     @Environment(KillerModel.self) private var killerModel
     @Environment(ToernooiModel.self) private var toernooiModel
+    @Environment(BordenModel.self) private var borden
     @Environment(\.modelContext) private var context
     @Query(StartVragen.uitslagen) private var uitslagen: [Uitslag]
     @Query(StartVragen.toernooien) private var toernooien: [ToernooiUitslag]
@@ -30,6 +31,8 @@ struct StartScherm: View {
     @State private var toonNieuwToernooi = false
     @State private var toernooiNaVenster = false
     @State private var eindToernooi: Toernooi?
+    @State private var toonMeedoen = false
+    @State private var meedoenNaVenster = false
     @State private var toonOefenen = false
     @State private var proefOefening: String?
     @State private var statistiekNaam: String?
@@ -42,7 +45,7 @@ struct StartScherm: View {
                     HStack {
                         Text("Darts").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                         Spacer()
-                        if openPotje != nil || toernooiModel.toernooi != nil || !uitslagen.isEmpty || !toernooien.isEmpty {
+                        if openPotje != nil || toernooi != nil || !uitslagen.isEmpty || !toernooien.isEmpty {
                             Dartbord().frame(width: 40, height: 40)
                         }
                     }
@@ -65,19 +68,20 @@ struct StartScherm: View {
                                     namen: killer.instellingen.spelers, scores: stand.levens,
                                     aanBeurt: stand.aanBeurt, winnaar: stand.winnaar) { toonKiller = true }
                     }
-                    if let t = toernooiModel.toernooi {
-                        VerderToernooiKaart(toernooi: t) {
+                    if let t = toernooi {
+                        VerderToernooiKaart(toernooi: t, meedoen: borden.rol == .deelnemer) {
                             if t.klaar { eindToernooi = t } else { openToernooi() }
                         }
                     }
                     if let vorige {
                         NogEenKeerKaart(potje: vorige) { nogEenKeer(vorige) }
                     }
-                    if openPotje == nil && toernooiModel.toernooi == nil && vorige == nil {
+                    if openPotje == nil && toernooi == nil && vorige == nil {
                         nieuwPotje.buttonStyle(.borderedProminent).tint(Color.knopGroen)
                     } else {
                         nieuwPotje.buttonStyle(.bordered)
                     }
+                    if toernooi == nil { meedoenKnop }
 
                     StartTegels(tegels: [
                         StartTegel(titel: "Toernooi", symbool: "trophy",
@@ -110,7 +114,7 @@ struct StartScherm: View {
                 OefenenScherm(voorkeuren: voorkeuren, proefRoute: proefOefening)
             }
             .navigationDestination(isPresented: $toonToernooi) {
-                ToernooiScherm(openSpel: { toonSpel = true }, toonEinde: { eindToernooi = toernooiModel.toernooi })
+                ToernooiScherm(openSpel: { toonSpel = true }, toonEinde: { eindToernooi = toernooi })
             }
             .sheet(isPresented: $toonNieuwToernooi, onDismiss: {
                 if toernooiNaVenster {
@@ -118,8 +122,8 @@ struct StartScherm: View {
                     toonToernooi = true
                 }
             }) {
-                NieuwToernooiScherm(voorkeuren: voorkeuren) { t in
-                    toernooiModel.begin(t)
+                NieuwToernooiScherm(voorkeuren: voorkeuren) { t, opBorden in
+                    if opBorden { borden.begin(t) } else { toernooiModel.begin(t) }
                     toernooiNaVenster = true
                 }
             }
@@ -138,12 +142,12 @@ struct StartScherm: View {
             }) {
                 NieuwPotjeScherm(voorkeuren: voorkeuren, start: { instellingen in
                     OpenPotje.startX01(instellingen, x01: model, cricket: cricketModel, killer: killerModel,
-                                       toernooi: toernooiModel, context: context)
+                                       toernooi: toernooiModel, context: context, borden: borden)
                     voorkeuren.bewaarLaatste(instellingen)
                     startNaVenster = true
                 }, startCricket: { instellingen in
                     OpenPotje.startCricket(instellingen, x01: model, cricket: cricketModel, killer: killerModel,
-                                           toernooi: toernooiModel, context: context)
+                                           toernooi: toernooiModel, context: context, borden: borden)
                     voorkeuren.bewaarLaatste(instellingen)
                     cricketNaVenster = true
                 })
@@ -156,7 +160,7 @@ struct StartScherm: View {
             }) {
                 NieuwKillerScherm(voorkeuren: voorkeuren) { instellingen in
                     OpenPotje.startKiller(instellingen, x01: model, cricket: cricketModel, killer: killerModel,
-                                          toernooi: toernooiModel, context: context)
+                                          toernooi: toernooiModel, context: context, borden: borden)
                     killerNaVenster = true
                 }
             }
@@ -168,11 +172,38 @@ struct StartScherm: View {
             }
             .fullScreenCover(isPresented: $toonSpel, onDismiss: {
                 // Was dit de laatste wedstrijd van het toernooi? Dan meteen de eindstand.
-                if let t = toernooiModel.toernooi, t.klaar { eindToernooi = t }
+                if let t = toernooi, t.klaar { eindToernooi = t }
             }) {
                 SpelScherm()
             }
             .task { opstartScherm() }
+        }
+        .modifier(MeedoenBlad(toon: $toonMeedoen, naVenster: $meedoenNaVenster, openToernooi: { toonToernooi = true }))
+        .bordenMelding(borden)
+        .onChange(of: borden.rol, initial: true) { oud, nieuw in houdSchermAan(oud, nieuw) }
+    }
+
+    /// Het toernooi dat getoond wordt: bij meedoen op een ander bord komt het van de leider.
+    private var toernooi: Toernooi? { borden.schermToernooi(toernooiModel.toernooi) }
+
+    private var meedoenKnop: some View {
+        Button { toonMeedoen = true } label: {
+            Label("Meedoen met een toernooi", systemImage: "person.2.wave.2")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .accessibilityIdentifier("meedoenToernooi")
+    }
+
+    /// De leider van een toernooi op meerdere borden houdt zijn scherm aan, zodat hij bereikbaar blijft.
+    private func houdSchermAan(_ oud: BordRol, _ nieuw: BordRol) {
+        if nieuw == .leider {
+            UIApplication.shared.isIdleTimerDisabled = true
+        } else if oud == .leider {
+            UIApplication.shared.isIdleTimerDisabled = false
         }
     }
 
@@ -198,7 +229,7 @@ struct StartScherm: View {
 
     /// Het vorige gewone potje, alleen als er niets openstaat (dan staat bovenaan "Nog een keer").
     private var vorigPotje: LaatstePotje? {
-        guard openPotje == nil, toernooiModel.toernooi == nil else { return nil }
+        guard openPotje == nil, toernooi == nil else { return nil }
         return voorkeuren.laatstePotje
     }
 
@@ -207,12 +238,12 @@ struct StartScherm: View {
         switch vorige.volgende {
         case .x01(let i):
             OpenPotje.startX01(i, x01: model, cricket: cricketModel, killer: killerModel,
-                              toernooi: toernooiModel, context: context)
+                              toernooi: toernooiModel, context: context, borden: borden)
             voorkeuren.bewaarLaatste(i)
             toonSpel = true
         case .cricket(let i):
             OpenPotje.startCricket(i, x01: model, cricket: cricketModel, killer: killerModel,
-                              toernooi: toernooiModel, context: context)
+                              toernooi: toernooiModel, context: context, borden: borden)
             voorkeuren.bewaarLaatste(i)
             toonCricket = true
         }
@@ -234,27 +265,34 @@ struct StartScherm: View {
 
     /// Het toernooi dat loopt, of het venster om er een te beginnen.
     private func openToernooi() {
-        if toernooiModel.toernooi != nil { toonToernooi = true } else { toonNieuwToernooi = true }
+        if toernooi != nil { toonToernooi = true } else { toonNieuwToernooi = true }
     }
 
     /// "Klaar" op het eindscherm: de uitslag bewaren en het toernooi sluiten.
     private func rondAf(_ t: Toernooi) {
         // Een tweede tik tijdens het wegschuiven mag niets meer doen.
-        guard toernooiModel.toernooi?.id == t.id else { return }
+        guard toernooi?.id == t.id else { return }
+        eindToernooi = nil
+        toonToernooi = false
+        if borden.rol == .deelnemer {
+            // Alleen de leider bewaart de uitslag.
+            borden.verlaat()
+            return
+        }
         if let u = ToernooiUitslag.van(t) {
             context.insert(u)
             try? context.save()
         }
-        eindToernooi = nil
-        toonToernooi = false
+        // Eerst de borden stoppen: anders haalt de volgende start van de app het toernooi weer terug.
+        borden.stopToernooi()
         toernooiModel.stop()
     }
 
     private var laatsteUitslagen: some View {
-        let items = UitslagItem.lijst(uitslagen, toernooien, lopend: toernooiModel.toernooi?.id)
+        let items = UitslagItem.lijst(uitslagen, toernooien, lopend: toernooi?.id)
         return VStack(alignment: .leading, spacing: 16) {
             if items.isEmpty {
-                if openPotje == nil && toernooiModel.toernooi == nil {
+                if openPotje == nil && toernooi == nil {
                     VStack(spacing: 10) {
                         Dartbord()
                             .frame(width: 138, height: 138)
@@ -297,7 +335,7 @@ struct StartScherm: View {
         }
     }
 
-    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|cricket|killer|killer-nieuw|nieuw|nieuw-bot|nieuw-vier|nieuw-cricket|nieuw-cricket-bot|uitslag|uitslag-cricket|uitslagen|statistieken|statistieken-cricket|toernooi|toernooinieuw|toernooieinde|oefenen|oefen-bobs27|oefen-shanghai|oefen-halveit`.
+    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|cricket|killer|killer-nieuw|nieuw|nieuw-bot|nieuw-vier|nieuw-cricket|nieuw-cricket-bot|uitslag|uitslag-cricket|uitslagen|statistieken|statistieken-cricket|toernooi|toernooinieuw|toernooieinde|meedoen|meedoen-leeg|oefenen|oefen-bobs27|oefen-shanghai|oefen-halveit`.
     private func opstartScherm() {
         switch UserDefaults.standard.string(forKey: "dartsScherm") {
         case "spel": toonSpel = model.spel != nil
@@ -312,9 +350,10 @@ struct StartScherm: View {
         case "nieuw", "nieuw-bot", "nieuw-vier", "nieuw-cricket-bot": toonNieuw = true
         case "uitslagen": toonUitslagen = true
         case "statistieken": toonStatistieken = true
-        case "toernooi": toonToernooi = toernooiModel.toernooi != nil
+        case "toernooi": toonToernooi = toernooi != nil
+        case "meedoen", "meedoen-leeg": toonMeedoen = true
         case "toernooinieuw": toonNieuwToernooi = true
-        case "toernooieinde": eindToernooi = toernooiModel.toernooi
+        case "toernooieinde": eindToernooi = toernooi
         case "oefenen": toonOefenen = true
         case "statistieken-cricket":
             statistiekNaam = "Klaas"
@@ -468,6 +507,8 @@ private struct VerderKaart: View {
 /// Kaart onder "Verder spelen" als er een toernooi loopt.
 struct VerderToernooiKaart: View {
     let toernooi: Toernooi
+    /// Deze telefoon doet mee aan het toernooi van een andere telefoon.
+    var meedoen = false
     let actie: () -> Void
 
     var body: some View {
@@ -476,7 +517,7 @@ struct VerderToernooiKaart: View {
                 HStack(spacing: 12) {
                     Image(systemName: "trophy").font(.title2).foregroundStyle(Color.accentColor)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(toernooi.klaar ? "Toernooi afgelopen" : "Toernooi").font(.headline)
+                        Text(titel).font(.headline)
                         Text(ondertitel).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         Text(voortgang).font(.footnote).foregroundStyle(.secondary)
                     }
@@ -495,6 +536,11 @@ struct VerderToernooiKaart: View {
         .buttonStyle(DrukStijl())
         .tint(.primary)
         .accessibilityIdentifier("verderToernooi")
+    }
+
+    private var titel: String {
+        if toernooi.klaar { return "Toernooi afgelopen" }
+        return meedoen ? "Toernooi (meedoen)" : "Toernooi"
     }
 
     private var ondertitel: String {
@@ -523,8 +569,8 @@ struct OpenPotje {
     /// Killer komt niet in de uitslagen, dus `Afronden` hoeft er niets voor te bewaren.
     @MainActor
     static func startX01(_ i: Instellingen, x01: SpelModel, cricket: CricketModel, killer: KillerModel,
-                         toernooi: ToernooiModel, context: ModelContext) {
-        Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context)
+                         toernooi: ToernooiModel, context: ModelContext, borden: BordenModel? = nil) {
+        Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context, borden: borden)
         cricket.stop()
         killer.stop()
         x01.start(i)
@@ -532,8 +578,8 @@ struct OpenPotje {
 
     @MainActor
     static func startCricket(_ i: CricketInstellingen, x01: SpelModel, cricket: CricketModel, killer: KillerModel,
-                             toernooi: ToernooiModel, context: ModelContext) {
-        Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context)
+                             toernooi: ToernooiModel, context: ModelContext, borden: BordenModel? = nil) {
+        Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context, borden: borden)
         x01.stop()
         killer.stop()
         cricket.start(i)
@@ -541,8 +587,8 @@ struct OpenPotje {
 
     @MainActor
     static func startKiller(_ i: KillerInstellingen, x01: SpelModel, cricket: CricketModel, killer: KillerModel,
-                            toernooi: ToernooiModel, context: ModelContext) {
-        Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context)
+                            toernooi: ToernooiModel, context: ModelContext, borden: BordenModel? = nil) {
+        Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context, borden: borden)
         x01.stop()
         cricket.stop()
         killer.start(i)

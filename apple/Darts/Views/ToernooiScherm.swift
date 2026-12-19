@@ -4,6 +4,7 @@ import SwiftData
 /// Het lopende toernooi: stand, volgende potje, programma en knock-out.
 struct ToernooiScherm: View {
     @Environment(ToernooiModel.self) private var toernooiModel
+    @Environment(BordenModel.self) private var borden
     @Environment(SpelModel.self) private var model
     @Environment(CricketModel.self) private var cricket
     @Environment(KillerModel.self) private var killer
@@ -25,11 +26,21 @@ struct ToernooiScherm: View {
     @State private var aanvraag: Aanvraag?
     @State private var vraagOpen = false
     @State private var vraagStop = false
+    @State private var vraagVerlaat = false
+    @State private var vrijTeGeven: Int?
+
+    /// Het toernooi zoals het getoond wordt: bij meerdere borden uit het bord-model, anders uit `ToernooiModel`.
+    private var toernooi: Toernooi? { borden.schermToernooi(toernooiModel.toernooi) }
+
+    /// Het toernooi is weg en we wachten niet op de leider: het scherm sluit.
+    private var weg: Bool { toernooi == nil && borden.rol != .deelnemer }
 
     var body: some View {
         Group {
-            if let t = toernooiModel.toernooi {
+            if let t = toernooi {
                 inhoud(t)
+            } else if borden.rol == .deelnemer {
+                verbinden
             } else {
                 Color.clear
             }
@@ -40,10 +51,10 @@ struct ToernooiScherm: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { menu }
         }
-        .onChange(of: toernooiModel.toernooi == nil) { _, weg in
+        .onChange(of: weg) { _, weg in
             if weg { dismiss() }
         }
-        .modifier(WieBegintVraag(wedstrijd: $beginVoor, toernooi: toernooiModel.toernooi, kies: kies))
+        .modifier(WieBegintVraag(wedstrijd: $beginVoor, toernooi: toernooi, kies: kies))
         .confirmationDialog("Uitslag aanpassen?", isPresented: Binding(
             get: { aanpassen != nil }, set: { if !$0 { aanpassen = nil } }
         ), titleVisibility: .visible, presenting: aanpassen) { w in
@@ -59,14 +70,23 @@ struct ToernooiScherm: View {
             Button("Toernooi stoppen", role: .destructive) { stopToernooi() }
             Button("Annuleer", role: .cancel) {}
         } message: {
-            Text("Het toernooi verdwijnt. Potjes die al gespeeld zijn blijven meetellen in je statistieken.")
+            Text(stopTekst)
         }
+        .modifier(BordenVragen(vraagVerlaat: $vraagVerlaat, vrijTeGeven: $vrijTeGeven,
+                               verlaatTekst: verlaatTekst, verlaat: verlaat, geef: geefVrij))
     }
 
     private var menu: some View {
         Menu {
-            Button("Toernooi stoppen", systemImage: "xmark.circle", role: .destructive) { vraagStop = true }
-                .accessibilityIdentifier("toernooiStoppen")
+            if borden.rol == .deelnemer {
+                Button("Toernooi verlaten", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                    vraagVerlaat = true
+                }
+                .accessibilityIdentifier("toernooiVerlaten")
+            } else {
+                Button("Toernooi stoppen", systemImage: "xmark.circle", role: .destructive) { vraagStop = true }
+                    .accessibilityIdentifier("toernooiStoppen")
+            }
         } label: {
             Label("Meer", systemImage: "ellipsis.circle")
         }
@@ -78,9 +98,12 @@ struct ToernooiScherm: View {
     private func inhoud(_ t: Toernooi) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if borden.rol != .geen { status }
                 StandKaart(toernooi: t)
                 if t.klaar {
                     KlaarKaart(winnaar: t.winnaar.map { t.spelers[$0] } ?? "", actie: toonEinde)
+                } else if borden.rol != .geen {
+                    bordenKaarten(t)
                 } else if let w = t.volgende {
                     volgendeKaart(t, w)
                 }
@@ -99,7 +122,7 @@ struct ToernooiScherm: View {
 
     private func programma(_ t: Toernooi) -> some View {
         let poule = t.wedstrijden.filter { $0.fase == .poule }
-        let kanAanpassen = t.wedstrijden.contains { t.kanAanpassen($0.id) }
+        let kanAanpassen = t.wedstrijden.contains { borden.kanAanpassen(t, $0.id) }
         return VStack(alignment: .leading, spacing: 8) {
             Bovenkop("Programma").padding(.top, 8)
             rijen(t, poule)
@@ -131,21 +154,28 @@ struct ToernooiScherm: View {
         .background(Color.kaart, in: RoundedRectangle(cornerRadius: KaartHoek.buiten, style: .continuous))
     }
 
+    /// Wordt dit potje nu gespeeld? Met meerdere borden ook op een andere telefoon.
+    private func wordtGespeeld(_ id: Int) -> Bool {
+        if borden.rol == .geen { return model.bezig && model.toernooiWedstrijd == id }
+        return borden.bezig(id) != nil
+    }
+
     @ViewBuilder
     private func rij(_ t: Toernooi, _ w: Wedstrijd) -> some View {
-        let bezig = !w.gespeeld && model.bezig && model.toernooiWedstrijd == w.id
+        let bezig = !w.gespeeld && wordtGespeeld(w.id)
+        let andermans = bezig && borden.rol != .geen && !borden.isVanMij(w.id)
         let regel = WedstrijdRij(kop: ToernooiTekst.kop(w), titel: ToernooiTekst.namen(t, w),
                                  uitslag: ToernooiTekst.uitslag(w), klaarOmTeSpelen: w.a != nil && w.b != nil,
                                  bezig: bezig)
         if w.gespeeld {
             regel
                 .contextMenu {
-                    if t.kanAanpassen(w.id) {
+                    if borden.kanAanpassen(t, w.id) {
                         Button("Uitslag aanpassen", systemImage: "arrow.uturn.backward") { aanpassen = w }
                     }
                 }
                 .accessibilityIdentifier("toernooiRij\(w.id)")
-        } else if w.a != nil && w.b != nil {
+        } else if w.a != nil && w.b != nil && !andermans {
             Button { begin(w) } label: { regel }
                 .buttonStyle(DrukStijl())
                 .accessibilityIdentifier("toernooiRij\(w.id)")
@@ -158,7 +188,8 @@ struct ToernooiScherm: View {
 
     /// Start dit potje: eerst "Wie begint?", tenzij het al openstaat.
     private func begin(_ w: Wedstrijd) {
-        if model.bezig && model.toernooiWedstrijd == w.id {
+        let eigen = borden.rol == .geen || borden.isVanMij(w.id)
+        if eigen && model.bezig && model.toernooiWedstrijd == w.id {
             openSpel()
         } else {
             beginVoor = w
@@ -190,21 +221,46 @@ struct ToernooiScherm: View {
     private func voerUit(_ a: Aanvraag) {
         switch a {
         case .start(let id, let beginner):
-            Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel, context: context)
-            guard let t = toernooiModel.toernooi else { return }
-            cricket.stop()
-            killer.stop()
-            model.start(t.instellingen(id, beginner: beginner), toernooiWedstrijd: id)
-            openSpel()
+            Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel,
+                                         context: context, borden: borden)
+            if borden.rol == .geen {
+                guard let t = toernooiModel.toernooi else { return }
+                startPotje(t, id, beginner)
+            } else {
+                // De leider beslist of dit potje nog vrij is.
+                borden.vraagStart(id) { gelukt in
+                    guard gelukt, let t = borden.schermToernooi(toernooiModel.toernooi) else { return }
+                    startPotje(t, id, beginner)
+                }
+            }
         case .heropen(let id):
             heropen(id)
         }
     }
 
+    private func startPotje(_ t: Toernooi, _ id: Int, _ beginner: Int) {
+        cricket.stop()
+        killer.stop()
+        model.start(t.instellingen(id, beginner: beginner), toernooiWedstrijd: id)
+        openSpel()
+    }
+
     /// Haalt het potje terug uit de uitslagen en zet het weer open op het moment waarop het eindigde.
     private func heropen(_ id: Int) {
-        Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel, context: context)
-        guard let spel = toernooiModel.heropen(id) else { return }
+        Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel,
+                                     context: context, borden: borden)
+        if borden.rol == .geen {
+            guard let spel = toernooiModel.heropen(id) else { return }
+            zetHeropend(spel, id)
+        } else {
+            // De leider beslist; de oude uitslag blijft meetellen tot het potje opnieuw is uitgespeeld.
+            borden.vraagHeropen(id) { spel in
+                if let spel { zetHeropend(spel, id) }
+            }
+        }
+    }
+
+    private func zetHeropend(_ spel: Spel, _ id: Int) {
         // De bewaarde uitslag blijft staan tot het potje opnieuw is uitgespeeld (zie SpelScherm.terugNaarToernooi).
         cricket.stop()
         killer.stop()
@@ -214,7 +270,156 @@ struct ToernooiScherm: View {
 
     private func stopToernooi() {
         if model.toernooiWedstrijd != nil { model.stop() }
+        // Eerst de borden stoppen: anders haalt de volgende start van de app het toernooi weer terug.
+        borden.stopToernooi()
         toernooiModel.stop()
+    }
+
+    /// Een meedoende telefoon gaat eruit; het toernooi loopt door voor de anderen.
+    private func verlaat() {
+        if let id = model.toernooiWedstrijd {
+            borden.stopPotje(id)
+            model.stop()
+        }
+        borden.verlaat()
+    }
+
+    private func geefVrij(_ id: Int) {
+        borden.vrijgeven(id)
+    }
+}
+
+// MARK: Meerdere borden
+
+extension ToernooiScherm {
+    fileprivate var status: some View {
+        BordenStatus(rol: borden.rol, telefoons: borden.aantalVerbonden + 1,
+                     bereikbaar: borden.leiderBereikbaar, geweigerd: borden.netwerkGeweigerd)
+    }
+
+    /// Een meedoende telefoon wacht op de eerste toestand van de leider.
+    fileprivate var verbinden: some View {
+        VStack(spacing: 14) {
+            ProgressView()
+            Text("Verbinden met het toernooi…").font(.subheadline).foregroundStyle(.secondary)
+            if borden.netwerkGeweigerd {
+                Text("Geef Darts toegang tot het lokale netwerk in Instellingen → Privacy → Lokaal netwerk")
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityIdentifier("toernooiVerbinden")
+    }
+
+    /// "Vrije potjes" en "Nu bezig" in plaats van "Volgende potje".
+    @ViewBuilder
+    fileprivate func bordenKaarten(_ t: Toernooi) -> some View {
+        let vrij = borden.vrijePotjes()
+        let bezig = borden.toestand?.bezig ?? []
+        if !vrij.isEmpty { vrijeKaarten(t, vrij) }
+        if !bezig.isEmpty { bezigKaarten(t, bezig) }
+        if vrij.isEmpty && !bezig.isEmpty {
+            Text("Er is nu geen vrij potje. Zodra een potje klaar is, staat het volgende hier.")
+                .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+        }
+    }
+
+    private func vrijeKaarten(_ t: Toernooi, _ vrij: [Wedstrijd]) -> some View {
+        // Een meedoende telefoon kan alleen starten als de leider bereikbaar is.
+        let startMag = borden.rol == .leider || borden.leiderBereikbaar
+        return VStack(alignment: .leading, spacing: 12) {
+            Bovenkop("Vrije potjes")
+            ForEach(Array(vrij.enumerated()), id: \.element.id) { i, w in
+                VolgendeKaart(kop: nil, titel: ToernooiTekst.namen(t, w), onder: ToernooiTekst.omschrijving(t, w),
+                              knop: "Start", knopID: "toernooiStart\(i)", uit: !startMag) { begin(w) }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("toernooiVrij\(i)")
+            }
+        }
+    }
+
+    private func bezigKaarten(_ t: Toernooi, _ bezig: [Bezig]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Bovenkop("Nu bezig")
+            ForEach(Array(bezig.enumerated()), id: \.element.wedstrijd) { i, b in
+                bezigKaart(t, b, i)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func bezigKaart(_ t: Toernooi, _ b: Bezig, _ nummer: Int) -> some View {
+        if t.wedstrijden.indices.contains(b.wedstrijd) {
+            let eigen = borden.isVanMij(b.wedstrijd)
+            let speelt = eigen && model.toernooiWedstrijd == b.wedstrijd
+            let bord = borden.bordNaam(b.telefoon) + (eigen ? " (deze telefoon)" : "")
+            BezigKaart(titel: ToernooiTekst.namen(t, t.wedstrijden[b.wedstrijd]), bord: bord,
+                       stand: BordenTekst.stand(t, b),
+                       verder: speelt ? { openSpel() } : nil,
+                       vrijgeven: borden.rol == .leider && !speelt ? { vrijTeGeven = b.wedstrijd } : nil,
+                       nummer: nummer)
+        }
+    }
+
+    fileprivate var stopTekst: String {
+        let basis = "Het toernooi verdwijnt. Potjes die al gespeeld zijn blijven meetellen in je statistieken."
+        guard borden.rol == .leider, let t = toernooi else { return basis }
+        let anderen = borden.bezigOpAnderBord.compactMap { b -> String? in
+            guard t.wedstrijden.indices.contains(b.wedstrijd) else { return nil }
+            return "\(ToernooiTekst.namen(t, t.wedstrijden[b.wedstrijd])) (\(borden.bordNaam(b.telefoon)))"
+        }
+        var tekst = "Het toernooi verdwijnt, ook op de andere telefoons. Potjes die al gespeeld zijn blijven meetellen in je statistieken."
+        if !anderen.isEmpty {
+            tekst += " Er wordt nog gespeeld: " + anderen.joined(separator: ", ") + ". Dat telt dan niet meer mee."
+        }
+        return tekst
+    }
+
+    fileprivate var verlaatTekst: String {
+        guard let t = toernooi else { return "" }
+        let wacht = borden.wachtendeUitslagen.compactMap { id -> String? in
+            t.wedstrijden.indices.contains(id) ? ToernooiTekst.namen(t, t.wedstrijden[id]) : nil
+        }
+        if wacht.count == 1, let eerste = wacht.first {
+            return "Je potje \(eerste) is nog niet bij het toernooi aangekomen. Wacht liever tot de verbinding terug is, anders telt het niet mee."
+        }
+        if wacht.count > 1 {
+            return "Je potjes \(wacht.joined(separator: " en ")) zijn nog niet bij het toernooi aangekomen. Wacht liever tot de verbinding terug is, anders tellen ze niet mee."
+        }
+        if let id = model.toernooiWedstrijd, t.wedstrijden.indices.contains(id) {
+            return "Je lopende potje \(ToernooiTekst.namen(t, t.wedstrijden[id])) stopt en telt niet mee. Het toernooi loopt door voor de anderen."
+        }
+        return "Alleen deze telefoon gaat eruit. Het toernooi loopt door voor de anderen."
+    }
+}
+
+/// De vragen "Toernooi verlaten?" en "Potje vrijgeven?".
+private struct BordenVragen: ViewModifier {
+    @Binding var vraagVerlaat: Bool
+    @Binding var vrijTeGeven: Int?
+    let verlaatTekst: String
+    let verlaat: () -> Void
+    let geef: (Int) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog("Toernooi verlaten?", isPresented: $vraagVerlaat, titleVisibility: .visible) {
+                Button("Toernooi verlaten", role: .destructive, action: verlaat)
+                    .accessibilityIdentifier("toernooiVerlatenBevestig")
+                Button("Annuleer", role: .cancel) {}
+            } message: {
+                Text(verlaatTekst)
+            }
+            .confirmationDialog("Potje vrijgeven?", isPresented: Binding(
+                get: { vrijTeGeven != nil }, set: { if !$0 { vrijTeGeven = nil } }
+            ), titleVisibility: .visible, presenting: vrijTeGeven) { id in
+                Button("Potje vrijgeven", role: .destructive) { geef(id) }
+                    .accessibilityIdentifier("toernooiVrijgevenBevestig")
+                Button("Annuleer", role: .cancel) {}
+            } message: { _ in
+                Text("Gebruik dit als die telefoon weg is. Een uitslag die daarna nog komt, telt niet.")
+            }
     }
 }
 
@@ -361,14 +566,17 @@ struct StandKaart: View {
 
 /// Kaart "Volgende potje": de namen groot en één grote Start-knop.
 struct VolgendeKaart: View {
+    var kop: String? = "Volgende potje"
     let titel: String
     let onder: String
     let knop: String
+    var knopID = "toernooiVolgende"
+    var uit = false
     let actie: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Volgende potje").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+            if let kop { Text(kop).font(.subheadline.weight(.medium)).foregroundStyle(.secondary) }
             Text(titel)
                 .font(.system(.largeTitle, design: .rounded, weight: .bold))
                 .lineLimit(2)
@@ -381,8 +589,9 @@ struct VolgendeKaart: View {
             .tint(Color.knopGroen)
             .buttonBorderShape(.capsule)
             .controlSize(.large)
+            .disabled(uit)
             .padding(.top, 10)
-            .accessibilityIdentifier("toernooiVolgende")
+            .accessibilityIdentifier(knopID)
         }
         .kaartStijl(20)
         .overlay {

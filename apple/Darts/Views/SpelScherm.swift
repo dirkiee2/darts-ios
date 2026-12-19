@@ -8,6 +8,7 @@ import UIKit
 struct SpelScherm: View {
     @Environment(SpelModel.self) private var model
     @Environment(ToernooiModel.self) private var toernooiModel
+    @Environment(BordenModel.self) private var borden
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
@@ -38,7 +39,8 @@ struct SpelScherm: View {
         }
         .task { await spraak.verschijn() }
         .onDisappear {
-            UIApplication.shared.isIdleTimerDisabled = false
+            // De leider van een toernooi op meerdere borden houdt zijn scherm aan.
+            UIApplication.shared.isIdleTimerDisabled = borden.rol == .leider
             model.pauzeBot()
             spraak.verdwijn()
         }
@@ -102,7 +104,7 @@ struct SpelScherm: View {
                 gaatWeg = true
                 dismiss()
             }
-            Button("Potje beëindigen", role: .destructive) { model.stop() }
+            Button("Potje beëindigen", role: .destructive) { beeindig() }
             Button("Annuleer", role: .cancel) {}
         } message: {
             Text(model.toernooiWedstrijd == nil
@@ -157,6 +159,7 @@ struct SpelScherm: View {
         .sensoryFeedback(.selection, trigger: model.invoer)
         .onChange(of: spel.beurten.count) { oud, nieuw in
             foutTekst = nil
+            meldTussenstand(spel)
             guard nieuw > oud, let beurt = spel.beurten.last else {
                 meldingTekst = nil
                 return
@@ -428,11 +431,29 @@ struct SpelScherm: View {
     }
 
     /// Bewaart het potje bij het toernooi en gaat terug naar het toernooischerm.
+    /// Alleen de leider bewaart de uitslag; een meedoende telefoon stuurt hem naar de leider.
     private func terugNaarToernooi(_ spel: Spel) {
-        if let id = model.toernooiWedstrijd, let t = toernooiModel.toernooi {
-            Uitslag.bewaarToernooipotje(spel, toernooi: t.id, wedstrijd: id, in: context)
-            toernooiModel.verwerk(id, spel)
+        if let id = model.toernooiWedstrijd {
+            if borden.rol == .deelnemer {
+                borden.potjeKlaar(id, spel)
+            } else if let t = toernooiModel.toernooi {
+                Uitslag.bewaarToernooipotje(spel, toernooi: t.id, wedstrijd: id, in: context)
+                toernooiModel.verwerk(id, spel)
+                if borden.rol == .leider { borden.potjeKlaar(id, spel) }
+            }
         }
+        model.stop()
+    }
+
+    /// Op meerdere borden: na elke beurt gaat de stand naar de andere telefoons.
+    private func meldTussenstand(_ spel: Spel) {
+        guard borden.rol != .geen, let id = model.toernooiWedstrijd else { return }
+        borden.tussenstand(id, spel)
+    }
+
+    /// "Potje beëindigen": het potje staat daarna weer vrij, ook op de andere borden.
+    private func beeindig() {
+        if borden.rol != .geen, let id = model.toernooiWedstrijd { borden.stopPotje(id) }
         model.stop()
     }
 

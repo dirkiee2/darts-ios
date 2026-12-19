@@ -90,6 +90,11 @@ shot 7c-toernooi-donker dark -dartsProef toernooi -dartsScherm toernooi
 shot 7d-toernooi-einde light -dartsProef toernooiklaar -dartsScherm toernooieinde
 shot 7e-toernooi-groot light -dartsProef toernooi -dartsScherm toernooi -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
 shot 7f-toernooi-ax light -dartsProef toernooi -dartsScherm toernooi -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+shot 7g-borden-leider light -dartsProef borden -dartsScherm toernooi
+shot 7g2-borden-leider-donker dark -dartsProef borden -dartsScherm toernooi
+shot 7h-borden-deelnemer-kwijt light -dartsProef borden-deelnemer -dartsScherm toernooi
+shot 7i-meedoen light -dartsProef leeg -dartsScherm meedoen
+shot 7i2-meedoen-leeg light -dartsProef leeg -dartsScherm meedoen-leeg
 shot 1d-start-groot light -dartsProef twee -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
 shot 8-oefenen light -dartsProef twee -dartsScherm oefenen
 shot 8b-bobs27 light -dartsProef twee -dartsScherm oefen-bobs27

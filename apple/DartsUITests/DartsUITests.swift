@@ -311,6 +311,42 @@ final class SpelsoortUITests: UITestBasis {
         XCTAssertEqual(losse.count, 0)
     }
 
+    /// Toernooi op meerdere borden (nagebootst, zonder netwerk): een potje is bezig op een ander bord, één potje is vrij.
+    /// Het vrije potje starten opent het spelscherm.
+    @MainActor
+    func testBordenVrijEnBezig() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "borden", "-dartsScherm", "toernooi"]
+        app.launch()
+
+        let alle = app.descendants(matching: .any)
+        XCTAssertTrue(alle["bordenStatus"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(alle["toernooiBezig0"].firstMatch.exists)
+        XCTAssertTrue(alle["toernooiVrij0"].firstMatch.exists)
+
+        let start = app.buttons["toernooiStart0"].firstMatch
+        XCTAssertTrue(start.exists)
+        if !start.isHittable { app.swipeUp() }
+        start.tap()
+        let wie = app.buttons["toernooiBeginner0"].firstMatch
+        XCTAssertTrue(wie.waitForExistence(timeout: 5))
+        wie.tap()
+        XCTAssertTrue(app.buttons["toetsOK"].waitForExistence(timeout: 5))
+    }
+
+    /// Het venster "Nieuw toernooi" heeft de schakelaar "Op meerdere borden", standaard uit.
+    @MainActor
+    func testNieuwToernooiSchakelaarStandaardUit() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "leeg", "-dartsScherm", "toernooinieuw"]
+        app.launch()
+
+        let schakelaar = app.switches["toernooiBorden"].firstMatch
+        if !schakelaar.waitForExistence(timeout: 5) { app.swipeUp() }
+        XCTAssertTrue(schakelaar.waitForExistence(timeout: 5))
+        XCTAssertEqual(schakelaar.value as? String, "0")
+    }
+
     /// Een toernooipotje starten terwijl er een gewoon potje openstaat: eerst de vraag, dan het toernooipotje.
     @MainActor
     func testToernooiMetOpenPotje() {

@@ -7,6 +7,9 @@ struct DartsApp: App {
     @State private var cricketModel: CricketModel
     @State private var killerModel: KillerModel
     @State private var toernooiModel: ToernooiModel
+    @State private var bordenModel: BordenModel
+    /// Alleen in proefmodus: houdt het nep-net en de nagebootste telefoons in leven.
+    private let bordenProef: BordenProef?
     private let voorkeuren: Voorkeuren
     private let container: ModelContainer
 
@@ -18,6 +21,10 @@ struct DartsApp: App {
             let toernooiModel = ToernooiModel(opslag: opslag)
             if let t = Proef.toernooi(modus) { toernooiModel.begin(t) }
             _toernooiModel = State(initialValue: toernooiModel)
+            let bordenProef = BordenProef(modus: modus, scherm: UserDefaults.standard.string(forKey: "dartsScherm"),
+                                          opslag: opslag, toernooi: toernooiModel)
+            self.bordenProef = bordenProef
+            _bordenModel = State(initialValue: bordenProef.model)
             if Proef.isBotModus(modus) {
                 model.wachtijd = .seconds(3600)
                 model.zichttijd = .seconds(3600)
@@ -25,6 +32,7 @@ struct DartsApp: App {
             let botWacht = UserDefaults.standard.integer(forKey: "dartsBotWacht")
             if botWacht > 0 { model.wachtijd = .milliseconds(botWacht) }
             model.zet(Proef.spel(modus))
+            if let eigen = bordenProef.eigenPotje { model.zet(eigen.spel, toernooiWedstrijd: eigen.wedstrijd) }
             if UserDefaults.standard.bool(forKey: "dartsFinish") {
                 model.zetScoreInvoer(.finish)
                 if modus == "twee" { model.gooiPijl(20, keer: 3) }
@@ -73,7 +81,14 @@ struct DartsApp: App {
             _model = State(initialValue: SpelModel(stem: stem))
             _cricketModel = State(initialValue: CricketModel(stem: stem))
             _killerModel = State(initialValue: KillerModel(stem: stem))
-            _toernooiModel = State(initialValue: ToernooiModel())
+            let toernooiModel = ToernooiModel()
+            _toernooiModel = State(initialValue: toernooiModel)
+            // Het echte netwerk wordt pas aangemaakt als een toernooi op meerdere borden begint of hervat wordt.
+            let borden = BordenModel(opslag: .standard, toernooi: toernooiModel,
+                                     maakLeider: { NetwerkLeider() }, maakDeelnemer: { NetwerkDeelnemer() })
+            borden.hervat()
+            _bordenModel = State(initialValue: borden)
+            bordenProef = nil
             container = Opslag.openMetTerugval()
         }
     }
@@ -85,6 +100,7 @@ struct DartsApp: App {
                 .environment(cricketModel)
                 .environment(killerModel)
                 .environment(toernooiModel)
+                .environment(bordenModel)
                 .environment(\.locale, Opmaak.nl)
         }
         .modelContainer(container)
