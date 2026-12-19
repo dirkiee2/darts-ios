@@ -99,14 +99,22 @@ struct ToernooiScherm: View {
     private func inhoud(_ t: Toernooi) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if borden.rol != .geen { status }
-                StandKaart(toernooi: t)
-                if borden.toernooiKlaar(t) {
-                    KlaarKaart(winnaar: t.winnaar.map { t.spelers[$0] } ?? "", actie: toonEinde)
-                } else if borden.rol != .geen {
-                    bordenKaarten(t)
-                } else if let w = t.volgende {
-                    volgendeKaart(t, w)
+                if borden.rol != .geen {
+                    // Met meerdere borden eerst wat je kunt doen, dan de stand.
+                    status
+                    if borden.toernooiKlaar(t) {
+                        KlaarKaart(winnaar: t.winnaar.map { t.spelers[$0] } ?? "", actie: toonEinde)
+                    } else {
+                        bordenKaarten(t)
+                    }
+                    StandKaart(toernooi: t)
+                } else {
+                    StandKaart(toernooi: t)
+                    if t.klaar {
+                        KlaarKaart(winnaar: t.winnaar.map { t.spelers[$0] } ?? "", actie: toonEinde)
+                    } else if let w = t.volgende {
+                        volgendeKaart(t, w)
+                    }
                 }
                 programma(t)
                 knockout(t)
@@ -338,10 +346,13 @@ extension ToernooiScherm {
     @ViewBuilder
     fileprivate func bordenKaarten(_ t: Toernooi) -> some View {
         let vrij = borden.vrijePotjes()
-        let bezig = borden.toestand?.bezig ?? []
+        let alle = borden.toestand?.bezig ?? []
+        let eigen = alle.filter { $0.telefoon == borden.telefoon.id }
+        let bezig = alle.filter { $0.telefoon != borden.telefoon.id }
+        if !eigen.isEmpty { bezigKaarten(t, "Jouw potje", eigen, vanaf: 0) }
         if !vrij.isEmpty { vrijeKaarten(t, vrij) }
-        if !bezig.isEmpty { bezigKaarten(t, bezig) }
-        if vrij.isEmpty && !bezig.isEmpty {
+        if !bezig.isEmpty { bezigKaarten(t, "Nu bezig", bezig, vanaf: eigen.count) }
+        if vrij.isEmpty && !alle.isEmpty {
             Text("Er is nu geen vrij potje. Zodra een potje klaar is, staat het volgende hier.")
                 .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
         }
@@ -365,11 +376,11 @@ extension ToernooiScherm {
         }
     }
 
-    private func bezigKaarten(_ t: Toernooi, _ bezig: [Bezig]) -> some View {
+    private func bezigKaarten(_ t: Toernooi, _ kop: String, _ bezig: [Bezig], vanaf: Int) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Bovenkop("Nu bezig")
+            Bovenkop(kop)
             ForEach(Array(bezig.enumerated()), id: \.element.wedstrijd) { i, b in
-                bezigKaart(t, b, i)
+                bezigKaart(t, b, vanaf + i)
             }
         }
     }

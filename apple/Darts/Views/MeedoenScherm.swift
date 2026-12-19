@@ -20,7 +20,7 @@ struct MeedoenScherm: View {
                 .padding()
             }
             .dartsAchtergrond()
-            .navigationTitle("Meedoen met een toernooi")
+            .navigationTitle("Meedoen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
