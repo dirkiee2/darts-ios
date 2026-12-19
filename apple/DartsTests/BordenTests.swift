@@ -60,13 +60,15 @@ final class BordenTests: XCTestCase {
 
     func testUitgerustEerst() {
         var b = toestand()
-        _ = b.start(0, door: tA)
-        _ = b.uitslag(0, spel: spelsVoor(b, 0), van: tA)
-        let moe = spelers(b.toernooi.wedstrijden[0])
+        // Het eerste potje van het programma heeft spelers die net klaar zijn.
+        b.laatstKlaar = Array(spelers(b.toernooi.wedstrijden[0]))
+        let moe = Set(b.laatstKlaar)
         let vrij = b.vrijePotjes(borden: 10)
         let frisse = vrij.filter { spelers($0).isDisjoint(with: moe) }
         XCTAssertFalse(frisse.isEmpty)
+        XCTAssertNotEqual(vrij.first?.id, 0)
         XCTAssertEqual(vrij.prefix(frisse.count).map(\.id), frisse.map(\.id))
+        XCTAssertEqual(vrij.count, 6)
     }
 
     // MARK: Starten
@@ -155,6 +157,17 @@ final class BordenTests: XCTestCase {
         b.vrijgeven(0)
         XCTAssertTrue(b.bezig.isEmpty)
         XCTAssertEqual(b.toernooi.wedstrijden[0].spel, oud)
+    }
+
+    func testHeropenNietAlsSpelerBezig() {
+        var b = toestand()
+        _ = b.uitslag(0, spel: spelsVoor(b, 0), van: tA)
+        XCTAssertTrue(b.kanHeropenen(0))
+        let jan = b.toernooi.wedstrijden[0].a!
+        let ander = b.toernooi.wedstrijden.first { $0.id != 0 && spelers($0).contains(jan) }!
+        XCTAssertEqual(b.start(ander.id, door: tB), .ok)
+        XCTAssertFalse(b.kanHeropenen(0))
+        XCTAssertNil(b.heropen(0, door: tA))
     }
 
     func testStopPotjeZetOudTerugEnNegeertAndereTelefoon() {
@@ -249,12 +262,20 @@ final class BordenTests: XCTestCase {
 
     func testCodecWeigert() throws {
         let goed = try BerichtCodec.codeer(.toernooiGestopt)
-        var tekst = String(decoding: goed, as: UTF8.self)
-        tekst = tekst.replacingOccurrences(of: "\"versie\":1", with: "\"versie\":2")
-        XCTAssertNotEqual(tekst, String(decoding: goed, as: UTF8.self))
-        XCTAssertThrowsError(try BerichtCodec.decodeer(Data(tekst.utf8)))
-        XCTAssertThrowsError(try BerichtCodec.decodeer(Data("x".utf8)))
-        XCTAssertThrowsError(try BerichtCodec.decodeer(Data(count: BerichtCodec.maximum + 1)))
+        let tekst = String(decoding: goed, as: UTF8.self)
+        let anders = tekst.replacingOccurrences(of: "\"versie\":1", with: "\"versie\":2")
+        XCTAssertNotEqual(tekst, anders)
+        XCTAssertThrowsError(try BerichtCodec.decodeer(Data(anders.utf8))) {
+            XCTAssertEqual($0 as? BerichtFout, .andereVersie)
+        }
+        XCTAssertThrowsError(try BerichtCodec.decodeer(Data("x".utf8))) {
+            XCTAssertEqual($0 as? BerichtFout, .onleesbaar)
+        }
+        var groot = goed
+        groot.append(Data(repeating: 0x20, count: BerichtCodec.maximum))
+        XCTAssertThrowsError(try BerichtCodec.decodeer(groot)) {
+            XCTAssertEqual($0 as? BerichtFout, .teGroot)
+        }
     }
 
     // MARK: Framing

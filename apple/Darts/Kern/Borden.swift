@@ -140,6 +140,9 @@ struct BordToestand: Codable, Equatable, Sendable {
 
     func kanHeropenen(_ wedstrijd: Int) -> Bool {
         guard toernooi.kanAanpassen(wedstrijd), bezigIndex(wedstrijd) == nil else { return false }
+        let w = toernooi.wedstrijden[wedstrijd]
+        let bezet = bezetteSpelers
+        if bezet.contains(w.a ?? -1) || bezet.contains(w.b ?? -1) { return false }
         let fase = toernooi.wedstrijden[wedstrijd].fase
         return !bezig.contains { raaktKnockout($0.wedstrijd, van: fase) }
     }
