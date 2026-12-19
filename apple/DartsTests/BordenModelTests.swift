@@ -172,6 +172,44 @@ final class BordenModelTests: XCTestCase {
         XCTAssertEqual(model.melding, "Geen antwoord van het toernooi")
     }
 
+    /// Het antwoord komt pas na de time-out: de deelnemer wacht niet meer en moet het potje vrijgeven.
+    /// Nagebootst door het verzoek rechtstreeks over het kanaal te sturen, zonder dat het model wacht.
+    func testLaatAntwoordGeeftPotjeVrij() {
+        let l = leider()
+        let d = deelnemer(l)
+        let id = l.model.vrijePotjes()[0].id
+        let kanaal = d.doos.deelnemer!
+        kanaal.stuur(try! BerichtCodec.codeer(.start(wedstrijd: id, telefoon: d.model.telefoon.id)))
+        XCTAssertNil(l.model.bezig(id))
+        XCTAssertTrue(start(d, id))
+
+        // Heropenen: de oude uitslag komt terug.
+        d.model.stopPotje(id)
+        let uitslag = spel(l.model.toernooi!, id)
+        XCTAssertTrue(start(d, id))
+        d.model.potjeKlaar(id, uitslag)
+        kanaal.stuur(try! BerichtCodec.codeer(.heropen(wedstrijd: id, telefoon: d.model.telefoon.id)))
+        XCTAssertNil(l.model.bezig(id))
+        XCTAssertEqual(l.model.toernooi?.wedstrijden[id].spel, uitslag)
+        XCTAssertEqual(l.toernooi.toernooi, l.model.toernooi)
+    }
+
+    func testTussenstandWordtNietBewaard() {
+        let l = leider()
+        let d = deelnemer(l)
+        let id = l.model.vrijePotjes()[0].id
+        XCTAssertTrue(start(d, id))
+        let voorL = l.opslag.data(forKey: BordenModel.sleutelToestand)
+        let voorD = d.opslag.data(forKey: BordenModel.sleutelToestand)
+        var s = Spel(l.model.toernooi!.instellingen(id, beginner: l.model.toernooi!.wedstrijden[id].a!))
+        _ = try? s.gooi(100)
+        d.model.tussenstand(id, s)
+        XCTAssertNotNil(l.model.bezig(id)?.tussenstand)
+        XCTAssertNotNil(d.model.bezig(id)?.tussenstand)
+        XCTAssertEqual(l.opslag.data(forKey: BordenModel.sleutelToestand), voorL)
+        XCTAssertEqual(d.opslag.data(forKey: BordenModel.sleutelToestand), voorD)
+    }
+
     // MARK: Uitslagen
 
     func testUitslagKomtOverEnTeltEenKeer() {

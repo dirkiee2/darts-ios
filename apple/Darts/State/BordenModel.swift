@@ -82,7 +82,6 @@ final class BordenModel {
             laatsteGevonden = try? decoder.decode(GevondenToernooi.self, from: data)
         }
         if toestand == nil && rol != .deelnemer { rol = .geen }
-        if rol == .leider && toestand == nil { rol = .geen }
     }
 
     // MARK: Lezen
@@ -109,6 +108,8 @@ final class BordenModel {
         nieuw.meedoen(Telefoon(id: telefoon.id, naam: "Bord 1"))
         rol = .leider
         toestand = nieuw
+        wachtrij = [:]
+        laatsteGevonden = nil
         melding = nil
         toernooiModel.begin(t)
         bewaar()
@@ -116,7 +117,9 @@ final class BordenModel {
     }
 
     /// Stuurt `toernooiGestopt` en stopt het adverteren. Het toernooi zelf blijft in `ToernooiModel`
-    /// staan; wat daarmee gebeurt is aan het scherm.
+    /// staan; wat daarmee gebeurt is aan het scherm. De leider moet dit aanroepen zodra zijn toernooi
+    /// afloopt of wordt gesloten: anders haalt `hervat()` het bij de volgende start weer terug in
+    /// `ToernooiModel`.
     func stopToernooi() {
         guard rol == .leider else { return }
         stuurIedereen(.toernooiGestopt)
@@ -159,6 +162,7 @@ final class BordenModel {
     // MARK: Deelnemer: zoeken en meedoen
 
     func zoek() {
+        guard rol != .leider else { return }
         let k = deelnemerKanaal ?? nieuwDeelnemerKanaal()
         k.zoek()
         gevonden = k.gevonden
@@ -270,7 +274,7 @@ final class BordenModel {
         if rol == .leider {
             guard var t = toestand else { return }
             t.tussenstand(wedstrijd, stand)
-            if neem(t) { stuurToestand() }
+            if neem(t, bewaren: false) { stuurToestand() }
         } else if rol == .deelnemer {
             stuur(.tussenstand(wedstrijd: wedstrijd, stand))
         }
@@ -355,7 +359,7 @@ final class BordenModel {
         case .tussenstand(let wedstrijd, let stand):
             guard var t = toestand else { return }
             t.tussenstand(wedstrijd, stand)
-            if neem(t) { stuurToestand() }
+            if neem(t, bewaren: false) { stuurToestand() }
         case .uitslag(let wedstrijd, let spel, let id):
             guard var t = toestand else { return }
             let antwoord = t.uitslag(wedstrijd, spel: spel, van: id)
@@ -427,12 +431,20 @@ final class BordenModel {
 
     /// Neemt een nieuwe officiële toestand over, bewaart hem en houdt `ToernooiModel` gelijk.
     /// Geeft terug of er iets veranderd is. Verstuurt zelf niets.
-    private func neem(_ nieuw: BordToestand) -> Bool {
+    /// Een tussenstand wordt niet bewaard (`bewaren: false`): ze is alleen voor het overzicht.
+    private func neem(_ nieuw: BordToestand, bewaren: Bool = true) -> Bool {
         guard nieuw != toestand else { return false }
         toestand = nieuw
         if toernooiModel.toernooi != nieuw.toernooi { toernooiModel.begin(nieuw.toernooi) }
-        bewaar()
+        if bewaren { bewaar() }
         return true
+    }
+
+    /// Dezelfde toestand zonder de tussenstanden, om te zien of alleen die veranderd zijn.
+    private static func zonderTussenstand(_ t: BordToestand) -> BordToestand {
+        var kopie = t
+        for i in kopie.bezig.indices { kopie.bezig[i].tussenstand = nil }
+        return kopie
     }
 
     private func geweigerdTekst(_ wedstrijd: Int) -> String {
@@ -451,15 +463,26 @@ final class BordenModel {
         guard rol == .deelnemer, let bericht = try? BerichtCodec.decodeer(data) else { return }
         switch bericht {
         case .toestand(let t):
+            let alleenTussenstand = toestand.map {
+                BordenModel.zonderTussenstand($0) == BordenModel.zonderTussenstand(t)
+            } ?? false
             toestand = t
-            bewaar()
+            if !alleenTussenstand { bewaar() }
         case .startAntwoord(let wedstrijd, let antwoord):
-            guard let w = startWachten.removeValue(forKey: wedstrijd) else { return }
+            guard let w = startWachten.removeValue(forKey: wedstrijd) else {
+                // Te laat (time-out al voorbij): geef het potje meteen weer vrij.
+                if antwoord == .ok { stuur(.stopPotje(wedstrijd: wedstrijd, telefoon: telefoon.id)) }
+                return
+            }
             w.taak.cancel()
             meldStart(antwoord)
             w.klaar(antwoord == .ok)
         case .heropenAntwoord(let wedstrijd, let spel):
-            guard let w = heropenWachten.removeValue(forKey: wedstrijd) else { return }
+            guard let w = heropenWachten.removeValue(forKey: wedstrijd) else {
+                // Te laat: stoppen zet de oude uitslag terug.
+                if spel != nil { stuur(.stopPotje(wedstrijd: wedstrijd, telefoon: telefoon.id)) }
+                return
+            }
             w.taak.cancel()
             if spel == nil { melding = "Dit potje kan niet meer worden aangepast" }
             w.klaar(spel)
