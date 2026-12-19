@@ -45,6 +45,8 @@ final class BordenModel {
     @ObservationIgnored private var verbindingen: [UUID: UUID] = [:]
     @ObservationIgnored private var laatsteGevonden: GevondenToernooi?
     @ObservationIgnored private var laatstVerbonden = false
+    /// Deelnemer: de wachtrij gaat pas mee als de eerste toestand na het verbinden bij hetzelfde toernooi hoort.
+    @ObservationIgnored private var wachtrijVrij = false
     @ObservationIgnored private var startWachten: [Int: Wachtend<Bool>] = [:]
     @ObservationIgnored private var heropenWachten: [Int: Wachtend<Spel?>] = [:]
 
@@ -153,6 +155,7 @@ final class BordenModel {
         let k = maakLeider()
         k.ontvangen = { [weak self] verbinding, data in self?.leiderOntvangen(verbinding, data) }
         k.weg = { [weak self] verbinding in self?.leiderWeg(verbinding) }
+        k.veranderd = { [weak self] in self?.netwerkGeweigerd = self?.leiderKanaal?.geweigerd ?? false }
         leiderKanaal = k
         k.start(omschrijving: BordenModel.omschrijving(t.toernooi))
     }
@@ -219,15 +222,20 @@ final class BordenModel {
         netwerkGeweigerd = k.geweigerd
         if nu && !laatstVerbonden {
             laatstVerbonden = true
+            wachtrijVrij = false
             meldAan()
         } else if !nu {
             laatstVerbonden = false
         }
     }
 
-    /// Na (her)verbinden: eerst meedoen, dan alle wachtende uitslagen opnieuw.
+    /// Na (her)verbinden: eerst meedoen. De wachtende uitslagen gaan pas na de eerste toestand
+    /// (`stuurWachtrij`), zodat ze nooit in een ander toernooi met dezelfde naam terechtkomen.
     private func meldAan() {
         stuur(.meedoen(telefoon))
+    }
+
+    private func stuurWachtrij() {
         for wedstrijd in wachtendeUitslagen {
             guard let spel = wachtrij[wedstrijd] else { continue }
             stuur(.uitslag(wedstrijd: wedstrijd, spel: spel, telefoon: telefoon.id))
@@ -466,11 +474,20 @@ final class BordenModel {
         guard rol == .deelnemer, let bericht = try? BerichtCodec.decodeer(data) else { return }
         switch bericht {
         case .toestand(let t):
+            if !wachtrijVrij, let oud = toestand, oud.toernooi.id != t.toernooi.id {
+                // Een ander toernooi onder dezelfde naam: het oude is gestopt.
+                gestoptDoorLeider()
+                return
+            }
             let alleenTussenstand = toestand.map {
                 BordenModel.zonderTussenstand($0) == BordenModel.zonderTussenstand(t)
             } ?? false
             toestand = t
             if !alleenTussenstand { bewaar() }
+            if !wachtrijVrij {
+                wachtrijVrij = true
+                stuurWachtrij()
+            }
         case .startAntwoord(let wedstrijd, let antwoord):
             guard let w = startWachten.removeValue(forKey: wedstrijd) else {
                 // Te laat (time-out al voorbij): geef het potje meteen weer vrij.
@@ -494,16 +511,20 @@ final class BordenModel {
             wachtrij[wedstrijd] = nil
             bewaar()
         case .toernooiGestopt:
-            ruimOp()
-            rol = .geen
-            toestand = nil
-            wachtrij = [:]
-            laatsteGevonden = nil
-            melding = "Het toernooi is gestopt"
-            bewaar()
+            gestoptDoorLeider()
         case .meedoen, .start, .tussenstand, .uitslag, .heropen, .stopPotje, .verlaat:
             break
         }
+    }
+
+    private func gestoptDoorLeider() {
+        ruimOp()
+        rol = .geen
+        toestand = nil
+        wachtrij = [:]
+        laatsteGevonden = nil
+        melding = "Het toernooi is gestopt"
+        bewaar()
     }
 
     // MARK: Versturen en opslaan
@@ -542,6 +563,7 @@ final class BordenModel {
         if let k = leiderKanaal {
             k.ontvangen = nil
             k.weg = nil
+            k.veranderd = nil
             k.stop()
         }
         leiderKanaal = nil
@@ -557,6 +579,7 @@ final class BordenModel {
         leiderBereikbaar = false
         netwerkGeweigerd = false
         laatstVerbonden = false
+        wachtrijVrij = false
         gevonden = []
     }
 

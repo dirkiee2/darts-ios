@@ -16,6 +16,10 @@ struct GevondenToernooi: Identifiable, Equatable, Sendable, Codable {
 protocol LeiderKanaal: AnyObject {
     var ontvangen: (@MainActor (_ verbinding: UUID, _ data: Data) -> Void)? { get set }
     var weg: (@MainActor (_ verbinding: UUID) -> Void)? { get set }
+    /// Meldt dat `geweigerd` veranderd is.
+    var veranderd: (@MainActor () -> Void)? { get set }
+    /// Waar toegang tot het lokale netwerk geweigerd is.
+    var geweigerd: Bool { get }
     func start(omschrijving: String)
     func stop()
     func stuur(_ data: Data, naar verbinding: UUID)
@@ -41,6 +45,10 @@ protocol DeelnemerKanaal: AnyObject {
 }
 
 extension DeelnemerKanaal {
+    var geweigerd: Bool { false }
+}
+
+extension LeiderKanaal {
     var geweigerd: Bool { false }
 }
 
@@ -98,6 +106,7 @@ final class NepNet {
 private final class NepLeider: LeiderKanaal {
     var ontvangen: (@MainActor (UUID, Data) -> Void)?
     var weg: (@MainActor (UUID) -> Void)?
+    var veranderd: (@MainActor () -> Void)?
     private unowned let net: NepNet
     private(set) var omschrijving = ""
     private(set) var actief = false

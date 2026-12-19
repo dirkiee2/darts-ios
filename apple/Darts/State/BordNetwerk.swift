@@ -17,6 +17,7 @@ private enum NetwerkHulp {
     static func parameters() -> NWParameters {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
+        tcp.connectionTimeout = 5
         tcp.enableKeepalive = true
         tcp.keepaliveIdle = 5
         tcp.keepaliveInterval = 3
@@ -57,24 +58,60 @@ private enum NetwerkHulp {
 final class NetwerkLeider: LeiderKanaal {
     var ontvangen: (@MainActor (UUID, Data) -> Void)?
     var weg: (@MainActor (UUID) -> Void)?
+    var veranderd: (@MainActor () -> Void)?
     /// Waar toegang tot het lokale netwerk geweigerd is (de leider adverteert dan niet).
-    private(set) var geweigerd = false
+    private(set) var geweigerd = false {
+        didSet { if geweigerd != oldValue { veranderd?() } }
+    }
 
     private var omschrijving = ""
     private var actief = false
     private var luisteraar: NWListener?
     private var luisterVolgnummer = 0
+    /// Alleen om een geweigerde toestemming te zien: een `NWListener` meldt die niet altijd.
+    private var toestemmingBrowser: NWBrowser?
     private var verbindingen: [UUID: NWConnection] = [:]
+    private var klaar: Set<UUID> = []
     private var buffers: [UUID: Data] = [:]
     private var herstelTaak: Task<Void, Never>?
 
     init() {}
+
+    isolated deinit {
+        herstelTaak?.cancel()
+        luisteraar?.cancel()
+        toestemmingBrowser?.cancel()
+        for c in verbindingen.values { c.cancel() }
+    }
 
     func start(omschrijving: String) {
         stop()
         self.omschrijving = omschrijving
         actief = true
         maakLuisteraar()
+        startToestemmingBrowser()
+    }
+
+    private func startToestemmingBrowser() {
+        let b = NWBrowser(for: .bonjour(type: NetwerkHulp.type, domain: nil), using: NetwerkHulp.parameters())
+        b.stateUpdateHandler = { [weak self] staat in
+            MainActor.assumeIsolated { self?.toestemmingStaat(staat) }
+        }
+        b.browseResultsChangedHandler = { _, _ in }
+        toestemmingBrowser = b
+        b.start(queue: .main)
+    }
+
+    private func toestemmingStaat(_ staat: NWBrowser.State) {
+        guard actief else { return }
+        switch staat {
+        case .waiting(let fout), .failed(let fout):
+            if NetwerkHulp.isGeweigerd(fout) { geweigerd = true }
+        case .ready:
+            geweigerd = false
+        default:
+            break
+        }
     }
 
     func stop() {
@@ -84,10 +121,14 @@ final class NetwerkLeider: LeiderKanaal {
         luisterVolgnummer += 1
         luisteraar?.cancel()
         luisteraar = nil
+        toestemmingBrowser?.cancel()
+        toestemmingBrowser = nil
+        geweigerd = false
         // Eerst leegmaken: de `cancelled`-meldingen vinden dan niets meer en roepen geen `weg` aan.
         let alle = verbindingen.values
         verbindingen = [:]
         buffers = [:]
+        klaar = []
         for c in alle { c.cancel() }
     }
 
@@ -97,7 +138,7 @@ final class NetwerkLeider: LeiderKanaal {
 
     func stuurIedereen(_ data: Data) {
         let pakket = Frame.verpak(data)
-        for c in verbindingen.values {
+        for (id, c) in verbindingen where klaar.contains(id) {
             c.send(content: pakket, completion: .contentProcessed { _ in })
         }
     }
@@ -147,8 +188,10 @@ final class NetwerkLeider: LeiderKanaal {
         herstelTaak?.cancel()
         herstelTaak = Task { @MainActor [weak self] in
             try? await Task.sleep(for: NetwerkHulp.wachtOpnieuw)
-            guard !Task.isCancelled, let self, self.actief, self.luisteraar == nil else { return }
-            self.herstelTaak = nil
+            guard let self else { return }
+            // Een geannuleerde taak is vervangen of gestopt en laat `herstelTaak` met rust.
+            defer { if !Task.isCancelled { self.herstelTaak = nil } }
+            guard !Task.isCancelled, self.actief, self.luisteraar == nil else { return }
             self.maakLuisteraar()
         }
     }
@@ -170,6 +213,7 @@ final class NetwerkLeider: LeiderKanaal {
     private func verbindingStaat(_ staat: NWConnection.State, id: UUID) {
         switch staat {
         case .ready:
+            klaar.insert(id)
             lees(id: id)
         case .failed, .cancelled:
             laatVallen(id)
@@ -217,6 +261,7 @@ final class NetwerkLeider: LeiderKanaal {
     private func laatVallen(_ id: UUID) {
         guard let c = verbindingen.removeValue(forKey: id) else { return }
         buffers[id] = nil
+        klaar.remove(id)
         c.cancel()
         weg?(id)
     }
@@ -247,6 +292,12 @@ final class NetwerkDeelnemer: DeelnemerKanaal {
 
     init() {}
 
+    isolated deinit {
+        herstelTaak?.cancel()
+        browser?.cancel()
+        verbinding?.cancel()
+    }
+
     func zoek() {
         zoekt = true
         startBrowser()
@@ -260,7 +311,6 @@ final class NetwerkDeelnemer: DeelnemerKanaal {
     func verbind(_ t: GevondenToernooi) {
         if doel?.id != t.id { sluit() }
         doel = t
-        geweigerd = false
         startBrowser()
         verbindNu()
     }
@@ -341,11 +391,19 @@ final class NetwerkDeelnemer: DeelnemerKanaal {
         for r in set {
             if let naam = NetwerkHulp.naam(r.endpoint) { nieuw[naam] = r.endpoint }
         }
+        let oud = doel.flatMap { eindpunten[$0.id] }
         eindpunten = nieuw
         gevonden = nieuw.keys.sorted().map { GevondenToernooi(id: $0, omschrijving: $0) }
         veranderd?()
-        // Staat het doel weer in de lijst en is er geen verbinding of wachttijd, dan nu verbinden.
-        if verbinding == nil, herstelTaak == nil { verbindNu() }
+        // Staat het doel weer in de lijst, dan verbinden: zonder verbinding of wachttijd meteen; met een
+        // hangende poging (nog niet klaar) die poging vervangen als het eindpunt veranderd is.
+        guard let doel, nieuw[doel.id] != nil else { return }
+        if verbinding == nil {
+            if herstelTaak == nil { verbindNu() }
+        } else if !verbonden, oud != nieuw[doel.id] {
+            sluit()
+            verbindNu()
+        }
     }
 
     // MARK: Verbinden
@@ -376,6 +434,8 @@ final class NetwerkDeelnemer: DeelnemerKanaal {
                 geweigerd = true
                 veranderd?()
             }
+            // Geweigerd, time-out of niet te vinden: de poging opgeven en na 2 s opnieuw proberen.
+            verloren()
         case .failed, .cancelled:
             verloren()
         default:
@@ -439,10 +499,12 @@ final class NetwerkDeelnemer: DeelnemerKanaal {
         herstelTaak?.cancel()
         herstelTaak = Task { @MainActor [weak self] in
             try? await Task.sleep(for: NetwerkHulp.wachtOpnieuw)
-            guard !Task.isCancelled, let self, self.doel != nil else { return }
-            self.herstelTaak = nil
+            guard let self else { return }
+            // Een geannuleerde taak is vervangen of gestopt en laat `herstelTaak` met rust.
+            defer { if !Task.isCancelled { self.herstelTaak = nil } }
+            guard !Task.isCancelled, self.zoekt || self.doel != nil else { return }
             self.startBrowser()
-            self.verbindNu()
+            if self.doel != nil { self.verbindNu() }
         }
     }
 }

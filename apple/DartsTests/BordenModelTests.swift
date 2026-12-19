@@ -328,6 +328,65 @@ final class BordenModelTests: XCTestCase {
 
     // MARK: Stoppen, verlaten, heropenen
 
+    /// Een kanaal dat alles bewaart wat verstuurd wordt, zodat de volgorde te zien is.
+    private final class StubDeelnemer: DeelnemerKanaal {
+        var gevonden: [GevondenToernooi] = []
+        var veranderd: (@MainActor () -> Void)?
+        var ontvangen: (@MainActor (Data) -> Void)?
+        var verbonden = false
+        var verstuurd: [Bericht] = []
+        func zoek() {}
+        func stopZoeken() {}
+        func verbind(_ t: GevondenToernooi) {}
+        func verbreek() {}
+        func stuur(_ data: Data) {
+            if let b = try? BerichtCodec.decodeer(data) { verstuurd.append(b) }
+        }
+    }
+
+    private func aantalUitslagen(_ k: StubDeelnemer) -> Int {
+        k.verstuurd.filter { if case .uitslag = $0 { return true } else { return false } }.count
+    }
+
+    func testWachtrijGaatPasNaDeToestandMee() throws {
+        let l = leider()
+        let d = deelnemer(l)
+        let id = l.model.vrijePotjes()[0].id
+        XCTAssertTrue(start(d, id))
+        net.knip(d.doos.deelnemer!)
+        d.model.potjeKlaar(id, spel(l.model.toernooi!, id))
+
+        let stub = StubDeelnemer()
+        let nieuw = BordenModel(opslag: d.opslag, toernooi: d.toernooi,
+                                maakLeider: { fatalError() }, maakDeelnemer: { stub })
+        nieuw.hervat()
+        stub.verbonden = true
+        stub.veranderd?()
+        XCTAssertEqual(stub.verstuurd.count, 1)
+        XCTAssertEqual(aantalUitslagen(stub), 0)
+        stub.ontvangen?(try BerichtCodec.codeer(.toestand(l.model.toestand!)))
+        XCTAssertEqual(aantalUitslagen(stub), 1)
+        XCTAssertEqual(nieuw.rol, .deelnemer)
+    }
+
+    func testAnderToernooiMetDezelfdeNaamWistWachtrij() {
+        let l = leider()
+        let d = deelnemer(l)
+        let id = l.model.vrijePotjes()[0].id
+        XCTAssertTrue(start(d, id))
+        net.knip(d.doos.deelnemer!)
+        d.model.potjeKlaar(id, spel(l.model.toernooi!, id))
+        XCTAssertEqual(d.model.wachtendeUitslagen, [id])
+
+        let nieuweLeider = leider()
+        net.herstel(d.doos.deelnemer!)
+        XCTAssertEqual(d.model.rol, .geen)
+        XCTAssertNil(d.model.toestand)
+        XCTAssertTrue(d.model.wachtendeUitslagen.isEmpty)
+        XCTAssertEqual(d.model.melding, "Het toernooi is gestopt")
+        XCTAssertFalse(nieuweLeider.model.toernooi?.wedstrijden[id].gespeeld == true)
+    }
+
     func testToernooiGestopt() {
         let l = leider()
         let d = deelnemer(l)
