@@ -1,0 +1,552 @@
+import Foundation
+import Observation
+
+enum BordRol: String, Equatable {
+    case geen, leider, deelnemer
+}
+
+/// Toernooi op meerdere borden voor de schermen. De telefoon die het toernooi start is de leider:
+/// hij houdt de officiële `BordToestand` bij en beslist over elke wijziging. Andere telefoons zijn
+/// deelnemers met een kopie. Het verkeer loopt via de kanalen uit `BordKanaal.swift`.
+/// Alles wat veranderd is, wordt eerst bewaard en pas daarna verstuurd, zodat een antwoord dat
+/// meteen terugkomt (nep-net bezorgt synchroon) nooit een half bijgewerkte toestand ziet.
+@MainActor @Observable
+final class BordenModel {
+    static let sleutelRol = "darts.borden.rol"
+    static let sleutelToestand = "darts.borden.toestand"
+    static let sleutelWachtrij = "darts.borden.wachtrij"
+    static let sleutelGevonden = "darts.borden.gevonden"
+    static let sleutelTelefoon = "darts.borden.telefoon"
+
+    private(set) var rol: BordRol = .geen
+    /// Leider: de officiële toestand. Deelnemer: de laatste kopie.
+    private(set) var toestand: BordToestand?
+    let telefoon: Telefoon
+    private(set) var aantalVerbonden = 0
+    private(set) var leiderBereikbaar = false
+    var melding: String?
+    private(set) var gevonden: [GevondenToernooi] = []
+    /// Deelnemer: afgeronde potjes (wedstrijd → spel) die de leider nog niet bevestigd heeft.
+    private(set) var wachtrij: [Int: Spel] = [:]
+
+    var toernooi: Toernooi? { toestand?.toernooi }
+    var wachtendeUitslagen: [Int] { wachtrij.keys.sorted() }
+
+    @ObservationIgnored private let opslag: UserDefaults
+    @ObservationIgnored private let toernooiModel: ToernooiModel
+    @ObservationIgnored private let maakLeider: @MainActor () -> LeiderKanaal
+    @ObservationIgnored private let maakDeelnemer: @MainActor () -> DeelnemerKanaal
+    @ObservationIgnored private let startWacht: Duration
+    @ObservationIgnored private var leiderKanaal: LeiderKanaal?
+    @ObservationIgnored private var deelnemerKanaal: DeelnemerKanaal?
+    /// Leider: welke telefoon bij welke verbinding hoort.
+    @ObservationIgnored private var verbindingen: [UUID: UUID] = [:]
+    @ObservationIgnored private var laatsteGevonden: GevondenToernooi?
+    @ObservationIgnored private var laatstVerbonden = false
+    @ObservationIgnored private var startWachten: [Int: Wachtend<Bool>] = [:]
+    @ObservationIgnored private var heropenWachten: [Int: Wachtend<Spel?>] = [:]
+
+    /// Een vraag aan de leider waar nog geen antwoord op is, met zijn time-out.
+    private struct Wachtend<Uitkomst> {
+        let klaar: (Uitkomst) -> Void
+        let taak: Task<Void, Never>
+    }
+
+    /// `startWacht` is hoe lang een deelnemer op het antwoord van de leider wacht (tests korter).
+    init(opslag: UserDefaults, toernooi: ToernooiModel,
+         maakLeider: @escaping @MainActor () -> LeiderKanaal,
+         maakDeelnemer: @escaping @MainActor () -> DeelnemerKanaal,
+         startWacht: Duration = .seconds(5)) {
+        self.opslag = opslag
+        self.toernooiModel = toernooi
+        self.maakLeider = maakLeider
+        self.maakDeelnemer = maakDeelnemer
+        self.startWacht = startWacht
+        if let tekst = opslag.string(forKey: BordenModel.sleutelTelefoon), let id = UUID(uuidString: tekst) {
+            telefoon = Telefoon(id: id, naam: "Bord")
+        } else {
+            telefoon = Telefoon(id: UUID(), naam: "Bord")
+            opslag.set(telefoon.id.uuidString, forKey: BordenModel.sleutelTelefoon)
+        }
+        if let tekst = opslag.string(forKey: BordenModel.sleutelRol), let r = BordRol(rawValue: tekst) {
+            rol = r
+        }
+        let decoder = JSONDecoder()
+        if let data = opslag.data(forKey: BordenModel.sleutelToestand) {
+            toestand = try? decoder.decode(BordToestand.self, from: data)
+        }
+        if let data = opslag.data(forKey: BordenModel.sleutelWachtrij) {
+            wachtrij = (try? decoder.decode([Int: Spel].self, from: data)) ?? [:]
+        }
+        if let data = opslag.data(forKey: BordenModel.sleutelGevonden) {
+            laatsteGevonden = try? decoder.decode(GevondenToernooi.self, from: data)
+        }
+        if toestand == nil && rol != .deelnemer { rol = .geen }
+        if rol == .leider && toestand == nil { rol = .geen }
+    }
+
+    // MARK: Lezen
+
+    func vrijePotjes() -> [Wedstrijd] {
+        guard let t = toestand else { return [] }
+        return t.vrijePotjes(borden: max(1, t.telefoons.count))
+    }
+
+    func bezig(_ wedstrijd: Int) -> Bezig? {
+        toestand?.bezig.first { $0.wedstrijd == wedstrijd }
+    }
+
+    func isVanMij(_ wedstrijd: Int) -> Bool {
+        bezig(wedstrijd)?.telefoon == telefoon.id
+    }
+
+    // MARK: Leider: toernooi beginnen en stoppen
+
+    /// Begint een toernooi op meerdere borden: bewaart het ook in `ToernooiModel` en adverteert.
+    func begin(_ t: Toernooi) {
+        ruimOp()
+        var nieuw = BordToestand(toernooi: t)
+        nieuw.meedoen(Telefoon(id: telefoon.id, naam: "Bord 1"))
+        rol = .leider
+        toestand = nieuw
+        melding = nil
+        toernooiModel.begin(t)
+        bewaar()
+        startLeider()
+    }
+
+    /// Stuurt `toernooiGestopt` en stopt het adverteren. Het toernooi zelf blijft in `ToernooiModel`
+    /// staan; wat daarmee gebeurt is aan het scherm.
+    func stopToernooi() {
+        guard rol == .leider else { return }
+        stuurIedereen(.toernooiGestopt)
+        ruimOp()
+        rol = .geen
+        toestand = nil
+        bewaar()
+    }
+
+    /// Bij app-start: de leider adverteert weer, de deelnemer verbindt weer met het laatste toernooi.
+    func hervat() {
+        switch rol {
+        case .leider:
+            guard leiderKanaal == nil, let t = toestand else { return }
+            if toernooiModel.toernooi != t.toernooi { toernooiModel.begin(t.toernooi) }
+            startLeider()
+        case .deelnemer:
+            guard deelnemerKanaal == nil else { return }
+            let k = nieuwDeelnemerKanaal()
+            k.zoek()
+            if let g = laatsteGevonden { k.verbind(g) }
+        case .geen:
+            break
+        }
+    }
+
+    private func startLeider() {
+        guard let t = toestand else { return }
+        let k = maakLeider()
+        k.ontvangen = { [weak self] verbinding, data in self?.leiderOntvangen(verbinding, data) }
+        k.weg = { [weak self] verbinding in self?.leiderWeg(verbinding) }
+        leiderKanaal = k
+        k.start(omschrijving: BordenModel.omschrijving(t.toernooi))
+    }
+
+    private static func omschrijving(_ t: Toernooi) -> String {
+        t.spelers.joined(separator: ", ") + " · " + String(t.startScore)
+    }
+
+    // MARK: Deelnemer: zoeken en meedoen
+
+    func zoek() {
+        let k = deelnemerKanaal ?? nieuwDeelnemerKanaal()
+        k.zoek()
+        gevonden = k.gevonden
+    }
+
+    func stopZoeken() {
+        deelnemerKanaal?.stopZoeken()
+        if rol != .deelnemer { deelnemerKanaal = nil; gevonden = [] }
+    }
+
+    func meedoen(_ g: GevondenToernooi) {
+        guard rol != .leider else { return }
+        if laatsteGevonden?.id != g.id {
+            toestand = nil
+            wachtrij = [:]
+        }
+        rol = .deelnemer
+        laatsteGevonden = g
+        melding = nil
+        bewaar()
+        let k = deelnemerKanaal ?? nieuwDeelnemerKanaal()
+        k.zoek()
+        k.verbind(g)
+    }
+
+    /// Deelnemer: meldt zich af en maakt alles leeg.
+    func verlaat() {
+        guard rol == .deelnemer else { return }
+        stuur(.verlaat(telefoon.id))
+        ruimOp()
+        rol = .geen
+        toestand = nil
+        wachtrij = [:]
+        laatsteGevonden = nil
+        bewaar()
+    }
+
+    private func nieuwDeelnemerKanaal() -> DeelnemerKanaal {
+        let k = maakDeelnemer()
+        k.veranderd = { [weak self] in self?.deelnemerVeranderd() }
+        k.ontvangen = { [weak self] data in self?.deelnemerOntvangen(data) }
+        deelnemerKanaal = k
+        laatstVerbonden = false
+        return k
+    }
+
+    private func deelnemerVeranderd() {
+        guard let k = deelnemerKanaal else { return }
+        gevonden = k.gevonden
+        let nu = k.verbonden
+        leiderBereikbaar = nu
+        if nu && !laatstVerbonden {
+            laatstVerbonden = true
+            meldAan()
+        } else if !nu {
+            laatstVerbonden = false
+        }
+    }
+
+    /// Na (her)verbinden: eerst meedoen, dan alle wachtende uitslagen opnieuw.
+    private func meldAan() {
+        stuur(.meedoen(telefoon))
+        for wedstrijd in wachtendeUitslagen {
+            guard let spel = wachtrij[wedstrijd] else { continue }
+            stuur(.uitslag(wedstrijd: wedstrijd, spel: spel, telefoon: telefoon.id))
+        }
+    }
+
+    // MARK: Acties van de schermen
+
+    func vraagStart(_ wedstrijd: Int, klaar: @escaping (Bool) -> Void) {
+        if rol == .leider {
+            let (antwoord, veranderd) = leiderStart(wedstrijd, door: telefoon.id)
+            meldStart(antwoord)
+            if veranderd { stuurToestand() }
+            klaar(antwoord == .ok)
+            return
+        }
+        guard rol == .deelnemer, let k = deelnemerKanaal, k.verbonden else {
+            melding = "Geen verbinding met het toernooi"
+            klaar(false)
+            return
+        }
+        if let oud = startWachten.removeValue(forKey: wedstrijd) {
+            oud.taak.cancel()
+            oud.klaar(false)
+        }
+        let wacht = startWacht
+        let taak = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: wacht) } catch { return }
+            self?.startTijdUit(wedstrijd)
+        }
+        startWachten[wedstrijd] = Wachtend(klaar: klaar, taak: taak)
+        stuur(.start(wedstrijd: wedstrijd, telefoon: telefoon.id))
+    }
+
+    private func startTijdUit(_ wedstrijd: Int) {
+        guard let w = startWachten.removeValue(forKey: wedstrijd) else { return }
+        melding = "Geen antwoord van het toernooi"
+        w.klaar(false)
+    }
+
+    private func meldStart(_ antwoord: StartAntwoord) {
+        if antwoord != .ok { melding = "Dit potje is net op een ander bord begonnen" }
+    }
+
+    func tussenstand(_ wedstrijd: Int, _ spel: Spel) {
+        let stand = Tussenstand.van(spel)
+        if rol == .leider {
+            guard var t = toestand else { return }
+            t.tussenstand(wedstrijd, stand)
+            if neem(t) { stuurToestand() }
+        } else if rol == .deelnemer {
+            stuur(.tussenstand(wedstrijd: wedstrijd, stand))
+        }
+    }
+
+    func potjeKlaar(_ wedstrijd: Int, _ spel: Spel) {
+        if rol == .leider {
+            guard var t = toestand else { return }
+            let antwoord = t.uitslag(wedstrijd, spel: spel, van: telefoon.id)
+            let veranderd = neem(t)
+            if antwoord == .geweigerd { melding = geweigerdTekst(wedstrijd) }
+            if veranderd { stuurToestand() }
+        } else if rol == .deelnemer {
+            wachtrij[wedstrijd] = spel
+            bewaar()
+            if deelnemerKanaal?.verbonden == true {
+                stuur(.uitslag(wedstrijd: wedstrijd, spel: spel, telefoon: telefoon.id))
+            }
+        }
+    }
+
+    func stopPotje(_ wedstrijd: Int) {
+        if rol == .leider {
+            guard var t = toestand else { return }
+            t.stopPotje(wedstrijd, van: telefoon.id)
+            if neem(t) { stuurToestand() }
+        } else if rol == .deelnemer {
+            stuur(.stopPotje(wedstrijd: wedstrijd, telefoon: telefoon.id))
+        }
+    }
+
+    /// Leider: haalt een potje van een ander bord weg (bijvoorbeeld als dat bord weg is).
+    func vrijgeven(_ wedstrijd: Int) {
+        guard rol == .leider, var t = toestand else { return }
+        t.vrijgeven(wedstrijd)
+        if neem(t) { stuurToestand() }
+    }
+
+    func vraagHeropen(_ wedstrijd: Int, klaar: @escaping (Spel?) -> Void) {
+        if rol == .leider {
+            let (spel, veranderd) = leiderHeropen(wedstrijd, door: telefoon.id)
+            if spel == nil { melding = "Dit potje kan niet meer worden aangepast" }
+            if veranderd { stuurToestand() }
+            klaar(spel)
+            return
+        }
+        guard rol == .deelnemer, let k = deelnemerKanaal, k.verbonden else {
+            melding = "Geen verbinding met het toernooi"
+            klaar(nil)
+            return
+        }
+        if let oud = heropenWachten.removeValue(forKey: wedstrijd) {
+            oud.taak.cancel()
+            oud.klaar(nil)
+        }
+        let wacht = startWacht
+        let taak = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: wacht) } catch { return }
+            self?.heropenTijdUit(wedstrijd)
+        }
+        heropenWachten[wedstrijd] = Wachtend(klaar: klaar, taak: taak)
+        stuur(.heropen(wedstrijd: wedstrijd, telefoon: telefoon.id))
+    }
+
+    private func heropenTijdUit(_ wedstrijd: Int) {
+        guard let w = heropenWachten.removeValue(forKey: wedstrijd) else { return }
+        melding = "Geen antwoord van het toernooi"
+        w.klaar(nil)
+    }
+
+    // MARK: Leider: berichten verwerken
+
+    private func leiderOntvangen(_ verbinding: UUID, _ data: Data) {
+        guard rol == .leider, let bericht = try? BerichtCodec.decodeer(data) else { return }
+        switch bericht {
+        case .meedoen(let tel):
+            leiderMeedoen(verbinding, tel)
+        case .start(let wedstrijd, let id):
+            let (antwoord, veranderd) = leiderStart(wedstrijd, door: id)
+            stuur(.startAntwoord(wedstrijd: wedstrijd, antwoord: antwoord), naar: verbinding)
+            if veranderd { stuurToestand() }
+        case .tussenstand(let wedstrijd, let stand):
+            guard var t = toestand else { return }
+            t.tussenstand(wedstrijd, stand)
+            if neem(t) { stuurToestand() }
+        case .uitslag(let wedstrijd, let spel, let id):
+            guard var t = toestand else { return }
+            let antwoord = t.uitslag(wedstrijd, spel: spel, van: id)
+            let veranderd = neem(t)
+            stuur(.uitslagAntwoord(wedstrijd: wedstrijd, antwoord: antwoord), naar: verbinding)
+            if veranderd { stuurToestand() }
+        case .heropen(let wedstrijd, let id):
+            let (spel, veranderd) = leiderHeropen(wedstrijd, door: id)
+            stuur(.heropenAntwoord(wedstrijd: wedstrijd, spel: spel), naar: verbinding)
+            if veranderd { stuurToestand() }
+        case .stopPotje(let wedstrijd, let id):
+            guard var t = toestand else { return }
+            t.stopPotje(wedstrijd, van: id)
+            if neem(t) { stuurToestand() }
+        case .verlaat(let id):
+            guard var t = toestand else { return }
+            t.verlaat(id)
+            for (v, tel) in verbindingen where tel == id { verbindingen[v] = nil }
+            aantalVerbonden = verbindingen.count
+            if neem(t) { stuurToestand() }
+        case .toestand, .startAntwoord, .uitslagAntwoord, .heropenAntwoord, .toernooiGestopt:
+            break
+        }
+    }
+
+    private func leiderWeg(_ verbinding: UUID) {
+        verbindingen[verbinding] = nil
+        aantalVerbonden = verbindingen.count
+    }
+
+    private func leiderMeedoen(_ verbinding: UUID, _ tel: Telefoon) {
+        guard var t = toestand else { return }
+        verbindingen[verbinding] = tel.id
+        aantalVerbonden = verbindingen.count
+        var inschrijving = tel
+        if let bestaand = t.telefoons.first(where: { $0.id == tel.id }) {
+            inschrijving = bestaand
+        } else {
+            inschrijving.naam = BordenModel.vrijeNaam(t.telefoons)
+        }
+        t.meedoen(inschrijving)
+        if neem(t) {
+            stuurToestand()
+        } else {
+            stuurToestand(naar: verbinding)
+        }
+    }
+
+    /// "Bord 2", "Bord 3" in volgorde: de laagste die nog vrij is.
+    private static func vrijeNaam(_ telefoons: [Telefoon]) -> String {
+        let gebruikt = Set(telefoons.map(\.naam))
+        var n = 2
+        while gebruikt.contains("Bord \(n)") { n += 1 }
+        return "Bord \(n)"
+    }
+
+    /// Het antwoord en of de toestand veranderd is; de aanroeper verstuurt eerst het antwoord, dan de toestand.
+    private func leiderStart(_ wedstrijd: Int, door id: UUID) -> (StartAntwoord, Bool) {
+        guard var t = toestand else { return (.nietVrij, false) }
+        let antwoord = t.start(wedstrijd, door: id)
+        return (antwoord, neem(t))
+    }
+
+    private func leiderHeropen(_ wedstrijd: Int, door id: UUID) -> (Spel?, Bool) {
+        guard var t = toestand else { return (nil, false) }
+        let spel = t.heropen(wedstrijd, door: id)
+        return (spel, neem(t))
+    }
+
+    /// Neemt een nieuwe officiële toestand over, bewaart hem en houdt `ToernooiModel` gelijk.
+    /// Geeft terug of er iets veranderd is. Verstuurt zelf niets.
+    private func neem(_ nieuw: BordToestand) -> Bool {
+        guard nieuw != toestand else { return false }
+        toestand = nieuw
+        if toernooiModel.toernooi != nieuw.toernooi { toernooiModel.begin(nieuw.toernooi) }
+        bewaar()
+        return true
+    }
+
+    private func geweigerdTekst(_ wedstrijd: Int) -> String {
+        var namen = ""
+        if let t = toestand?.toernooi, t.wedstrijden.indices.contains(wedstrijd) {
+            let w = t.wedstrijden[wedstrijd]
+            if let a = w.a, let b = w.b { namen = "\(t.spelers[a]) – \(t.spelers[b])" }
+        }
+        let wie = namen.isEmpty ? "De uitslag" : "De uitslag van \(namen)"
+        return "\(wie) telde niet meer: het potje was al vrijgegeven."
+    }
+
+    // MARK: Deelnemer: berichten verwerken
+
+    private func deelnemerOntvangen(_ data: Data) {
+        guard rol == .deelnemer, let bericht = try? BerichtCodec.decodeer(data) else { return }
+        switch bericht {
+        case .toestand(let t):
+            toestand = t
+            bewaar()
+        case .startAntwoord(let wedstrijd, let antwoord):
+            guard let w = startWachten.removeValue(forKey: wedstrijd) else { return }
+            w.taak.cancel()
+            meldStart(antwoord)
+            w.klaar(antwoord == .ok)
+        case .heropenAntwoord(let wedstrijd, let spel):
+            guard let w = heropenWachten.removeValue(forKey: wedstrijd) else { return }
+            w.taak.cancel()
+            if spel == nil { melding = "Dit potje kan niet meer worden aangepast" }
+            w.klaar(spel)
+        case .uitslagAntwoord(let wedstrijd, let antwoord):
+            if antwoord == .geweigerd { melding = geweigerdTekst(wedstrijd) }
+            wachtrij[wedstrijd] = nil
+            bewaar()
+        case .toernooiGestopt:
+            ruimOp()
+            rol = .geen
+            toestand = nil
+            wachtrij = [:]
+            laatsteGevonden = nil
+            melding = "Het toernooi is gestopt"
+            bewaar()
+        case .meedoen, .start, .tussenstand, .uitslag, .heropen, .stopPotje, .verlaat:
+            break
+        }
+    }
+
+    // MARK: Versturen en opslaan
+
+    private func stuur(_ bericht: Bericht) {
+        guard let data = try? BerichtCodec.codeer(bericht) else { return }
+        deelnemerKanaal?.stuur(data)
+    }
+
+    private func stuur(_ bericht: Bericht, naar verbinding: UUID) {
+        guard let data = try? BerichtCodec.codeer(bericht) else { return }
+        leiderKanaal?.stuur(data, naar: verbinding)
+    }
+
+    private func stuurIedereen(_ bericht: Bericht) {
+        guard let data = try? BerichtCodec.codeer(bericht) else { return }
+        leiderKanaal?.stuurIedereen(data)
+    }
+
+    private func stuurToestand() {
+        guard let t = toestand else { return }
+        stuurIedereen(.toestand(t))
+    }
+
+    private func stuurToestand(naar verbinding: UUID) {
+        guard let t = toestand else { return }
+        stuur(.toestand(t), naar: verbinding)
+    }
+
+    /// Sluit kanalen en wachtende vragen; de rol en opgeslagen gegevens blijven aan de aanroeper.
+    private func ruimOp() {
+        for (_, w) in startWachten { w.taak.cancel() }
+        for (_, w) in heropenWachten { w.taak.cancel() }
+        startWachten = [:]
+        heropenWachten = [:]
+        if let k = leiderKanaal {
+            k.ontvangen = nil
+            k.weg = nil
+            k.stop()
+        }
+        leiderKanaal = nil
+        if let k = deelnemerKanaal {
+            k.veranderd = nil
+            k.ontvangen = nil
+            k.verbreek()
+            k.stopZoeken()
+        }
+        deelnemerKanaal = nil
+        verbindingen = [:]
+        aantalVerbonden = 0
+        leiderBereikbaar = false
+        laatstVerbonden = false
+        gevonden = []
+    }
+
+    private func bewaar() {
+        opslag.set(rol.rawValue, forKey: BordenModel.sleutelRol)
+        let encoder = JSONEncoder()
+        zet(toestand.flatMap { try? encoder.encode($0) }, BordenModel.sleutelToestand)
+        let rij: Data? = wachtrij.isEmpty ? nil : try? encoder.encode(wachtrij)
+        zet(rij, BordenModel.sleutelWachtrij)
+        zet(laatsteGevonden.flatMap { try? encoder.encode($0) }, BordenModel.sleutelGevonden)
+    }
+
+    private func zet(_ data: Data?, _ sleutel: String) {
+        if let data {
+            opslag.set(data, forKey: sleutel)
+        } else {
+            opslag.removeObject(forKey: sleutel)
+        }
+    }
+}
