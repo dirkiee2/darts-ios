@@ -342,7 +342,10 @@ final class SpelsoortUITests: UITestBasis {
         app.launch()
 
         let schakelaar = app.switches["toernooiBorden"].firstMatch
-        if !schakelaar.waitForExistence(timeout: 5) { app.swipeUp() }
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10))
+        for _ in 0..<5 where !schakelaar.exists || !schakelaar.isHittable {
+            (app.tables.firstMatch.exists ? app.tables.firstMatch : app.collectionViews.firstMatch).swipeUp()
+        }
         XCTAssertTrue(schakelaar.waitForExistence(timeout: 5))
         XCTAssertEqual(schakelaar.value as? String, "0")
     }

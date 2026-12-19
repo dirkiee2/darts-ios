@@ -5,6 +5,7 @@ import UIKit
 /// Schermvullend tijdens een Cricket-potje: bovenin het krijtbord, daaronder de invoer per pijl.
 struct CricketScherm: View {
     @Environment(CricketModel.self) private var model
+    @Environment(BordenModel.self) private var borden
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
@@ -29,7 +30,7 @@ struct CricketScherm: View {
             model.hervatBot()
         }
         .onDisappear {
-            UIApplication.shared.isIdleTimerDisabled = false
+            UIApplication.shared.isIdleTimerDisabled = borden.rol == .leider
             model.pauzeBot()
         }
         .onChange(of: model.bezig) { _, bezig in

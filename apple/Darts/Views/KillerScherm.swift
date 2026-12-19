@@ -5,6 +5,7 @@ import UIKit
 /// daaronder de beurt en een brede knop Mis.
 struct KillerScherm: View {
     @Environment(KillerModel.self) private var model
+    @Environment(BordenModel.self) private var borden
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var minderBeweging
 
@@ -22,7 +23,7 @@ struct KillerScherm: View {
         }
         .zonderStatusbalk()
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = borden.rol == .leider }
         .onChange(of: model.bezig) { _, bezig in
             if !bezig { dismiss() }
         }

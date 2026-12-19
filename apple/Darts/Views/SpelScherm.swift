@@ -31,6 +31,8 @@ struct SpelScherm: View {
             }
         }
         .zonderStatusbalk()
+        // Ook hier te zien: bijvoorbeeld "Het toernooi is gestopt" tijdens een toernooipotje.
+        .bordenMelding(borden, actief: model.toernooiWedstrijd != nil)
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             model.hervatBot()

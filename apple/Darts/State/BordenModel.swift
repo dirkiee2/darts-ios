@@ -27,6 +27,8 @@ final class BordenModel {
     /// Leider of deelnemer: toegang tot het lokale netwerk is geweigerd (het scherm wijst naar Instellingen).
     private(set) var netwerkGeweigerd = false
     var melding: String?
+    /// Deelnemer: de laatste stand van een toernooi dat klaar was toen de leider het sloot, om die nog te kunnen zien en delen.
+    private(set) var laatsteEindstand: Toernooi?
     private(set) var gevonden: [GevondenToernooi] = []
     /// Deelnemer: afgeronde potjes (wedstrijd → spel) die de leider nog niet bevestigd heeft.
     private(set) var wachtrij: [Int: Spel] = [:]
@@ -114,6 +116,7 @@ final class BordenModel {
         toestand = nieuw
         wachtrij = [:]
         laatsteGevonden = nil
+        laatsteEindstand = nil
         melding = nil
         toernooiModel.begin(t)
         bewaar()
@@ -186,6 +189,7 @@ final class BordenModel {
         }
         rol = .deelnemer
         laatsteGevonden = g
+        laatsteEindstand = nil
         melding = nil
         bewaar()
         let k = deelnemerKanaal ?? nieuwDeelnemerKanaal()
@@ -521,13 +525,18 @@ final class BordenModel {
         }
     }
 
+    /// Het scherm is klaar met de eindstand van een afgelopen toernooi.
+    func wisEindstand() { laatsteEindstand = nil }
+
     private func gestoptDoorLeider() {
+        let afgelopen = toestand.map { $0.toernooi.klaar && $0.bezig.isEmpty } ?? false
+        laatsteEindstand = afgelopen ? toestand?.toernooi : nil
         ruimOp()
         rol = .geen
         toestand = nil
         wachtrij = [:]
         laatsteGevonden = nil
-        melding = "Het toernooi is gestopt"
+        melding = afgelopen ? "Het toernooi is afgelopen" : "Het toernooi is gestopt"
         bewaar()
     }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Blad "Meedoen met een toernooi": toont de toernooien in de buurt; een tik doet mee.
 struct MeedoenScherm: View {

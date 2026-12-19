@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 // Wat de schermen van een toernooi op meerdere borden samen gebruiken: het toernooi zoals het
 // getoond wordt, de verbindingsregel, de kaart "Nu bezig" en de korte melding onderaan.
@@ -20,6 +21,14 @@ extension BordenModel {
     func kanAanpassen(_ t: Toernooi, _ wedstrijd: Int) -> Bool {
         guard rol != .geen else { return t.kanAanpassen(wedstrijd) }
         return toestand?.kanHeropenen(wedstrijd) ?? false
+    }
+
+    /// Is het toernooi echt afgelopen? Niet zolang een heropend potje opnieuw gespeeld wordt (dan telt de oude
+    /// uitslag alleen mee in de stand).
+    func toernooiKlaar(_ t: Toernooi) -> Bool {
+        guard rol != .geen else { return t.klaar }
+        guard let toestand else { return false }
+        return toestand.toernooi.klaar && toestand.bezig.isEmpty
     }
 
     /// "Bord 2" voor de telefoon met dit nummer.
@@ -51,6 +60,10 @@ struct BordenStatus: View {
                 Text("Laat deze telefoon aan, liefst aan de lader: hij houdt het toernooi bij.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            if rol == .deelnemer && !bereikbaar {
+                Text("Nieuwe potjes starten kan weer zodra de verbinding terug is.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             if geweigerd {
                 Text("Geef Darts toegang tot het lokale netwerk in Instellingen → Privacy → Lokaal netwerk")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -62,7 +75,7 @@ struct BordenStatus: View {
     }
 
     private var regel: String {
-        if rol == .leider { return telefoons == 1 ? "1 telefoon verbonden" : "\(telefoons) telefoons verbonden" }
+        if rol == .leider { return telefoons == 1 ? "Nog geen andere telefoon verbonden" : "\(telefoons) telefoons verbonden" }
         if bereikbaar { return "Verbonden met het toernooi" }
         return "Verbinding met het toernooi kwijt — je lopende potje gaat gewoon door"
     }
@@ -135,6 +148,7 @@ struct BezigKaart: View {
 /// Korte melding onderaan (bijvoorbeeld "Dit potje is net op een ander bord begonnen"); verdwijnt na een paar seconden.
 struct BordenMelding: ViewModifier {
     let model: BordenModel
+    var actief = true
 
     func body(content: Content) -> some View {
         content
@@ -148,7 +162,7 @@ struct BordenMelding: ViewModifier {
     }
 
     @ViewBuilder private var balk: some View {
-        if let tekst = model.melding {
+        if actief, let tekst = model.melding {
             Text(tekst)
                 .font(.subheadline.weight(.medium))
                 .multilineTextAlignment(.center)
@@ -165,7 +179,9 @@ struct BordenMelding: ViewModifier {
 }
 
 extension View {
-    func bordenMelding(_ model: BordenModel) -> some View { modifier(BordenMelding(model: model)) }
+    func bordenMelding(_ model: BordenModel, actief: Bool = true) -> some View {
+        modifier(BordenMelding(model: model, actief: actief))
+    }
 }
 
 /// Hoe een potje ervoor staat, voor de kaart "Nu bezig": "1–0 · Jan 140, Piet 261".

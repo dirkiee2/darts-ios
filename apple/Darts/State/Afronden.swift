@@ -33,6 +33,8 @@ enum Afronden {
             Uitslag.bewaarToernooipotje(spel, toernooi: t.id, wedstrijd: wedstrijd, in: context)
             toernooi.verwerk(wedstrijd, spel)
             if let borden, borden.rol == .leider { borden.potjeKlaar(wedstrijd, spel) }
+        } else if wedstrijd != nil {
+            // Het toernooi is weg (bijvoorbeeld door de leider gestopt): de leider heeft de uitslag, hier niets bewaren.
         } else if let u = Uitslag.van(spel) {
             context.insert(u)
             try? context.save()

@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UIKit
 
 struct StartScherm: View {
     @Environment(SpelModel.self) private var model
@@ -33,6 +34,8 @@ struct StartScherm: View {
     @State private var eindToernooi: Toernooi?
     @State private var toonMeedoen = false
     @State private var meedoenNaVenster = false
+    @State private var vraagEigenToernooi = false
+    @State private var bordenBewaarder = BordenUitslagBewaarder()
     @State private var toonOefenen = false
     @State private var proefOefening: String?
     @State private var statistiekNaam: String?
@@ -69,9 +72,15 @@ struct StartScherm: View {
                                     aanBeurt: stand.aanBeurt, winnaar: stand.winnaar) { toonKiller = true }
                     }
                     if let t = toernooi {
-                        VerderToernooiKaart(toernooi: t, meedoen: borden.rol == .deelnemer) {
-                            if t.klaar { eindToernooi = t } else { openToernooi() }
+                        VerderToernooiKaart(toernooi: t, meedoen: borden.rol == .deelnemer,
+                                            klaar: borden.toernooiKlaar(t)) {
+                            if borden.toernooiKlaar(t) { eindToernooi = t } else { openToernooi() }
                         }
+                    } else if borden.rol == .deelnemer {
+                        // Net meegedaan: de leider heeft de toestand nog niet gestuurd.
+                        VerderToernooiKaart(toernooi: nil, meedoen: true) { openToernooi() }
+                    } else if let eind = borden.laatsteEindstand {
+                        VerderToernooiKaart(toernooi: eind, meedoen: true) { eindToernooi = eind }
                     }
                     if let vorige {
                         NogEenKeerKaart(potje: vorige) { nogEenKeer(vorige) }
@@ -81,7 +90,7 @@ struct StartScherm: View {
                     } else {
                         nieuwPotje.buttonStyle(.bordered)
                     }
-                    if toernooi == nil { meedoenKnop }
+                    if borden.rol == .geen { meedoenKnop }
 
                     StartTegels(tegels: [
                         StartTegel(titel: "Toernooi", symbool: "trophy",
@@ -172,7 +181,7 @@ struct StartScherm: View {
             }
             .fullScreenCover(isPresented: $toonSpel, onDismiss: {
                 // Was dit de laatste wedstrijd van het toernooi? Dan meteen de eindstand.
-                if let t = toernooi, t.klaar { eindToernooi = t }
+                if let t = toernooi, borden.toernooiKlaar(t) { eindToernooi = t }
             }) {
                 SpelScherm()
             }
@@ -180,14 +189,47 @@ struct StartScherm: View {
         }
         .modifier(MeedoenBlad(toon: $toonMeedoen, naVenster: $meedoenNaVenster, openToernooi: { toonToernooi = true }))
         .bordenMelding(borden)
+        .confirmationDialog("Je eigen toernooi stoppen?", isPresented: $vraagEigenToernooi, titleVisibility: .visible) {
+            Button("Stoppen en meedoen", role: .destructive) { stopEigenEnMeedoen() }
+                .accessibilityIdentifier("stoppenEnMeedoen")
+            Button("Annuleer", role: .cancel) {}
+        } message: {
+            Text("Om mee te doen stopt het toernooi op deze telefoon. Gespeelde potjes blijven in je statistieken.")
+        }
+        .onChange(of: borden.toestand?.volgnummer, initial: true) { _, _ in bewaarBordenUitslagen() }
         .onChange(of: borden.rol, initial: true) { oud, nieuw in houdSchermAan(oud, nieuw) }
     }
 
     /// Het toernooi dat getoond wordt: bij meedoen op een ander bord komt het van de leider.
     private var toernooi: Toernooi? { borden.schermToernooi(toernooiModel.toernooi) }
 
+    /// De leider bewaart de potjes van alle borden, zodat zijn statistieken kloppen.
+    private func bewaarBordenUitslagen() {
+        guard borden.rol == .leider, let echt = borden.toestand?.toernooi else { return }
+        bordenBewaarder.bewaar(echt, in: context)
+    }
+
+    /// Een eigen (gewoon) toernooi gaat eerst dicht; een afgelopen toernooi wordt bewaard zoals bij Klaar.
+    private func stopEigenEnMeedoen() {
+        if let t = toernooiModel.toernooi {
+            if t.klaar, let u = ToernooiUitslag.van(t) {
+                context.insert(u)
+                try? context.save()
+            }
+            if model.toernooiWedstrijd != nil { model.stop() }
+            toernooiModel.stop()
+        }
+        // De vraag moet eerst weg zijn voordat het blad kan verschijnen.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(450))
+            toonMeedoen = true
+        }
+    }
+
     private var meedoenKnop: some View {
-        Button { toonMeedoen = true } label: {
+        Button {
+            if toernooiModel.toernooi != nil { vraagEigenToernooi = true } else { toonMeedoen = true }
+        } label: {
             Label("Meedoen met een toernooi", systemImage: "person.2.wave.2")
                 .font(.headline)
                 .frame(maxWidth: .infinity)
@@ -229,7 +271,7 @@ struct StartScherm: View {
 
     /// Het vorige gewone potje, alleen als er niets openstaat (dan staat bovenaan "Nog een keer").
     private var vorigPotje: LaatstePotje? {
-        guard openPotje == nil, toernooi == nil else { return nil }
+        guard openPotje == nil, toernooi == nil, borden.rol == .geen else { return nil }
         return voorkeuren.laatstePotje
     }
 
@@ -265,13 +307,19 @@ struct StartScherm: View {
 
     /// Het toernooi dat loopt, of het venster om er een te beginnen.
     private func openToernooi() {
-        if toernooi != nil { toonToernooi = true } else { toonNieuwToernooi = true }
+        if toernooi != nil || borden.rol != .geen { toonToernooi = true } else { toonNieuwToernooi = true }
     }
 
     /// "Klaar" op het eindscherm: de uitslag bewaren en het toernooi sluiten.
     private func rondAf(_ t: Toernooi) {
         // Een tweede tik tijdens het wegschuiven mag niets meer doen.
-        guard toernooi?.id == t.id else { return }
+        guard toernooi?.id == t.id else {
+            // Het toernooi is al weg (de leider sloot het): alleen dit scherm sluiten.
+            eindToernooi = nil
+            toonToernooi = false
+            borden.wisEindstand()
+            return
+        }
         eindToernooi = nil
         toonToernooi = false
         if borden.rol == .deelnemer {
@@ -283,6 +331,7 @@ struct StartScherm: View {
             context.insert(u)
             try? context.save()
         }
+        if borden.rol == .leider, let echt = borden.toestand?.toernooi { bordenBewaarder.bewaar(echt, in: context) }
         // Eerst de borden stoppen: anders haalt de volgende start van de app het toernooi weer terug.
         borden.stopToernooi()
         toernooiModel.stop()
@@ -506,9 +555,12 @@ private struct VerderKaart: View {
 
 /// Kaart onder "Verder spelen" als er een toernooi loopt.
 struct VerderToernooiKaart: View {
-    let toernooi: Toernooi
+    /// Nil: net meegedaan, de leider heeft de stand nog niet gestuurd.
+    let toernooi: Toernooi?
     /// Deze telefoon doet mee aan het toernooi van een andere telefoon.
     var meedoen = false
+    /// Afgelopen; standaard zoals het toernooi zelf (bij meerdere borden pas als er niets meer gespeeld wordt).
+    var klaar: Bool?
     let actie: () -> Void
 
     var body: some View {
@@ -523,8 +575,8 @@ struct VerderToernooiKaart: View {
                     }
                     Spacer(minLength: 8)
                 }
-                Label(toernooi.klaar ? "Bekijk uitslag" : "Verder spelen",
-                      systemImage: toernooi.klaar ? "trophy.fill" : "play.fill")
+                Label(afgelopen ? "Bekijk uitslag" : "Verder spelen",
+                      systemImage: afgelopen ? "trophy.fill" : "play.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .foregroundStyle(Color.white)
@@ -538,18 +590,22 @@ struct VerderToernooiKaart: View {
         .accessibilityIdentifier("verderToernooi")
     }
 
+    private var afgelopen: Bool { klaar ?? toernooi?.klaar ?? false }
+
     private var titel: String {
-        if toernooi.klaar { return "Toernooi afgelopen" }
+        if afgelopen { return "Toernooi afgelopen" }
         return meedoen ? "Toernooi (meedoen)" : "Toernooi"
     }
 
     private var ondertitel: String {
-        if toernooi.klaar { return "Afgelopen – bekijk de eindstand" }
+        if afgelopen { return "Afgelopen – bekijk de eindstand" }
+        guard let toernooi else { return "Verbinden met het toernooi…" }
         guard let w = toernooi.volgende else { return "" }
         return "Volgende: " + ToernooiTekst.namen(toernooi, w)
     }
 
     private var voortgang: String {
+        guard let toernooi else { return "" }
         let poule = toernooi.wedstrijden.filter { $0.fase == .poule }
         let gespeeld = poule.filter(\.gespeeld).count
         return "\(gespeeld) van \(poule.count) poulepotjes gespeeld"

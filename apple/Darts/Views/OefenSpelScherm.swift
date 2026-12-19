@@ -5,6 +5,7 @@ import UIKit
 /// Schermvullend tijdens een oefening: bovenin het doel groot, onderin grote knoppen.
 struct OefenSpelScherm: View {
     @Environment(SpelModel.self) private var spelModel
+    @Environment(BordenModel.self) private var borden
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var model: OefenModel
@@ -55,7 +56,7 @@ struct OefenSpelScherm: View {
         .zonderStatusbalk()
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = borden.rol == .leider }
     }
 
     @ToolbarContentBuilder private var werkbalk: some ToolbarContent {

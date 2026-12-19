@@ -388,6 +388,28 @@ final class BordenModelTests: XCTestCase {
         XCTAssertEqual(nieuweLeider.model.toestand?.telefoons.count, 1)
     }
 
+    /// Sluit de leider een afgelopen toernooi, dan houdt de deelnemer de eindstand en hoort hij "afgelopen".
+    func testAfgelopenToernooiLaatEindstandAanDeelnemer() {
+        let l = leider()
+        let d = deelnemer(l)
+        speelAlles(l)
+        XCTAssertEqual(l.model.toernooi?.klaar, true)
+        XCTAssertNil(d.model.laatsteEindstand)
+        l.model.stopToernooi()
+        XCTAssertEqual(d.model.rol, .geen)
+        XCTAssertEqual(d.model.laatsteEindstand?.klaar, true)
+        XCTAssertEqual(d.model.melding, "Het toernooi is afgelopen")
+        d.model.wisEindstand()
+        XCTAssertNil(d.model.laatsteEindstand)
+    }
+
+    func testGestoptToernooiHeeftGeenEindstand() {
+        let l = leider()
+        let d = deelnemer(l)
+        l.model.stopToernooi()
+        XCTAssertNil(d.model.laatsteEindstand)
+    }
+
     func testToernooiGestopt() {
         let l = leider()
         let d = deelnemer(l)

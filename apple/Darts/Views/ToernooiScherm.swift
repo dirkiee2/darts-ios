@@ -100,7 +100,7 @@ struct ToernooiScherm: View {
             VStack(alignment: .leading, spacing: 16) {
                 if borden.rol != .geen { status }
                 StandKaart(toernooi: t)
-                if t.klaar {
+                if borden.toernooiKlaar(t) {
                     KlaarKaart(winnaar: t.winnaar.map { t.spelers[$0] } ?? "", actie: toonEinde)
                 } else if borden.rol != .geen {
                     bordenKaarten(t)
@@ -122,7 +122,8 @@ struct ToernooiScherm: View {
 
     private func programma(_ t: Toernooi) -> some View {
         let poule = t.wedstrijden.filter { $0.fase == .poule }
-        let kanAanpassen = t.wedstrijden.contains { borden.kanAanpassen(t, $0.id) }
+        let mag = borden.rol != .deelnemer || borden.leiderBereikbaar
+        let kanAanpassen = mag && t.wedstrijden.contains { borden.kanAanpassen(t, $0.id) }
         return VStack(alignment: .leading, spacing: 8) {
             Bovenkop("Programma").padding(.top, 8)
             rijen(t, poule)
@@ -164,18 +165,21 @@ struct ToernooiScherm: View {
     private func rij(_ t: Toernooi, _ w: Wedstrijd) -> some View {
         let bezig = !w.gespeeld && wordtGespeeld(w.id)
         let andermans = bezig && borden.rol != .geen && !borden.isVanMij(w.id)
+        // Zonder verbinding kan een meedoende telefoon niets nieuws starten of aanpassen; zijn eigen potje wel hervatten.
+        let mag = borden.rol != .deelnemer || borden.leiderBereikbaar
+        let tikbaar = !andermans && (mag || (bezig && borden.isVanMij(w.id)))
         let regel = WedstrijdRij(kop: ToernooiTekst.kop(w), titel: ToernooiTekst.namen(t, w),
                                  uitslag: ToernooiTekst.uitslag(w), klaarOmTeSpelen: w.a != nil && w.b != nil,
                                  bezig: bezig)
         if w.gespeeld {
             regel
                 .contextMenu {
-                    if borden.kanAanpassen(t, w.id) {
+                    if mag && borden.kanAanpassen(t, w.id) {
                         Button("Uitslag aanpassen", systemImage: "arrow.uturn.backward") { aanpassen = w }
                     }
                 }
                 .accessibilityIdentifier("toernooiRij\(w.id)")
-        } else if w.a != nil && w.b != nil && !andermans {
+        } else if w.a != nil && w.b != nil && tikbaar {
             Button { begin(w) } label: { regel }
                 .buttonStyle(DrukStijl())
                 .accessibilityIdentifier("toernooiRij\(w.id)")
@@ -228,6 +232,7 @@ struct ToernooiScherm: View {
                 startPotje(t, id, beginner)
             } else {
                 // De leider beslist of dit potje nog vrij is.
+                sluitAfgehandeld()
                 borden.vraagStart(id) { gelukt in
                     guard gelukt, let t = borden.schermToernooi(toernooiModel.toernooi) else { return }
                     startPotje(t, id, beginner)
@@ -236,6 +241,13 @@ struct ToernooiScherm: View {
         case .heropen(let id):
             heropen(id)
         }
+    }
+
+    /// Wat `Afronden` al verwerkt heeft (een afgerond potje, of een lopend potje dat is vrijgegeven) gaat dicht,
+    /// wat de leider ook antwoordt. Anders blijft het potje open staan en kan het later dubbel binnenkomen.
+    private func sluitAfgehandeld() {
+        if model.spel?.stand.winnaar != nil || model.toernooiWedstrijd != nil { model.stop() }
+        if cricket.spel?.stand.winnaar != nil { cricket.stop() }
     }
 
     private func startPotje(_ t: Toernooi, _ id: Int, _ beginner: Int) {
@@ -254,6 +266,7 @@ struct ToernooiScherm: View {
             zetHeropend(spel, id)
         } else {
             // De leider beslist; de oude uitslag blijft meetellen tot het potje opnieuw is uitgespeeld.
+            sluitAfgehandeld()
             borden.vraagHeropen(id) { spel in
                 if let spel { zetHeropend(spel, id) }
             }
@@ -270,7 +283,11 @@ struct ToernooiScherm: View {
 
     private func stopToernooi() {
         if model.toernooiWedstrijd != nil { model.stop() }
-        // Eerst de borden stoppen: anders haalt de volgende start van de app het toernooi weer terug.
+        // Alle gespeelde potjes (ook die van andere borden) bewaren, dan de borden stoppen: anders haalt de
+        // volgende start van de app het toernooi weer terug.
+        if borden.rol == .leider, let echt = borden.toestand?.toernooi {
+            BordenUitslagBewaarder().bewaar(echt, in: context)
+        }
         borden.stopToernooi()
         toernooiModel.stop()
     }
@@ -278,7 +295,11 @@ struct ToernooiScherm: View {
     /// Een meedoende telefoon gaat eruit; het toernooi loopt door voor de anderen.
     private func verlaat() {
         if let id = model.toernooiWedstrijd {
-            borden.stopPotje(id)
+            if let spel = model.spel, spel.stand.winnaar != nil {
+                borden.potjeKlaar(id, spel)
+            } else {
+                borden.stopPotje(id)
+            }
             model.stop()
         }
         borden.verlaat()
@@ -327,9 +348,13 @@ extension ToernooiScherm {
 
     private func vrijeKaarten(_ t: Toernooi, _ vrij: [Wedstrijd]) -> some View {
         // Een meedoende telefoon kan alleen starten als de leider bereikbaar is.
-        let startMag = borden.rol == .leider || borden.leiderBereikbaar
+        let speeltAl = (borden.toestand?.bezig ?? []).contains { $0.telefoon == borden.telefoon.id }
+        let startMag = (borden.rol == .leider || borden.leiderBereikbaar) && !speeltAl
         return VStack(alignment: .leading, spacing: 12) {
             Bovenkop("Vrije potjes")
+            if speeltAl {
+                Text("Je speelt al op dit bord").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+            }
             ForEach(Array(vrij.enumerated()), id: \.element.id) { i, w in
                 VolgendeKaart(kop: nil, titel: ToernooiTekst.namen(t, w), onder: ToernooiTekst.omschrijving(t, w),
                               knop: "Start", knopID: "toernooiStart\(i)", uit: !startMag) { begin(w) }
@@ -377,7 +402,8 @@ extension ToernooiScherm {
     }
 
     fileprivate var verlaatTekst: String {
-        guard let t = toernooi else { return "" }
+        let algemeen = "Alleen deze telefoon gaat eruit. Het toernooi loopt door voor de anderen."
+        guard let t = toernooi else { return algemeen }
         let wacht = borden.wachtendeUitslagen.compactMap { id -> String? in
             t.wedstrijden.indices.contains(id) ? ToernooiTekst.namen(t, t.wedstrijden[id]) : nil
         }
@@ -390,7 +416,7 @@ extension ToernooiScherm {
         if let id = model.toernooiWedstrijd, t.wedstrijden.indices.contains(id) {
             return "Je lopende potje \(ToernooiTekst.namen(t, t.wedstrijden[id])) stopt en telt niet mee. Het toernooi loopt door voor de anderen."
         }
-        return "Alleen deze telefoon gaat eruit. Het toernooi loopt door voor de anderen."
+        return algemeen
     }
 }
 
