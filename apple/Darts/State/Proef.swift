@@ -11,6 +11,8 @@ enum Proef {
         let naam = "darts.proef"
         let d = UserDefaults(suiteName: naam)!
         d.removePersistentDomain(forName: naam)
+        // Ook de losse opslag van Back-up en iCloud (verwijderlijst, toestel), zodat die niet over testrondes ophoopt.
+        UserDefaults(suiteName: "darts.proef.gegevens")?.removePersistentDomain(forName: "darts.proef.gegevens")
         let legs = UserDefaults.standard.integer(forKey: "dartsLegs")
         if legs > 0 { d.set(legs, forKey: "darts.legsPerSet") }
         if UserDefaults.standard.string(forKey: "dartsScherm")?.hasPrefix("oefen") == true {

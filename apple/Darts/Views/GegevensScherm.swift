@@ -5,10 +5,10 @@ import UniformTypeIdentifiers
 /// Back-up en iCloud: je uitslagen meenemen naar een andere telefoon.
 struct GegevensScherm: View {
     @Environment(\.modelContext) private var context
-    @AppStorage("darts.icloud") private var icloud = true
-    /// Task 3 geeft hier de echte waarde van iCloud door; tot dan staat er de rustige uitleg.
-    var status: ICloudStatus = .nietIngelogd
+    @Environment(ICloudSync.self) private var sync
     @State private var exportURL: URL?
+    @State private var exportMislukt = false
+    @State private var bezigMetImport = false
     @State private var kiesBestand = false
     @State private var uitkomst: Gegevens.ImportUitkomst?
 
@@ -17,7 +17,15 @@ struct GegevensScherm: View {
             VStack(alignment: .leading, spacing: 16) {
                 icloudKaart
                 bestandKaart
+                if bezigMetImport { ProgressView().frame(maxWidth: .infinity) }
                 if let uitkomst { uitkomstKaart(uitkomst) }
+                if exportMislukt {
+                    Text("Back-upbestand maken lukte niet.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 4)
+                        .accessibilityIdentifier("exportMislukt")
+                }
                 Text("Bij een nieuwe iPhone gaan je uitslagen ook mee met de gewone iPhone-back-up.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -35,12 +43,12 @@ struct GegevensScherm: View {
     }
 
     private var statusTekst: String? {
-        icloud ? status.tekst : ICloudStatus.uit.tekst
+        sync.aan ? sync.status.tekst : ICloudStatus.uit.tekst
     }
 
     private var icloudKaart: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Toggle("Bewaar in iCloud", isOn: $icloud)
+            Toggle("Bewaar in iCloud", isOn: Binding(get: { sync.aan }, set: { sync.zetAan($0) }))
                 .font(.headline)
                 .accessibilityIdentifier("icloudSchakelaar")
             Text("Je uitslagen staan op al je apparaten met hetzelfde Apple ID.")
@@ -62,6 +70,7 @@ struct GegevensScherm: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             exportKnop
+                .disabled(bezigMetImport)
             Button { kiesBestand = true } label: {
                 Label("Zet een back-up terug", systemImage: "square.and.arrow.down")
                     .font(.headline)
@@ -70,6 +79,7 @@ struct GegevensScherm: View {
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .controlSize(.large)
+            .disabled(bezigMetImport)
             .accessibilityIdentifier("importKnop")
         }
         .kaartStijl()
@@ -125,20 +135,56 @@ struct GegevensScherm: View {
             return (try? data.write(to: url, options: .atomic)) != nil
         }.value
         exportURL = gelukt ? url : nil
+        exportMislukt = !gelukt
     }
 
     private func leesBestand(_ resultaat: Result<URL, Error>) {
         guard case .success(let url) = resultaat else {
-            uitkomst = Gegevens.ImportUitkomst(tekst: "Dit bestand is geen back-up van Darts.", gelukt: false)
+            uitkomst = Gegevens.ImportUitkomst(tekst: "Dit bestand kon niet worden geopend.", gelukt: false)
             return
         }
+        bezigMetImport = true
+        uitkomst = nil
+        Task {
+            // Lezen en decoderen buiten de hoofdlijn; alleen het toepassen gebeurt hier.
+            let gelezen = await Task.detached { BestandLezer.lees(url) }.value
+            switch gelezen {
+            case .backup(let bestand):
+                uitkomst = Gegevens.importeerUitkomst(bestand, context: context, opslag: Verwijderd.standaard)
+                if uitkomst?.gelukt == true { sync.gewijzigd() }
+            case .nietGeopend:
+                uitkomst = Gegevens.ImportUitkomst(tekst: "Dit bestand kon niet worden geopend.", gelukt: false)
+            case .nieuweVersie:
+                uitkomst = Gegevens.ImportUitkomst(tekst: "Deze back-up komt uit een nieuwere versie van Darts.",
+                                                   gelukt: false)
+            case .onleesbaar:
+                uitkomst = Gegevens.ImportUitkomst(tekst: "Dit bestand is geen back-up van Darts.", gelukt: false)
+            }
+            bezigMetImport = false
+            await maakExport()
+        }
+    }
+}
+
+/// Wat het lezen van een gekozen bestand opleverde.
+private enum Gelezen: Sendable {
+    case backup(Backup)
+    case nietGeopend
+    case nieuweVersie
+    case onleesbaar
+}
+
+private enum BestandLezer {
+    static func lees(_ url: URL) -> Gelezen {
         let toegang = url.startAccessingSecurityScopedResource()
         defer { if toegang { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url) else {
-            uitkomst = Gegevens.ImportUitkomst(tekst: "Dit bestand is geen back-up van Darts.", gelukt: false)
-            return
+        guard let data = try? Data(contentsOf: url) else { return .nietGeopend }
+        do {
+            return .backup(try BackupCodec.decodeer(data))
+        } catch BackupFout.andereVersie {
+            return .nieuweVersie
+        } catch {
+            return .onleesbaar
         }
-        uitkomst = Gegevens.importeerUitkomst(data, context: context, opslag: Verwijderd.standaard)
-        Task { await maakExport() }
     }
 }

@@ -22,9 +22,11 @@ targets:
       - path: Darts
         excludes:
           - Info.plist
+          - Darts.entitlements
     settings:
       base:
         INFOPLIST_FILE: Darts/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Darts/Darts.entitlements
         PRODUCT_BUNDLE_IDENTIFIER: nl.dirkdarts.app
         PRODUCT_NAME: Darts
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

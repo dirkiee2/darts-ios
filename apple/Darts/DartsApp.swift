@@ -9,6 +9,8 @@ struct DartsApp: App {
     @State private var toernooiModel: ToernooiModel
     @State private var bordenModel: BordenModel
     @State private var bordenBewaarder = BordenUitslagBewaarder()
+    @State private var icloud: ICloudSync
+    @Environment(\.scenePhase) private var scenePhase
     /// Alleen in proefmodus: houdt het nep-net en de nagebootste telefoons in leven.
     private let bordenProef: BordenProef?
     private let voorkeuren: Voorkeuren
@@ -65,6 +67,8 @@ struct DartsApp: App {
             let killerModel = KillerModel(opslag: opslag)
             killerModel.zet(Proef.killer(modus))
             _killerModel = State(initialValue: killerModel)
+            // Proefmodus raakt iCloud nooit: een eigen opslag en een sync die niets doet.
+            _icloud = State(initialValue: ICloudSync(opslag: Verwijderd.standaard, actief: false))
             // swiftlint:disable:next force_try
             container = try! Opslag.inGeheugen()
             if modus != "leeg" {
@@ -90,7 +94,11 @@ struct DartsApp: App {
             borden.hervat()
             _bordenModel = State(initialValue: borden)
             bordenProef = nil
-            container = Opslag.openMetTerugval()
+            let opslagContainer = Opslag.openMetTerugval()
+            container = opslagContainer
+            let icloud = ICloudSync(opslag: Verwijderd.standaard, actief: true)
+            _icloud = State(initialValue: icloud)
+            icloud.start(context: opslagContainer.mainContext)
         }
     }
 
@@ -103,7 +111,12 @@ struct DartsApp: App {
                 .environment(toernooiModel)
                 .environment(bordenModel)
                 .environment(bordenBewaarder)
+                .environment(icloud)
                 .environment(\.locale, Opmaak.nl)
+                .onChange(of: scenePhase) { _, nieuw in
+                    if nieuw == .active { icloud.appActief() }
+                    if nieuw == .background { icloud.appAchtergrond() }
+                }
         }
         .modelContainer(container)
     }

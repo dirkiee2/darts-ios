@@ -211,6 +211,14 @@ enum Gegevens {
         } catch {
             return ImportUitkomst(tekst: "Dit bestand is geen back-up van Darts.", gelukt: false)
         }
+        return importeerUitkomst(bestand, context: context, opslag: opslag)
+    }
+
+    /// Zelfde, voor een bestand dat al gelezen is (het scherm leest en decodeert buiten de hoofdlijn).
+    static func importeerUitkomst(_ bestand: Backup, context: ModelContext, opslag: UserDefaults) -> ImportUitkomst {
+        if bestand.uitslagen.isEmpty && bestand.toernooien.isEmpty && bestand.oefeningen.isEmpty {
+            return ImportUitkomst(tekst: "Dit back-upbestand is leeg.", gelukt: false)
+        }
         let hier = backup(context: context, opslag: opslag)
         let s = Samenvoegen.terugzetten(hier: hier, bestand: bestand, nu: .now)
         do {
