@@ -186,7 +186,9 @@ struct UitslagBestemming: View {
         .toolbar {
             if item.bestaatNog {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Uitslag verwijderen", systemImage: "trash") { teVerwijderen = item }
+                    Button("Uitslag verwijderen", systemImage: "trash") {
+                        if item.bestaatNog { teVerwijderen = item } else { sluit() }
+                    }
                         .tint(.red)
                         .accessibilityIdentifier("verwijderUitslag")
                 }
@@ -194,12 +196,14 @@ struct UitslagBestemming: View {
         }
         .modifier(VerwijderUitslag(keuze: $teVerwijderen, naVerwijderen: { sluit() }))
         // Bijwerken via iCloud kan deze uitslag weghalen terwijl hij open staat: dan terug naar de lijst.
-        .task(id: item.bestaatNog) {
-            if !item.bestaatNog {
-                teVerwijderen = nil
-                sluit()
-            }
-        }
+        .task(id: item.bestaatNog) { sluitAlsWeg() }
+        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in sluitAlsWeg() }
+    }
+
+    private func sluitAlsWeg() {
+        guard !item.bestaatNog else { return }
+        teVerwijderen = nil
+        sluit()
     }
 }
 
