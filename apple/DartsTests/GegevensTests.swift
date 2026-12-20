@@ -163,4 +163,38 @@ final class GegevensTests: XCTestCase {
         XCTAssertEqual(rijen[0].winnaar, 1)
         XCTAssertEqual(Verwijderd.lijst(opslag).map(\.sleutel), ["p|x"])
     }
+
+    func testDezelfdeSamenvoegingTweeKeerGeeftGeenDubbelen() throws {
+        let u = UitslagGegevens(Proef.uitslagen()[0])
+        let t = ToernooiGegevens(ToernooiUitslag(id: UUID(), datum: .now, namen: ["Jan", "Piet"], volgorde: [0, 1],
+                                                 startScore: 301, pouleBestOf: 3, naPoule: "niets",
+                                                 knockoutBestOf: 3, aantalWedstrijden: 1))
+        let o = OefenGegevens(OefenUitslag(datum: .now, naam: "Jan", soort: "uitgooi", score: 7, bereik: "klein"))
+        var s = Samenvoeging()
+        s.nieuweUitslagen = [u]
+        s.nieuweToernooien = [t]
+        s.nieuweOefeningen = [o]
+        try Gegevens.pasToe(s, context: context, opslag: opslag)
+        try Gegevens.pasToe(s, context: context, opslag: opslag)
+        XCTAssertEqual(try aantal(Uitslag.self), 1)
+        XCTAssertEqual(try aantal(ToernooiUitslag.self), 1)
+        XCTAssertEqual(try aantal(OefenUitslag.self), 1)
+    }
+
+    func testToestelIdBlijftTenzijApparaatVerandert() {
+        let a = Gegevens.toestel(opslag, apparaat: "A")
+        XCTAssertEqual(Gegevens.toestel(opslag, apparaat: "A"), a)
+        // Zonder apparaat-id (geen UIKit) verandert er niets.
+        XCTAssertEqual(Gegevens.toestel(opslag, apparaat: nil), a)
+        // Een telefoon die het id uit een back-up kreeg maar een ander apparaat-id heeft, krijgt een nieuw id.
+        let b = Gegevens.toestel(opslag, apparaat: "B")
+        XCTAssertNotEqual(b, a)
+        XCTAssertEqual(Gegevens.toestel(opslag, apparaat: "B"), b)
+    }
+
+    func testToestelIdBlijftBijEersteKeerApparaatOpslaan() {
+        let eerst = Gegevens.toestel(opslag, apparaat: nil)
+        XCTAssertEqual(Gegevens.toestel(opslag, apparaat: "A"), eerst)
+        XCTAssertEqual(Gegevens.toestel(opslag, apparaat: "A"), eerst)
+    }
 }

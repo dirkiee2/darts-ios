@@ -1,5 +1,8 @@
 import Foundation
 import SwiftData
+#if canImport(UIKit)
+import UIKit
+#endif
 
 // Omzetten tussen de bewaarde modellen en het back-upbestand (Kern/Backup.swift), en het toepassen
 // van een samenvoeging op de opslag. Geen scherm hierin: iCloud en het scherm Back-up en iCloud gebruiken het samen.
@@ -147,11 +150,28 @@ extension UitslagItem {
 @MainActor
 enum Gegevens {
     /// Het id van dit toestel (willekeurig, per installatie; nooit de toestelnaam).
-    static func toestel(_ opslag: UserDefaults) -> UUID {
-        if let tekst = opslag.string(forKey: "darts.toestel"), let id = UUID(uuidString: tekst) { return id }
+    static func toestel(_ opslag: UserDefaults, apparaat: String? = huidigApparaat()) -> UUID {
+        // Een iPhone-back-up of Quick Start neemt `darts.toestel` mee naar een nieuwe telefoon. Het apparaat-id
+        // (alleen lokaal, nooit in het back-upbestand) verraadt dat: dan krijgt de nieuwe telefoon een eigen id.
+        var vers = false
+        if let apparaat {
+            let bewaard = opslag.string(forKey: "darts.toestelApparaat")
+            if let bewaard, bewaard != apparaat { vers = true }
+            if bewaard != apparaat { opslag.set(apparaat, forKey: "darts.toestelApparaat") }
+        }
+        if !vers, let tekst = opslag.string(forKey: "darts.toestel"), let id = UUID(uuidString: tekst) { return id }
         let nieuw = UUID()
         opslag.set(nieuw.uuidString, forKey: "darts.toestel")
         return nieuw
+    }
+
+    /// Het id van deze telefoon voor de app (op Linux en in tests zonder UIKit: geen).
+    static func huidigApparaat() -> String? {
+        #if canImport(UIKit)
+        return UIDevice.current.identifierForVendor?.uuidString
+        #else
+        return nil
+        #endif
     }
 
     /// Alles wat bewaard is, als back-upbestand.
@@ -191,9 +211,20 @@ enum Gegevens {
         for t in toernooien where s.weg.contains(ToernooiGegevens(t).sleutel) { context.delete(t) }
         let oefeningen = try context.fetch(FetchDescriptor<OefenUitslag>())
         for o in oefeningen where s.weg.contains(OefenGegevens(o).sleutel) { context.delete(o) }
-        for g in s.nieuweUitslagen + s.vervangUitslagen { context.insert(Uitslag(g)) }
-        for g in s.nieuweToernooien { context.insert(ToernooiUitslag(g)) }
-        for g in s.nieuweOefeningen { context.insert(OefenUitslag(g)) }
+        // Tweede slot: komt een sleutel al voor (bijvoorbeeld door een samenvoeging die verouderd was), dan niet nog eens.
+        var uitslagSleutels = Set<String>()
+        for u in uitslagen {
+            let k = UitslagGegevens(u).sleutel
+            if !s.weg.contains(k) && !vervang.contains(k) { uitslagSleutels.insert(k) }
+        }
+        for g in s.vervangUitslagen { context.insert(Uitslag(g)); uitslagSleutels.insert(g.sleutel) }
+        for g in s.nieuweUitslagen where uitslagSleutels.insert(g.sleutel).inserted { context.insert(Uitslag(g)) }
+        var toernooiSleutels = Set<String>()
+        for t in toernooien where !s.weg.contains(ToernooiGegevens(t).sleutel) { toernooiSleutels.insert(ToernooiGegevens(t).sleutel) }
+        for g in s.nieuweToernooien where toernooiSleutels.insert(g.sleutel).inserted { context.insert(ToernooiUitslag(g)) }
+        var oefenSleutels = Set<String>()
+        for o in oefeningen where !s.weg.contains(OefenGegevens(o).sleutel) { oefenSleutels.insert(OefenGegevens(o).sleutel) }
+        for g in s.nieuweOefeningen where oefenSleutels.insert(g.sleutel).inserted { context.insert(OefenUitslag(g)) }
     }
 
     /// Resultaat van een import: de tekst voor het scherm en of het gelukt is.

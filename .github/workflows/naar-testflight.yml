@@ -63,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
-          EXPORT_PLIST="$RUNNER_TEMP/ExportOptions.plist" "$RUNNER_TEMP/ExportOptionsControle.plist"
+          EXPORT_PLIST="$RUNNER_TEMP/ExportOptions.plist"
           CONTROLE_PLIST="$RUNNER_TEMP/ExportOptionsControle.plist"
           printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
@@ -130,7 +130,7 @@ jobs:
           RECHTEN="$(codesign -d --entitlements :- "$RUNNER_TEMP/ipa-controle/Payload/Darts.app" 2>&1 || true)"
           echo "Rechten (entitlements) van de app:"
           echo "$RECHTEN"
-          if ! echo "$RECHTEN" | grep -q "iCloud.nl.dirkdarts.app"; then
+          if ! grep -q "iCloud.nl.dirkdarts.app" <<<"$RECHTEN"; then
             echo "::error::iCloud-entitlement ontbreekt: zet iCloud aan bij de App ID nl.dirkdarts.app (container iCloud.nl.dirkdarts.app)"
             exit 1
           fi
@@ -155,4 +155,4 @@ jobs:
 
       - name: Tijdelijke API-sleutel opruimen
         if: always()
-        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/ExportOptions.plist"
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/ExportOptions.plist" "$RUNNER_TEMP/ExportOptionsControle.plist"
