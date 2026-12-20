@@ -93,6 +93,23 @@ struct Backup: Codable, Equatable, Sendable {
     var toernooien: [ToernooiGegevens]
     var oefeningen: [OefenGegevens]
     var verwijderd: [Verwijdering]
+    /// Terugzet-markeringen: een verwijdering telt alleen als ze later is dan de laatste markering van die sleutel.
+    var teruggezet: [Verwijdering] = []
+}
+
+extension Backup {
+    /// Eigen decoder: `teruggezet` ontbreekt in oudere bestanden (decodeIfPresent).
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        versie = try c.decode(Int.self, forKey: .versie)
+        gemaakt = try c.decode(Date.self, forKey: .gemaakt)
+        toestel = try c.decode(UUID.self, forKey: .toestel)
+        uitslagen = try c.decode([UitslagGegevens].self, forKey: .uitslagen)
+        toernooien = try c.decode([ToernooiGegevens].self, forKey: .toernooien)
+        oefeningen = try c.decode([OefenGegevens].self, forKey: .oefeningen)
+        verwijderd = try c.decode([Verwijdering].self, forKey: .verwijderd)
+        teruggezet = try c.decodeIfPresent([Verwijdering].self, forKey: .teruggezet) ?? []
+    }
 }
 
 extension Backup {
@@ -101,7 +118,7 @@ extension Backup {
         let van = 946_684_800.0, tot = 7_258_118_400.0
         var datums = [gemaakt]
         datums += uitslagen.map(\.datum) + toernooien.map(\.datum)
-        datums += oefeningen.map(\.datum) + verwijderd.map(\.datum)
+        datums += oefeningen.map(\.datum) + verwijderd.map(\.datum) + teruggezet.map(\.datum)
         return datums.allSatisfy { $0.timeIntervalSince1970 >= van && $0.timeIntervalSince1970 < tot }
     }
 }
@@ -145,6 +162,9 @@ struct Samenvoeging: Equatable, Sendable {
     var nieuweVerwijderingen: [Verwijdering] = []
     /// Bij terugzetten: sleutels van alles wat erbij komt of vervangen wordt; de app vergeet daar de eigen verwijderingen van.
     var vergeten: Set<String> = []
+    /// Terugzet-markeringen van het andere toestel die wij nog niet (of met een oudere datum) hebben; ze reizen door.
+    /// Bij terugzetten: de markeringen die de app bij zichzelf moet bewaren.
+    var nieuweTeruggezet: [Verwijdering] = []
 }
 
 enum Samenvoegen {
@@ -154,8 +174,8 @@ enum Samenvoegen {
     }
 
     /// Handmatig terugzetten: alles wat hier ontbreekt komt erbij, verwijderingen worden genegeerd.
-    static func terugzetten(hier: Backup, bestand: Backup) -> Samenvoeging {
-        voeg(hier: hier, daar: bestand, metVerwijderingen: false)
+    static func terugzetten(hier: Backup, bestand: Backup, nu: Date = .now) -> Samenvoeging {
+        voeg(hier: hier, daar: bestand, metVerwijderingen: false, nu: nu)
     }
 
     /// Per sleutel alleen het item met de laatste datum (milliseconden); volgorde van eerste voorkomen.
@@ -183,23 +203,34 @@ enum Samenvoegen {
         return uit
     }
 
-    /// Laatste verwijdering (ms) die voor deze sleutel geldt; een `T|id` geldt ook voor al zijn `t|id|…`-potjes.
-    private static func grens(_ sleutel: String, _ weg: [String: Verwijdering]) -> Int? {
-        var m = weg[sleutel].map { backupMs($0.datum) }
+    /// Laatste geldige verwijdering (ms) voor deze sleutel; een `T|id` geldt ook voor al zijn `t|id|…`-potjes.
+    /// Een verwijdering telt niet als er een latere terugzet-markering is.
+    private static func grens(_ sleutel: String, _ weg: [String: Verwijdering], _ terug: [String: Verwijdering]) -> Int? {
+        func telt(_ v: Verwijdering, tegen sleutels: [String]) -> Int? {
+            let ms = backupMs(v.datum)
+            for k in sleutels {
+                if let m = terug[k], backupMs(m.datum) >= ms { return nil }
+            }
+            return ms
+        }
+        var m = weg[sleutel].flatMap { telt($0, tegen: [sleutel]) }
         let delen = sleutel.split(separator: "|", omittingEmptySubsequences: false)
-        if delen.count == 3, delen[0] == "t", let t = weg["T|" + delen[1]] {
-            m = max(m ?? Int.min, backupMs(t.datum))
+        if delen.count == 3, delen[0] == "t", let t = weg["T|" + delen[1]],
+           let x = telt(t, tegen: [sleutel, "T|" + delen[1]]) {
+            m = max(m ?? Int.min, x)
         }
         return m
     }
 
-    private static func voeg(hier: Backup, daar: Backup, metVerwijderingen: Bool) -> Samenvoeging {
+    private static func voeg(hier: Backup, daar: Backup, metVerwijderingen: Bool,
+                              nu: Date = .now) -> Samenvoeging {
         var uit = Samenvoeging()
         let hierWeg = metVerwijderingen ? verwijderingen(hier.verwijderd) : [:]
         let daarWeg = metVerwijderingen ? verwijderingen(daar.verwijderd) : [:]
         let alleWeg = metVerwijderingen ? verwijderingen(hier.verwijderd + daar.verwijderd) : [:]
+        let terug = metVerwijderingen ? verwijderingen(hier.teruggezet + daar.teruggezet) : [:]
         func geblokkeerd(_ sleutel: String, _ datum: Date) -> Bool {
-            guard let g = grens(sleutel, alleWeg) else { return false }
+            guard let g = grens(sleutel, alleWeg, terug) else { return false }
             return g >= backupMs(datum)
         }
 
@@ -246,7 +277,7 @@ enum Samenvoegen {
         if metVerwijderingen {
             var weg = Set<String>()
             func kijk(_ sleutel: String, _ datum: Date) {
-                if let g = grens(sleutel, daarWeg), backupMs(datum) <= g { weg.insert(sleutel) }
+                if let g = grens(sleutel, daarWeg, terug), backupMs(datum) <= g { weg.insert(sleutel) }
             }
             for u in hierU { kijk(u.sleutel, u.datum) }
             for t in hierT { kijk(t.sleutel, t.datum) }
@@ -254,6 +285,11 @@ enum Samenvoegen {
             uit.weg = weg.subtracting(uit.vervangUitslagen.map(\.sleutel))
             uit.nieuweVerwijderingen = daar.verwijderd.isEmpty ? [] : verwijderingen(daar.verwijderd).values
                 .filter { v in hierWeg[v.sleutel].map { backupMs($0.datum) < backupMs(v.datum) } ?? true }
+                .filter { v in terug[v.sleutel].map { backupMs($0.datum) < backupMs(v.datum) } ?? true }
+                .sorted { $0.sleutel < $1.sleutel }
+            let hierTerug = verwijderingen(hier.teruggezet)
+            uit.nieuweTeruggezet = verwijderingen(daar.teruggezet).values
+                .filter { m in hierTerug[m.sleutel].map { backupMs($0.datum) < backupMs(m.datum) } ?? true }
                 .sorted { $0.sleutel < $1.sleutel }
         } else {
             var k = Set(uit.nieuweUitslagen.map(\.sleutel))
@@ -261,6 +297,7 @@ enum Samenvoegen {
             k.formUnion(uit.nieuweToernooien.map(\.sleutel))
             k.formUnion(uit.nieuweOefeningen.map(\.sleutel))
             uit.vergeten = k
+            uit.nieuweTeruggezet = k.sorted().map { Verwijdering(sleutel: $0, datum: nu) }
         }
         return uit
     }

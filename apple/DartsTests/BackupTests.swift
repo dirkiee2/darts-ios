@@ -127,9 +127,10 @@ final class BackupTests: XCTestCase {
     }
 
     func testCodecWeigertGekkeDatum() {
-        let b = backup(uitslagen: [uitslag(1000)])
+        let b = backup(uitslagen: [uitslag(1_700_000_000_000)])
         var tekst = String(decoding: try! BackupCodec.codeer(b), as: UTF8.self)
-        tekst = tekst.replacingOccurrences(of: "\"datum\":1", with: "\"datum\":1e300")
+        tekst = tekst.replacingOccurrences(of: "\"datum\":1700000000", with: "\"datum\":1e300")
+        XCTAssertTrue(tekst.contains("1e300"))
         XCTAssertThrowsError(try BackupCodec.decodeer(Data(tekst.utf8))) { XCTAssertEqual($0 as? BackupFout, .onleesbaar) }
         var gek = uitslag(1000)
         gek.datum = Date(timeIntervalSince1970: -1e300)
@@ -219,5 +220,49 @@ final class BackupTests: XCTestCase {
         let weg = Verwijdering(sleutel: a.sleutel, datum: a.datum)
         let s = Samenvoegen.sync(hier: backup(verwijderd: [weg]), daar: backup(uitslagen: [a]))
         XCTAssertTrue(s.nieuweUitslagen.isEmpty)
+    }
+
+    func testTerugzettenOverleeftSync() {
+        let x = uitslag(1_700_000_000_000)
+        let weg = Verwijdering(sleutel: x.sleutel, datum: Date(timeIntervalSince1970: 1_700_000_100))
+        let nu = Date(timeIntervalSince1970: 1_700_000_200)
+        var a = backup(verwijderd: [weg])
+        var b = backup(uitslagen: [x])
+        // A verwijderde X; B neemt de verwijdering over.
+        let naB = Samenvoegen.sync(hier: b, daar: a)
+        XCTAssertEqual(naB.weg, [x.sleutel])
+        b.uitslagen = []
+        b.verwijderd += naB.nieuweVerwijderingen
+        // A zet X terug en onthoudt de markering.
+        let terug = Samenvoegen.terugzetten(hier: a, bestand: backup(uitslagen: [x]), nu: nu)
+        a.uitslagen += terug.nieuweUitslagen
+        a.verwijderd.removeAll { terug.vergeten.contains($0.sleutel) }
+        a.teruggezet += terug.nieuweTeruggezet
+        XCTAssertEqual(a.teruggezet, [Verwijdering(sleutel: x.sleutel, datum: nu)])
+        for _ in 0..<2 {
+            let opA = Samenvoegen.sync(hier: a, daar: b)
+            XCTAssertTrue(opA.weg.isEmpty)
+            XCTAssertTrue(opA.nieuweVerwijderingen.isEmpty)
+            a.uitslagen += opA.nieuweUitslagen
+            a.teruggezet += opA.nieuweTeruggezet
+            let opB = Samenvoegen.sync(hier: b, daar: a)
+            b.uitslagen += opB.nieuweUitslagen
+            b.uitslagen.removeAll { opB.weg.contains($0.sleutel) }
+            b.teruggezet += opB.nieuweTeruggezet
+        }
+        XCTAssertEqual(a.uitslagen, [x])
+        XCTAssertEqual(b.uitslagen, [x])
+        let rustig = Samenvoegen.sync(hier: b, daar: a)
+        XCTAssertEqual(rustig, Samenvoeging(alAanwezig: 1))
+        let andersom = Samenvoegen.sync(hier: a, daar: b)
+        XCTAssertEqual(andersom, Samenvoeging(alAanwezig: 1))
+    }
+
+    func testOudBestandZonderTeruggezetLeest() {
+        let b = backup(uitslagen: [uitslag(1_700_000_000_000)])
+        var tekst = String(decoding: try! BackupCodec.codeer(b), as: UTF8.self)
+        tekst = tekst.replacingOccurrences(of: ",\"teruggezet\":[]", with: "")
+        XCTAssertFalse(tekst.contains("teruggezet"))
+        XCTAssertEqual(try! BackupCodec.decodeer(Data(tekst.utf8)), b)
     }
 }
