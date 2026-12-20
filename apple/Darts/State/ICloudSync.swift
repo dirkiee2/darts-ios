@@ -88,6 +88,8 @@ final class ICloudSync {
         let taak = UIApplication.shared.beginBackgroundTask(expirationHandler: { [weak self] in
             MainActor.assumeIsolated { self?.eindeAchtergrond() }
         })
+        // Een eerdere achtergrondtaak (snel weer naar voren en terug) eerst netjes afsluiten.
+        eindeAchtergrond()
         achtergrondTaak = taak
         Task {
             await ronde.value
