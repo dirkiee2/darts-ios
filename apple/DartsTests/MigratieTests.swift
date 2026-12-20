@@ -20,7 +20,8 @@ final class MigratieTests: XCTestCase {
 
     private func maakOud(_ schema: any VersionedSchema.Type, vul: (ModelContext) -> Void) throws {
         let container = try ModelContainer(for: Schema(versionedSchema: schema),
-                                           configurations: ModelConfiguration(schema: Schema(versionedSchema: schema), url: url))
+                                           configurations: ModelConfiguration(schema: Schema(versionedSchema: schema), url: url,
+                                                                                              cloudKitDatabase: .none))
         vul(container.mainContext)
         try container.mainContext.save()
     }

@@ -185,7 +185,7 @@ final class ToernooiModelTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: map) }
         let url = map.appendingPathComponent("oud.store")
         do {
-            let oud = try ModelContainer(for: Uitslag.self, configurations: ModelConfiguration(url: url))
+            let oud = try ModelContainer(for: Uitslag.self, configurations: ModelConfiguration(url: url, cloudKitDatabase: .none))
             var s = Spel(Instellingen(spelers: ["Jan", "Piet"], legsPerSet: 1, sets: 1))
             leg(&s, voor: 0)
             let u = try XCTUnwrap(Uitslag.van(s))
@@ -193,7 +193,7 @@ final class ToernooiModelTests: XCTestCase {
             try oud.mainContext.save()
         }
         let nieuw = try ModelContainer(for: Uitslag.self, ToernooiUitslag.self,
-                                       configurations: ModelConfiguration(url: url))
+                                       configurations: ModelConfiguration(url: url, cloudKitDatabase: .none))
         let rijen = try nieuw.mainContext.fetch(FetchDescriptor<Uitslag>())
         XCTAssertEqual(rijen.count, 1)
         XCTAssertEqual(rijen.first?.namen, ["Jan", "Piet"])
