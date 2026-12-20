@@ -56,9 +56,14 @@ struct GegevensScherm: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             if let statusTekst {
-                Text(statusTekst)
-                    .font(.subheadline.weight(.medium))
-                    .accessibilityIdentifier("icloudStatus")
+                Label {
+                    Text(statusTekst)
+                } icon: {
+                    Image(systemName: sync.status.icoon)
+                        .foregroundStyle(sync.status.goed ? Color.accentColor : Color.secondary)
+                }
+                .font(.subheadline.weight(.medium))
+                .accessibilityIdentifier("icloudStatus")
             }
         }
         .kaartStijl()

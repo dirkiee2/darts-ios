@@ -18,4 +18,20 @@ enum ICloudStatus: Equatable {
         case .bezig: return "Bezig met bijwerken…"
         }
     }
+
+    /// Klein icoon voor de statusregel (SF Symbol).
+    var icoon: String {
+        switch self {
+        case .uit: return "icloud.slash"
+        case .nietIngelogd, .nietBereikbaar: return "exclamationmark.icloud"
+        case .bijgewerkt: return "checkmark.icloud"
+        case .bezig: return "arrow.triangle.2.circlepath.icloud"
+        }
+    }
+
+    /// Of het goed staat (groen icoon); anders een rustig grijs icoon.
+    var goed: Bool {
+        if case .bijgewerkt = self { return true }
+        return false
+    }
 }
