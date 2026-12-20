@@ -12,7 +12,7 @@ import UIKit
 @MainActor
 @Observable
 final class ICloudSync {
-    static let containerNaam = "iCloud.nl.dirkdarts.app"
+    nonisolated static let containerNaam = "iCloud.nl.dirkdarts.app"
     static let sleutelAan = "darts.icloud"
 
     /// Wat het scherm laat zien.
