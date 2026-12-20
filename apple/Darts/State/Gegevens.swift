@@ -180,10 +180,11 @@ enum Gegevens {
         let toernooien = (try? context.fetch(FetchDescriptor<ToernooiUitslag>())) ?? []
         let oefeningen = (try? context.fetch(FetchDescriptor<OefenUitslag>())) ?? []
         return Backup(versie: Backup.huidigeVersie, gemaakt: .now, toestel: toestel(opslag),
-                      uitslagen: uitslagen.map { UitslagGegevens($0) },
-                      toernooien: toernooien.map { ToernooiGegevens($0) },
-                      oefeningen: oefeningen.map { OefenGegevens($0) },
-                      verwijderd: Verwijderd.lijst(opslag), teruggezet: Verwijderd.teruggezet(opslag))
+                      uitslagen: uitslagen.map { UitslagGegevens($0) }.sorted { $0.sleutel < $1.sleutel },
+                      toernooien: toernooien.map { ToernooiGegevens($0) }.sorted { $0.sleutel < $1.sleutel },
+                      oefeningen: oefeningen.map { OefenGegevens($0) }.sorted { $0.sleutel < $1.sleutel },
+                      verwijderd: Verwijderd.lijst(opslag).sorted { $0.sleutel < $1.sleutel },
+                      teruggezet: Verwijderd.teruggezet(opslag).sorted { $0.sleutel < $1.sleutel })
     }
 
     /// Past een samenvoeging toe. Eén keer bewaren aan het eind; bij een fout niets veranderd.

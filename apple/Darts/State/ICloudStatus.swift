@@ -12,7 +12,7 @@ enum ICloudStatus: Equatable {
     var tekst: String? {
         switch self {
         case .uit: return nil
-        case .nietIngelogd: return "Log in bij iCloud in Instellingen om dit te gebruiken"
+        case .nietIngelogd: return "Log in bij iCloud en zet iCloud Drive aan in Instellingen om dit te gebruiken"
         case .nietBereikbaar: return "iCloud is nu niet bereikbaar"
         case .bijgewerkt(let d): return "Bijgewerkt om \(Opmaak.tijd(d))"
         case .bezig: return "Bezig met bijwerken…"

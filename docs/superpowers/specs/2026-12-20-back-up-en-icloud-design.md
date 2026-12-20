@@ -47,7 +47,7 @@ Overwogen:
 - Beginscherm, onderaan: rij "Back-up en iCloud" (`gegevensKnop`) naar het scherm **Back-up en iCloud**:
   - schakelaar "Bewaar in iCloud" (`icloudSchakelaar`, standaard aan) met de regel eronder:
     "Je uitslagen staan op al je apparaten met hetzelfde Apple ID." en de status
-    ("Bijgewerkt om 14:03", "Log in bij iCloud in Instellingen om dit te gebruiken", of "iCloud is nu niet bereikbaar");
+    ("Bijgewerkt om 14:03", "Log in bij iCloud en zet iCloud Drive aan in Instellingen om dit te gebruiken", of "iCloud is nu niet bereikbaar");
   - knop "Maak een back-upbestand" (`exportKnop`, deelblad met het bestand "Darts back-up 20-12-2026.json");
   - knop "Zet een back-up terug" (`importKnop`, bestandskiezer) met daarna de melding
     "23 potjes, 1 toernooi en 4 oefeningen toegevoegd; 12 stonden er al." of "Dit bestand is geen back-up van Darts.";

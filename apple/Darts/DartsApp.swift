@@ -96,9 +96,12 @@ struct DartsApp: App {
             bordenProef = nil
             let opslagContainer = Opslag.openMetTerugval()
             container = opslagContainer
-            let icloud = ICloudSync(opslag: Verwijderd.standaard, actief: true)
+            // Viel het openen terug op alleen geheugen, dan blijft iCloud uit: anders overschrijft een bijna lege
+            // opslag het enige exemplaar buiten de telefoon.
+            let echt = opslagContainer.configurations.first?.isStoredInMemoryOnly != true
+            let icloud = ICloudSync(opslag: Verwijderd.standaard, actief: echt)
             _icloud = State(initialValue: icloud)
-            icloud.start(context: opslagContainer.mainContext)
+            if echt { icloud.start(context: opslagContainer.mainContext) }
         }
     }
 

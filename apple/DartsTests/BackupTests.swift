@@ -258,6 +258,25 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(andersom, Samenvoeging(alAanwezig: 1))
     }
 
+    func testOpnieuwVerwijderenNaTerugzettenWint() {
+        let x = uitslag(1_700_000_000_000)
+        let t1 = Date(timeIntervalSince1970: 1_700_000_200)
+        let t2 = Date(timeIntervalSince1970: 1_700_000_300)
+        var a = backup(uitslagen: [x])
+        a.teruggezet = [Verwijdering(sleutel: x.sleutel, datum: t1)]
+        var b = backup()
+        b.verwijderd = [Verwijdering(sleutel: x.sleutel, datum: t2)]
+        let s = Samenvoegen.sync(hier: a, daar: b)
+        XCTAssertEqual(s.weg, [x.sleutel])
+        XCTAssertEqual(s.nieuweVerwijderingen, [Verwijdering(sleutel: x.sleutel, datum: t2)])
+        // De verwijdering staat daarna in de eigen back-up en reist verder.
+        let na = pas(s, toe: a)
+        XCTAssertTrue(na.uitslagen.isEmpty)
+        var volgende = na
+        volgende.verwijderd += s.nieuweVerwijderingen
+        XCTAssertTrue(volgende.verwijderd.contains(Verwijdering(sleutel: x.sleutel, datum: t2)))
+    }
+
     func testOudBestandZonderTeruggezetLeest() {
         let b = backup(uitslagen: [uitslag(1_700_000_000_000)])
         var tekst = String(decoding: try! BackupCodec.codeer(b), as: UTF8.self)

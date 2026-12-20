@@ -51,7 +51,8 @@ struct GegevensScherm: View {
             Toggle("Bewaar in iCloud", isOn: Binding(get: { sync.aan }, set: { sync.zetAan($0) }))
                 .font(.headline)
                 .accessibilityIdentifier("icloudSchakelaar")
-            Text("Je uitslagen staan op al je apparaten met hetzelfde Apple ID.")
+            Text(sync.aan ? "Je uitslagen staan op al je apparaten met hetzelfde Apple ID."
+                          : "Je uitslagen blijven alleen op deze iPhone.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             if let statusTekst {

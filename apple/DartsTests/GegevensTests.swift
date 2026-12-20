@@ -197,4 +197,15 @@ final class GegevensTests: XCTestCase {
         XCTAssertEqual(Gegevens.toestel(opslag, apparaat: "A"), eerst)
         XCTAssertEqual(Gegevens.toestel(opslag, apparaat: "A"), eerst)
     }
+
+    func testTweeKeerBackupCodeertGelijkZonderTijd() throws {
+        _ = try vul()
+        context.insert(Proef.uitslagen()[2])
+        try context.save()
+        var a = Gegevens.backup(context: context, opslag: opslag)
+        var b = Gegevens.backup(context: context, opslag: opslag)
+        a.gemaakt = Date(timeIntervalSince1970: 0)
+        b.gemaakt = Date(timeIntervalSince1970: 0)
+        XCTAssertEqual(try BackupCodec.codeer(a), try BackupCodec.codeer(b))
+    }
 }

@@ -189,6 +189,7 @@ final class ICloudSync {
             return
         }
 
+        var toepassenMislukt = false
         if lezen {
             let gelezen = await Task.detached { ICloudBestanden.leesAnderen(in: url, behalve: eigenNaam) }.value
             guard aan else { return }
@@ -198,7 +199,11 @@ final class ICloudSync {
                 let s = Samenvoegen.sync(hier: hier, daar: daar)
                 guard Self.heeftWerk(s) else { continue }
                 // Mislukt het toepassen, dan is er niets veranderd; dan gaat het met het volgende bestand verder.
-                try? Gegevens.pasToe(s, context: context, opslag: opslag)
+                do {
+                    try Gegevens.pasToe(s, context: context, opslag: opslag)
+                } catch {
+                    toepassenMislukt = true
+                }
             }
             // Nog niet binnen: over 10 seconden nog één keer kijken (niet nog een keer na een vervolgronde).
             if gelezen.downloadAangevraagd, !vervolg { plantVervolg() }
@@ -223,7 +228,7 @@ final class ICloudSync {
         }.value
         guard aan else { return }
         laatsteInhoud = uitkomst.inhoud
-        status = uitkomst.gelukt ? .bijgewerkt(.now) : .nietBereikbaar
+        status = uitkomst.gelukt && !toepassenMislukt ? .bijgewerkt(.now) : .nietBereikbaar
     }
 
     private func plantVervolg() {

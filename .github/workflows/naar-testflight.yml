@@ -114,7 +114,7 @@ jobs:
           codesign --force --sign - --entitlements apple/Darts/Darts.entitlements "$APP"
 
           # Eerst alleen exporteren en kijken of iCloud erin zit.
-          xcodebuild -exportArchive \
+          if ! xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/Darts.xcarchive" \
             -exportOptionsPlist "$CONTROLE_PLIST" \
             -exportPath "$RUNNER_TEMP/export" \
@@ -122,12 +122,15 @@ jobs:
             -authenticationKeyPath "$KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            2>&1 | tail -n 80
+            2>&1 | tail -n 80; then
+            echo "::error::Exporteren met iCloud lukte niet: zet iCloud aan bij App ID nl.dirkdarts.app en koppel container iCloud.nl.dirkdarts.app"
+            exit 1
+          fi
 
           rm -rf "$RUNNER_TEMP/ipa-controle"
           mkdir -p "$RUNNER_TEMP/ipa-controle"
           unzip -q "$RUNNER_TEMP"/export/*.ipa -d "$RUNNER_TEMP/ipa-controle"
-          RECHTEN="$(codesign -d --entitlements :- "$RUNNER_TEMP/ipa-controle/Payload/Darts.app" 2>&1 || true)"
+          RECHTEN="$(codesign -d --entitlements - --xml "$RUNNER_TEMP/ipa-controle/Payload/Darts.app" 2>&1 || true)"
           echo "Rechten (entitlements) van de app:"
           echo "$RECHTEN"
           if ! grep -q "iCloud.nl.dirkdarts.app" <<<"$RECHTEN"; then
@@ -141,7 +144,7 @@ jobs:
             exit 0
           fi
 
-          xcodebuild -exportArchive \
+          if ! xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/Darts.xcarchive" \
             -exportOptionsPlist "$EXPORT_PLIST" \
             -exportPath "$RUNNER_TEMP/upload" \
@@ -149,7 +152,10 @@ jobs:
             -authenticationKeyPath "$KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            2>&1 | tail -n 80
+            2>&1 | tail -n 80; then
+            echo "::error::Uploaden naar TestFlight lukte niet"
+            exit 1
+          fi
 
           echo "Klaar. Over 5 tot 15 minuten staat build ${{ github.run_number }} in TestFlight." >> "$GITHUB_STEP_SUMMARY"
 

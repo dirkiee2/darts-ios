@@ -93,6 +93,7 @@ struct VerwijderUitslag: ViewModifier {
                 Button("Annuleer", role: .cancel) {}
                 Button("Verwijderen", role: .destructive) {
                     keuze = nil
+                    guard item.bestaatNog else { naVerwijderen(); return }
                     do {
                         try item.verwijder(in: context)
                         naVerwijderen()
@@ -157,6 +158,16 @@ struct UitslagItemRij: View {
     }
 }
 
+extension UitslagItem {
+    /// Nog bewaard? Bijwerken via iCloud kan een uitslag weghalen terwijl hij open staat.
+    var bestaatNog: Bool {
+        switch self {
+        case .potje(let u): return u.modelContext != nil
+        case .toernooi(let t): return t.modelContext != nil
+        }
+    }
+}
+
 /// Waar een regel uit de lijst naartoe leidt.
 struct UitslagBestemming: View {
     @Environment(\.dismiss) private var sluit
@@ -173,13 +184,22 @@ struct UitslagBestemming: View {
             }
         }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Uitslag verwijderen", systemImage: "trash") { teVerwijderen = item }
-                    .tint(.red)
-                    .accessibilityIdentifier("verwijderUitslag")
+            if item.bestaatNog {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Uitslag verwijderen", systemImage: "trash") { teVerwijderen = item }
+                        .tint(.red)
+                        .accessibilityIdentifier("verwijderUitslag")
+                }
             }
         }
         .modifier(VerwijderUitslag(keuze: $teVerwijderen, naVerwijderen: { sluit() }))
+        // Bijwerken via iCloud kan deze uitslag weghalen terwijl hij open staat: dan terug naar de lijst.
+        .task(id: item.bestaatNog) {
+            if !item.bestaatNog {
+                teVerwijderen = nil
+                sluit()
+            }
+        }
     }
 }
 
