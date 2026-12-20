@@ -72,6 +72,19 @@ enum Opmaak {
         return d.formatted(stijl)
     }
 
+    /// "14:03" (24 uur).
+    static func tijd(_ d: Date) -> String {
+        d.formatted(Date.FormatStyle(locale: nl).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+    }
+
+    /// "20-12-2026", voor de naam van het back-upbestand.
+    static func bestandsdatum(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.locale = nl
+        f.dateFormat = "dd-MM-yyyy"
+        return f.string(from: d)
+    }
+
     /// "30 nov 2026".
     static func datum(_ d: Date) -> String {
         d.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: nl))

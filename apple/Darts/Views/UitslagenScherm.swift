@@ -55,9 +55,11 @@ extension UitslagItem {
     }
 
     @MainActor
-    func verwijder(in context: ModelContext) throws {
+    func verwijder(in context: ModelContext, opslag: UserDefaults = Verwijderd.standaard) throws {
         // Bewaar eventuele andere wijzigingen vóór de verwijdering, ook in de proefopslag.
         if context.hasChanges { try context.save() }
+        // De sleutels vóór het verwijderen bepalen; vastleggen pas als het verwijderen gelukt is (voor de back-up).
+        let sleutels = try verwijderSleutels(in: context)
         do {
             switch self {
             case .potje(let u):
@@ -72,6 +74,7 @@ extension UitslagItem {
             context.rollback()
             throw error
         }
+        Verwijderd.leg(sleutels, in: opslag)
     }
 }
 

@@ -29,6 +29,7 @@ struct StartScherm: View {
     @State private var toonUitslagen = false
     @State private var teVerwijderen: UitslagItem?
     @State private var toonStatistieken = false
+    @State private var toonGegevens = false
     @State private var toonToernooi = false
     @State private var toonNieuwToernooi = false
     @State private var toernooiNaVenster = false
@@ -105,6 +106,7 @@ struct StartScherm: View {
 
                     laatsteUitslagen
                         .modifier(VerwijderUitslag(keuze: $teVerwijderen))
+                    gegevensRij
                 }
                 .padding()
             }
@@ -118,6 +120,7 @@ struct StartScherm: View {
             .navigationDestination(for: UitslagItem.self) { UitslagBestemming(item: $0) }
             .navigationDestination(isPresented: $toonUitslagen) { UitslagenScherm() }
             .navigationDestination(isPresented: $toonProefUitslag) { ProefUitslag(cricket: proefUitslagCricket) }
+            .navigationDestination(isPresented: $toonGegevens) { GegevensScherm() }
             .navigationDestination(isPresented: $toonStatistieken) { StatistiekenScherm(naam: statistiekNaam) }
             .navigationDestination(isPresented: $toonOefenen) {
                 OefenenScherm(voorkeuren: voorkeuren, proefRoute: proefOefening)
@@ -226,6 +229,30 @@ struct StartScherm: View {
             try? await Task.sleep(for: .milliseconds(450))
             toonMeedoen = true
         }
+    }
+
+    /// Onderaan: naar het scherm Back-up en iCloud.
+    private var gegevensRij: some View {
+        Button { toonGegevens = true } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "icloud")
+                    .font(.title3)
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 28)
+                    .accessibilityHidden(true)
+                Text("Back-up en iCloud").font(.headline)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(.primary)
+            .padding(16)
+            .background(Color.kaart, in: RoundedRectangle(cornerRadius: KaartHoek.buiten, style: .continuous))
+        }
+        .buttonStyle(DrukStijl())
+        .accessibilityIdentifier("gegevensKnop")
     }
 
     private var meedoenKnop: some View {
@@ -386,7 +413,7 @@ struct StartScherm: View {
         }
     }
 
-    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|cricket|killer|killer-nieuw|nieuw|nieuw-bot|nieuw-vier|nieuw-cricket|nieuw-cricket-bot|uitslag|uitslag-cricket|uitslagen|statistieken|statistieken-cricket|toernooi|toernooinieuw|toernooieinde|meedoen|meedoen-leeg|oefenen|oefen-bobs27|oefen-shanghai|oefen-halveit`.
+    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|cricket|killer|killer-nieuw|nieuw|nieuw-bot|nieuw-vier|nieuw-cricket|nieuw-cricket-bot|uitslag|uitslag-cricket|uitslagen|statistieken|statistieken-cricket|gegevens|toernooi|toernooinieuw|toernooieinde|meedoen|meedoen-leeg|oefenen|oefen-bobs27|oefen-shanghai|oefen-halveit`.
     private func opstartScherm() {
         switch UserDefaults.standard.string(forKey: "dartsScherm") {
         case "spel": toonSpel = model.spel != nil
@@ -401,6 +428,7 @@ struct StartScherm: View {
         case "nieuw", "nieuw-bot", "nieuw-vier", "nieuw-cricket-bot": toonNieuw = true
         case "uitslagen": toonUitslagen = true
         case "statistieken": toonStatistieken = true
+        case "gegevens": toonGegevens = true
         case "toernooi": toonToernooi = toernooi != nil
         case "meedoen", "meedoen-leeg": toonMeedoen = true
         case "toernooinieuw": toonNieuwToernooi = true

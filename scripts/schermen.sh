@@ -95,6 +95,8 @@ shot 7g2-borden-leider-donker dark -dartsProef borden -dartsScherm toernooi
 shot 7h-borden-deelnemer-kwijt light -dartsProef borden-deelnemer -dartsScherm toernooi
 shot 7i-meedoen light -dartsProef leeg -dartsScherm meedoen
 shot 7i2-meedoen-leeg light -dartsProef leeg -dartsScherm meedoen-leeg
+shot 8g-gegevens light -dartsProef leeg -dartsScherm gegevens
+shot 8g2-gegevens-donker dark -dartsProef leeg -dartsScherm gegevens
 shot 1d-start-groot light -dartsProef twee -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
 shot 8-oefenen light -dartsProef twee -dartsScherm oefenen
 shot 8b-bobs27 light -dartsProef twee -dartsScherm oefen-bobs27

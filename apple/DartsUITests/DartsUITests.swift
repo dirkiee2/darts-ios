@@ -67,6 +67,16 @@ final class DartsUITests: UITestBasis {
     }
 
     @MainActor
+    func testGegevensScherm() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "leeg", "-dartsScherm", "gegevens"]
+        app.launch()
+        XCTAssertTrue(app.switches["icloudSchakelaar"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["exportKnop"].exists)
+        XCTAssertTrue(app.buttons["importKnop"].exists)
+    }
+
+    @MainActor
     func testDeelUitslagOpEindscherm() {
         let app = XCUIApplication()
         app.launchArguments = ["-dartsProef", "einde", "-dartsScherm", "spel"]
