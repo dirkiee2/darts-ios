@@ -125,4 +125,99 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(s.nieuweUitslagen, [a])
         XCTAssertTrue(s.weg.isEmpty)
     }
+
+    func testCodecWeigertGekkeDatum() {
+        let b = backup(uitslagen: [uitslag(1000)])
+        var tekst = String(decoding: try! BackupCodec.codeer(b), as: UTF8.self)
+        tekst = tekst.replacingOccurrences(of: "\"datum\":1", with: "\"datum\":1e300")
+        XCTAssertThrowsError(try BackupCodec.decodeer(Data(tekst.utf8))) { XCTAssertEqual($0 as? BackupFout, .onleesbaar) }
+        var gek = uitslag(1000)
+        gek.datum = Date(timeIntervalSince1970: -1e300)
+        XCTAssertNotNil(gek.sleutel)
+        XCTAssertThrowsError(try BackupCodec.decodeer(try! BackupCodec.codeer(backup(uitslagen: [gek])))) {
+            XCTAssertEqual($0 as? BackupFout, .onleesbaar)
+        }
+    }
+
+    func testToernooiVerwijderingBlokkeertEnVerwijdertPotjes() {
+        let potje = uitslag(5000, toernooi: toernooiID, wedstrijd: 1)
+        let weg = Verwijdering(sleutel: toernooi(5000).sleutel, datum: Date(timeIntervalSince1970: 6))
+        let s = Samenvoegen.sync(hier: backup(uitslagen: [potje], toernooien: [toernooi(5000)]),
+                                 daar: backup(verwijderd: [weg]))
+        XCTAssertEqual(s.weg, [potje.sleutel, toernooi(5000).sleutel])
+        let b = Samenvoegen.sync(hier: backup(verwijderd: [weg]),
+                                 daar: backup(uitslagen: [potje], toernooien: [toernooi(5000)]))
+        XCTAssertTrue(b.nieuweUitslagen.isEmpty)
+        XCTAssertTrue(b.nieuweToernooien.isEmpty)
+        let z = Samenvoegen.terugzetten(hier: backup(verwijderd: [weg]), bestand: backup(uitslagen: [potje]))
+        XCTAssertEqual(z.nieuweUitslagen, [potje])
+    }
+
+    func testGelijkeMillisecondenGeenVervanging() {
+        var a = uitslag(0, toernooi: toernooiID, wedstrijd: 1)
+        a.datum = Date(timeIntervalSinceReferenceDate: 700_000_000.123456789)
+        let b = backup(uitslagen: [a])
+        let terug = try! BackupCodec.decodeer(try! BackupCodec.codeer(b))
+        let s = Samenvoegen.sync(hier: b, daar: terug)
+        XCTAssertTrue(s.vervangUitslagen.isEmpty)
+        XCTAssertEqual(s.alAanwezig, 1)
+    }
+
+    func testNieuweVerwijderingenReizenDoor() {
+        let nieuw = Verwijdering(sleutel: "p|x01|1|Jan", datum: Date(timeIntervalSince1970: 50))
+        let oud = Verwijdering(sleutel: "p|x01|1|Jan", datum: Date(timeIntervalSince1970: 10))
+        let s = Samenvoegen.sync(hier: backup(verwijderd: [oud]), daar: backup(verwijderd: [nieuw]))
+        XCTAssertEqual(s.nieuweVerwijderingen, [nieuw])
+        let gelijk = Samenvoegen.sync(hier: backup(verwijderd: [nieuw]), daar: backup(verwijderd: [oud]))
+        XCTAssertTrue(gelijk.nieuweVerwijderingen.isEmpty)
+        let z = Samenvoegen.terugzetten(hier: backup(), bestand: backup(verwijderd: [nieuw]))
+        XCTAssertTrue(z.nieuweVerwijderingen.isEmpty)
+    }
+
+    func testTerugzettenVergeetSleutels() {
+        let a = uitslag(1000), t = toernooi(2000), o = oefening(3000)
+        let s = Samenvoegen.terugzetten(hier: backup(), bestand: backup(uitslagen: [a], toernooien: [t], oefeningen: [o]))
+        XCTAssertEqual(s.vergeten, [a.sleutel, t.sleutel, o.sleutel])
+        let sync = Samenvoegen.sync(hier: backup(), daar: backup(uitslagen: [a]))
+        XCTAssertTrue(sync.vergeten.isEmpty)
+    }
+
+    func testVervangEnWegOverlappenNooit() {
+        let oud = uitslag(1000, toernooi: toernooiID, wedstrijd: 1)
+        let nieuw = uitslag(9000, toernooi: toernooiID, wedstrijd: 1)
+        let weg = Verwijdering(sleutel: oud.sleutel, datum: Date(timeIntervalSince1970: 5))
+        let s = Samenvoegen.sync(hier: backup(uitslagen: [oud]), daar: backup(uitslagen: [nieuw], verwijderd: [weg]))
+        XCTAssertEqual(s.vervangUitslagen, [nieuw])
+        XCTAssertTrue(s.weg.isEmpty)
+    }
+
+    func testSyncToernooienEnOefeningen() {
+        let hier = backup(toernooien: [toernooi(1000)], oefeningen: [oefening(1000)])
+        let daar = backup(toernooien: [toernooi(1000)], oefeningen: [oefening(1000), oefening(2000)])
+        let s = Samenvoegen.sync(hier: hier, daar: daar)
+        XCTAssertTrue(s.nieuweToernooien.isEmpty)
+        XCTAssertEqual(s.nieuweOefeningen, [oefening(2000)])
+        XCTAssertEqual(s.alAanwezig, 2)
+        let nieuw = Samenvoegen.sync(hier: backup(), daar: daar)
+        XCTAssertEqual(nieuw.nieuweToernooien.count, 1)
+        XCTAssertEqual(nieuw.nieuweOefeningen.count, 2)
+    }
+
+    func testDubbeleSleutelsInBestandTellenEenmaal() {
+        let a = uitslag(1000)
+        let s = Samenvoegen.sync(hier: backup(), daar: backup(uitslagen: [a, a], oefeningen: [oefening(5), oefening(5)]))
+        XCTAssertEqual(s.nieuweUitslagen.count, 1)
+        XCTAssertEqual(s.nieuweOefeningen.count, 1)
+        let nieuwer = uitslag(9000, toernooi: toernooiID, wedstrijd: 1)
+        let oud = uitslag(1000, toernooi: toernooiID, wedstrijd: 1)
+        let t = Samenvoegen.sync(hier: backup(), daar: backup(uitslagen: [oud, nieuwer]))
+        XCTAssertEqual(t.nieuweUitslagen, [nieuwer])
+    }
+
+    func testVerwijderingMetGelijkeDatumBlokkeert() {
+        let a = uitslag(5000)
+        let weg = Verwijdering(sleutel: a.sleutel, datum: a.datum)
+        let s = Samenvoegen.sync(hier: backup(verwijderd: [weg]), daar: backup(uitslagen: [a]))
+        XCTAssertTrue(s.nieuweUitslagen.isEmpty)
+    }
 }

@@ -4,6 +4,15 @@ import Foundation
 // Platte gegevens (geen SwiftData) plus de samenvoegregels; alleen Foundation, dus op Linux te testen.
 // Datums staan in het bestand als seconden sinds 1970 (Double): milliseconden komen exact terug.
 
+/// Milliseconden sinds 1970 als gewoon getal; kan niet crashen, ook niet bij een rare datum.
+func backupMs(_ datum: Date) -> Int {
+    let v = (datum.timeIntervalSince1970 * 1000).rounded(.towardZero)
+    guard v.isFinite else { return 0 }
+    return Int(max(-1e15, min(1e15, v)))
+}
+
+// Let op: een nieuw veld in deze structs moet bij het lezen met `decodeIfPresent` en een
+// standaardwaarde, zodat oude bestanden leesbaar blijven.
 struct UitslagGegevens: Codable, Equatable, Sendable {
     var datum: Date
     var namen: [String]
@@ -36,7 +45,7 @@ struct UitslagGegevens: Codable, Equatable, Sendable {
         if let id = toernooiID, let wedstrijd = toernooiWedstrijd {
             return "t|\(id.uuidString)|\(wedstrijd)"
         }
-        let ms = Int(datum.timeIntervalSince1970 * 1000)
+        let ms = backupMs(datum)
         return "p|\(soort)|\(ms)|\(namen.joined(separator: "\u{1F}"))"
     }
 }
@@ -63,7 +72,7 @@ struct OefenGegevens: Codable, Equatable, Sendable {
     var bereik: String?
 
     var sleutel: String {
-        let ms = Int(datum.timeIntervalSince1970 * 1000)
+        let ms = backupMs(datum)
         return "o|\(soort)|\(ms)|\(naam)|\(bereik ?? "")"
     }
 }
@@ -84,6 +93,17 @@ struct Backup: Codable, Equatable, Sendable {
     var toernooien: [ToernooiGegevens]
     var oefeningen: [OefenGegevens]
     var verwijderd: [Verwijdering]
+}
+
+extension Backup {
+    /// Alle datums tussen 2000 en 2200; alles daarbuiten is een kapot of verzonnen bestand.
+    var datumsGeldig: Bool {
+        let van = 946_684_800.0, tot = 7_258_118_400.0
+        var datums = [gemaakt]
+        datums += uitslagen.map(\.datum) + toernooien.map(\.datum)
+        datums += oefeningen.map(\.datum) + verwijderd.map(\.datum)
+        return datums.allSatisfy { $0.timeIntervalSince1970 >= van && $0.timeIntervalSince1970 < tot }
+    }
 }
 
 enum BackupFout: Error, Equatable {
@@ -108,6 +128,7 @@ enum BackupCodec {
         guard let kop = try? decoder.decode(Kop.self, from: d) else { throw BackupFout.onleesbaar }
         guard kop.versie == Backup.huidigeVersie else { throw BackupFout.andereVersie }
         guard let b = try? decoder.decode(Backup.self, from: d) else { throw BackupFout.onleesbaar }
+        guard b.datumsGeldig else { throw BackupFout.onleesbaar }
         return b
     }
 }
@@ -120,6 +141,10 @@ struct Samenvoeging: Equatable, Sendable {
     var nieuweToernooien: [ToernooiGegevens] = []
     var nieuweOefeningen: [OefenGegevens] = []
     var alAanwezig = 0
+    /// Verwijderingen van het andere toestel die wij nog niet (of met een oudere datum) hebben; ze reizen door.
+    var nieuweVerwijderingen: [Verwijdering] = []
+    /// Bij terugzetten: sleutels van alles wat erbij komt of vervangen wordt; de app vergeet daar de eigen verwijderingen van.
+    var vergeten: Set<String> = []
 }
 
 enum Samenvoegen {
@@ -133,66 +158,110 @@ enum Samenvoegen {
         voeg(hier: hier, daar: bestand, metVerwijderingen: false)
     }
 
+    /// Per sleutel alleen het item met de laatste datum (milliseconden); volgorde van eerste voorkomen.
+    private static func laatste<T>(_ lijst: [T], _ sleutel: (T) -> String, _ datum: (T) -> Date) -> [T] {
+        var volgorde: [String] = []
+        var beste: [String: T] = [:]
+        for x in lijst {
+            let k = sleutel(x)
+            if let oud = beste[k] {
+                if backupMs(datum(x)) > backupMs(datum(oud)) { beste[k] = x }
+            } else {
+                volgorde.append(k)
+                beste[k] = x
+            }
+        }
+        return volgorde.compactMap { beste[$0] }
+    }
+
+    private static func verwijderingen(_ lijst: [Verwijdering]) -> [String: Verwijdering] {
+        var uit: [String: Verwijdering] = [:]
+        for v in lijst {
+            if let oud = uit[v.sleutel], backupMs(oud.datum) >= backupMs(v.datum) { continue }
+            uit[v.sleutel] = v
+        }
+        return uit
+    }
+
+    /// Laatste verwijdering (ms) die voor deze sleutel geldt; een `T|id` geldt ook voor al zijn `t|id|…`-potjes.
+    private static func grens(_ sleutel: String, _ weg: [String: Verwijdering]) -> Int? {
+        var m = weg[sleutel].map { backupMs($0.datum) }
+        let delen = sleutel.split(separator: "|", omittingEmptySubsequences: false)
+        if delen.count == 3, delen[0] == "t", let t = weg["T|" + delen[1]] {
+            m = max(m ?? Int.min, backupMs(t.datum))
+        }
+        return m
+    }
+
     private static func voeg(hier: Backup, daar: Backup, metVerwijderingen: Bool) -> Samenvoeging {
         var uit = Samenvoeging()
-        var weg: [String: Date] = [:]
-        if metVerwijderingen {
-            for v in hier.verwijderd + daar.verwijderd { weg[v.sleutel] = max(weg[v.sleutel] ?? v.datum, v.datum) }
-        }
-        func verwijderd(_ sleutel: String, _ datum: Date) -> Bool {
-            guard let w = weg[sleutel] else { return false }
-            return w >= datum
+        let hierWeg = metVerwijderingen ? verwijderingen(hier.verwijderd) : [:]
+        let daarWeg = metVerwijderingen ? verwijderingen(daar.verwijderd) : [:]
+        let alleWeg = metVerwijderingen ? verwijderingen(hier.verwijderd + daar.verwijderd) : [:]
+        func geblokkeerd(_ sleutel: String, _ datum: Date) -> Bool {
+            guard let g = grens(sleutel, alleWeg) else { return false }
+            return g >= backupMs(datum)
         }
 
-        var uitslagenHier: [String: Date] = [:]
-        for u in hier.uitslagen { uitslagenHier[u.sleutel] = u.datum }
-        var gezien = Set<String>()
-        for u in daar.uitslagen where gezien.insert(u.sleutel).inserted {
+        let hierU = laatste(hier.uitslagen, { $0.sleutel }, { $0.datum })
+        let daarU = laatste(daar.uitslagen, { $0.sleutel }, { $0.datum })
+        let hierT = laatste(hier.toernooien, { $0.sleutel }, { $0.datum })
+        let daarT = laatste(daar.toernooien, { $0.sleutel }, { $0.datum })
+        let hierO = laatste(hier.oefeningen, { $0.sleutel }, { $0.datum })
+        let daarO = laatste(daar.oefeningen, { $0.sleutel }, { $0.datum })
+
+        var uitslagenHier: [String: Int] = [:]
+        for u in hierU { uitslagenHier[u.sleutel] = backupMs(u.datum) }
+        for u in daarU {
             if let bestaand = uitslagenHier[u.sleutel] {
                 let toernooipotje = u.toernooiID != nil && u.toernooiWedstrijd != nil
-                if toernooipotje && u.datum > bestaand && !verwijderd(u.sleutel, u.datum) {
+                if toernooipotje && backupMs(u.datum) > bestaand && !geblokkeerd(u.sleutel, u.datum) {
                     uit.vervangUitslagen.append(u)
                 } else {
                     uit.alAanwezig += 1
                 }
-            } else if !verwijderd(u.sleutel, u.datum) {
+            } else if !geblokkeerd(u.sleutel, u.datum) {
                 uit.nieuweUitslagen.append(u)
             }
         }
 
-        let toernooienHier = Set(hier.toernooien.map(\.sleutel))
-        for t in daar.toernooien where gezien.insert(t.sleutel).inserted {
+        let toernooienHier = Set(hierT.map(\.sleutel))
+        for t in daarT {
             if toernooienHier.contains(t.sleutel) {
                 uit.alAanwezig += 1
-            } else if !verwijderd(t.sleutel, t.datum) {
+            } else if !geblokkeerd(t.sleutel, t.datum) {
                 uit.nieuweToernooien.append(t)
             }
         }
 
-        let oefeningenHier = Set(hier.oefeningen.map(\.sleutel))
-        for o in daar.oefeningen where gezien.insert(o.sleutel).inserted {
+        let oefeningenHier = Set(hierO.map(\.sleutel))
+        for o in daarO {
             if oefeningenHier.contains(o.sleutel) {
                 uit.alAanwezig += 1
-            } else if !verwijderd(o.sleutel, o.datum) {
+            } else if !geblokkeerd(o.sleutel, o.datum) {
                 uit.nieuweOefeningen.append(o)
             }
         }
 
-        if metVerwijderingen { uit.weg = teVerwijderen(hier: hier, daar: daar) }
-        return uit
-    }
-
-    /// Items hier die niet nieuwer zijn dan een verwijdering uit het andere bestand.
-    private static func teVerwijderen(hier: Backup, daar: Backup) -> Set<String> {
-        var laatste: [String: Date] = [:]
-        for v in daar.verwijderd { laatste[v.sleutel] = max(laatste[v.sleutel] ?? v.datum, v.datum) }
-        var uit = Set<String>()
-        func kijk(_ sleutel: String, _ datum: Date) {
-            if let w = laatste[sleutel], datum <= w { uit.insert(sleutel) }
+        if metVerwijderingen {
+            var weg = Set<String>()
+            func kijk(_ sleutel: String, _ datum: Date) {
+                if let g = grens(sleutel, daarWeg), backupMs(datum) <= g { weg.insert(sleutel) }
+            }
+            for u in hierU { kijk(u.sleutel, u.datum) }
+            for t in hierT { kijk(t.sleutel, t.datum) }
+            for o in hierO { kijk(o.sleutel, o.datum) }
+            uit.weg = weg.subtracting(uit.vervangUitslagen.map(\.sleutel))
+            uit.nieuweVerwijderingen = daar.verwijderd.isEmpty ? [] : verwijderingen(daar.verwijderd).values
+                .filter { v in hierWeg[v.sleutel].map { backupMs($0.datum) < backupMs(v.datum) } ?? true }
+                .sorted { $0.sleutel < $1.sleutel }
+        } else {
+            var k = Set(uit.nieuweUitslagen.map(\.sleutel))
+            k.formUnion(uit.vervangUitslagen.map(\.sleutel))
+            k.formUnion(uit.nieuweToernooien.map(\.sleutel))
+            k.formUnion(uit.nieuweOefeningen.map(\.sleutel))
+            uit.vergeten = k
         }
-        for u in hier.uitslagen { kijk(u.sleutel, u.datum) }
-        for t in hier.toernooien { kijk(t.sleutel, t.datum) }
-        for o in hier.oefeningen { kijk(o.sleutel, o.datum) }
         return uit
     }
 }
