@@ -129,11 +129,7 @@ jobs:
             -authenticationKeyPath "$KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            2>&1 | tee "$RUNNER_TEMP/export.log" | tail -n 80; then
-            if grep -q "Authentication failed" "$RUNNER_TEMP/export.log"; then
-              echo "::error::Apple weigert de API-sleutel: controleer in App Store Connect of de sleutel nog actief is en of er een overeenkomst klaarstaat, en kijk de geheimen ASC_KEY_ID, ASC_ISSUER_ID en ASC_KEY_P8 na"
-              exit 1
-            fi
+            2>&1 | tail -n 80; then
             echo "::error::Exporteren met iCloud lukte niet: zet iCloud aan bij App ID nl.dirkdarts.app en koppel container iCloud.nl.dirkdarts.app"
             exit 1
           fi
