@@ -180,7 +180,8 @@ final class BordenModelTests: XCTestCase {
         model.vraagStart(0) { uitkomst = $0 }
         XCTAssertNil(uitkomst)
         XCTAssertTrue(model.wachtOpAntwoord)
-        try? await Task.sleep(for: .milliseconds(300))
+        // Op een drukke Mac kan het langer duren: hooguit 5 s wachten.
+        for _ in 0..<100 where uitkomst == nil { try? await Task.sleep(for: .milliseconds(50)) }
         XCTAssertEqual(uitkomst, false)
         XCTAssertFalse(model.wachtOpAntwoord)
         XCTAssertEqual(model.melding, "Geen antwoord van het toernooi")

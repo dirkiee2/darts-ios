@@ -239,10 +239,15 @@ final class DartsUITests: UITestBasis {
         let tweede = app.textFields["naam1"]
         XCTAssertTrue(tweede.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["start"].isEnabled)
-        // Rechts tikken zet de cursor achter de naam.
-        tweede.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        tweede.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "speler 1")
-        XCTAssertFalse(app.buttons["start"].isEnabled)
+        // Drie keer tikken kiest de hele naam; typen vervangt hem.
+        tweede.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        tweede.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+        tweede.typeText("speler 1")
+        XCTAssertEqual((tweede.value as? String)?.lowercased(), "speler 1")
+        let uit = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == false"),
+                                            object: app.buttons["start"])
+        XCTAssertEqual(XCTWaiter().wait(for: [uit], timeout: 5), .completed)
     }
 
     /// Bij een open potje vraagt "Nieuw potje" eerst of dat potje gestopt mag worden.
