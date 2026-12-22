@@ -127,6 +127,12 @@ jobs:
           APP="build-native/Build/Products/Release-iphonesimulator/Darts.app"
           test -f "$APP/PrivacyInfo.xcprivacy"
           test -f "$APP/Assets.car"
+          FAMILIE="$(plutil -extract UIDeviceFamily json -o - "$APP/Info.plist")"
+          echo "Toestelfamilie: $FAMILIE"
+          if [ "$FAMILIE" != "[1]" ]; then
+            echo "::error::De app is niet alleen voor iPhone gebouwd (UIDeviceFamily $FAMILIE)"
+            exit 1
+          fi
           ICON_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName" "$APP/Info.plist" 2>/dev/null || /usr/libexec/PlistBuddy -c "Print :CFBundleIconName" "$APP/Info.plist")
           echo "Gecompileerd app-icoon: $ICON_NAME"
           test "$ICON_NAME" = "AppIcon"

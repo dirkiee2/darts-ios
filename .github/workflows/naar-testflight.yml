@@ -138,6 +138,14 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             2>&1 | tail -n 80
 
+          # Alleen iPhone: met iPad erbij vraagt Apple iPad-beelden, en na publicatie kan iPad er niet meer af.
+          FAMILIE="$(plutil -extract UIDeviceFamily json -o - "$RUNNER_TEMP/Darts.xcarchive/Products/Applications/Darts.app/Info.plist")"
+          echo "Toestelfamilie: $FAMILIE"
+          if [ "$FAMILIE" != "[1]" ]; then
+            echo "::error::De app is niet alleen voor iPhone gebouwd (UIDeviceFamily $FAMILIE), dus niet geüpload"
+            exit 1
+          fi
+
           # Het archief is niet ondertekend, dus het heeft geen rechten (entitlements). Het ondertekenen bij het
           # exporteren neemt die over uit de bestaande handtekening: zonder dit valt iCloud er stilletjes uit.
           APP="$RUNNER_TEMP/Darts.xcarchive/Products/Applications/Darts.app"

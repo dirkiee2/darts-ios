@@ -9,6 +9,7 @@ Uitbreidingen (301/701, toernooi, oefenen, Cricket, Dartbot): `docs/superpowers/
 ## Spelregels (altijd)
 - Deze repository is **openbaar**: geen geheimen, geen persoonlijke gegevens. Voorbeeldnamen zijn verzonnen (Jan, Piet).
 - Minimaal iOS 26, alleen iPhone, Swift 6. Wat alleen in iOS 27 bestaat altijd achter `if #available(iOS 27.0, *)`.
+- "Alleen iPhone" staat als `TARGETED_DEVICE_FAMILY: "1"` bij het target `Darts` in `apple/project.yml` (XcodeGen zet daar anders zelf iPhone én iPad); beide workflows controleren het.
 - Alle teksten in de app in gewoon Nederlands; kopjes als gewone zin.
 - Vormgeving zoals de Poule-app (`Views/Stijl.swift`): gegroepeerde systeemachtergrond, effen kaarten (`Color.kaart`,
   `KaartHoek.buiten` = 26, `.continuous`), systeemknoppen. Gevulde groene knoppen met witte tekst gebruiken `Color.knopGroen` (asset `KnopGroen`, donker diepere tint, ≥ 4,5 : 1); groene tekst en de rand van de actieve speler houden `Color.accentColor`. Glas alleen voor wat boven de inhoud zweeft (bovenbalk, legmelding).
