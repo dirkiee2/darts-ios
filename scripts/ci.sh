@@ -40,16 +40,16 @@ if [ "$RUN_SHA" != "$LOKAAL" ]; then
   exit 1
 fi
 
-# Wacht tot de run klaar is (max. 40 minuten).
+# Wacht tot de run klaar is (max. 120 minuten).
 STATUS=""
-for _ in $(seq 1 80); do
+for _ in $(seq 1 240); do
   STATUS="$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .status || true)"
   [ "$STATUS" = "completed" ] && break
   echo "  status: ${STATUS:-onbekend}"
   sleep 30
 done
 if [ "$STATUS" != "completed" ]; then
-  echo "Run is na 40 minuten nog niet klaar." >&2
+  echo "Run is na 120 minuten nog niet klaar." >&2
   exit 1
 fi
 CONCLUSIE=""
@@ -66,7 +66,7 @@ while IFS=$'\t' read -r JOB_ID JOB_CONCL JOB_NAAM; do
   echo "Job '$JOB_NAAM': $JOB_CONCL"
   if [ "$JOB_CONCL" != "success" ] && [ "$JOB_CONCL" != "skipped" ]; then
     gh api "repos/$REPO/actions/jobs/$JOB_ID/logs" 2>/dev/null \
-      | grep -E 'error:|✘|failed|recorded an issue' | head -80 || true
+      | grep -E 'error:|✘|failed|recorded an issue|FOUT:' | head -80 || true
   fi
 done <<< "$JOBS"
 

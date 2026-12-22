@@ -31,6 +31,16 @@ enum Omroep {
         }
     }
 
+    /// Bij Killer zegt de stem alleen wie killer wordt, wie uit is en wie wint (een leven kwijt is te druk).
+    static func killer(_ g: KillerGebeurtenis, namen: [String]) -> String? {
+        switch g {
+        case .killer(let i): return namen.indices.contains(i) ? "\(namen[i]) is killer" : nil
+        case .uit(let i): return namen.indices.contains(i) ? "\(namen[i]) is uit" : nil
+        case .gewonnen(let i): return namen.indices.contains(i) ? "\(namen[i]) wint" : nil
+        case .levenKwijt, .niets: return nil
+        }
+    }
+
     private static func deel(score: Int) -> String {
         switch score {
         case 180: return "Honderdtachtig!"

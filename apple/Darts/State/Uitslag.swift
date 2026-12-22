@@ -91,18 +91,27 @@ final class Uitslag {
                         legsPerSet: c.instellingen.legs, startScore: 0)
         u.soort = "cricket"
         u.marksPerRonde = (0..<n).map { c.marksPerRonde($0) }
+        u.bot = c.instellingen.dartbot
         return u
     }
 
     /// Bewaart een afgerond toernooipotje. Een eerdere uitslag van dezelfde wedstrijd (na "Uitslag aanpassen")
     /// verdwijnt pas nu, vlak voor de nieuwe erbij komt; zo staat een wedstrijd nooit dubbel in de opslag.
-    @MainActor
-    static func bewaarToernooipotje(_ spel: Spel, toernooi: UUID, wedstrijd: Int, in context: ModelContext) {
-        guard let nieuw = Uitslag.van(spel, toernooi: toernooi, wedstrijd: wedstrijd) else { return }
-        let bestaand = (try? context.fetch(FetchDescriptor<Uitslag>())) ?? []
-        for u in bestaand where u.toernooiID == toernooi && u.toernooiWedstrijd == wedstrijd { context.delete(u) }
-        context.insert(nieuw)
-        try? context.save()
+    /// `false` als bewaren niet lukte; zie `Bewaren.BijFout` voor wat er dan met de rij gebeurt.
+    @MainActor @discardableResult
+    static func bewaarToernooipotje(_ spel: Spel, toernooi: UUID, wedstrijd: Int, in context: ModelContext,
+                                    bijFout: Bewaren.BijFout = .wachten) -> Bool {
+        guard let nieuw = Uitslag.van(spel, toernooi: toernooi, wedstrijd: wedstrijd) else { return true }
+        return Bewaren.voer(context, bijFout: bijFout) {
+            let bestaand = (try? context.fetch(FetchDescriptor<Uitslag>())) ?? []
+            for u in bestaand where u.toernooiID == toernooi && u.toernooiWedstrijd == wedstrijd { context.delete(u) }
+            context.insert(nieuw)
+        }
+    }
+
+    /// De naam van de winnaar; `nil` als die niet in de lijst staat (beschadigde gegevens).
+    var winnaarNaam: String? {
+        namen.indices.contains(winnaar) ? namen[winnaar] : nil
     }
 
     var isCricket: Bool { soort == "cricket" }

@@ -34,20 +34,101 @@ enum UitslagItem: Hashable, Identifiable {
     }
 }
 
-struct UitslagenScherm: View {
+extension UitslagItem {
+    var verwijderTitel: String {
+        switch self {
+        case .potje: return "Potje verwijderen?"
+        case .toernooi: return "Toernooi en alle potjes verwijderen?"
+        }
+    }
+
+    var verwijderUitleg: String {
+        switch self {
+        case .potje(let u):
+            let spelers = u.namen.joined(separator: " – ")
+            let vorm = u.isCricket ? "Cricket" : "\(u.startScore)"
+            let extra = u.toernooiID == nil ? "" : " De eindstand van het toernooi blijft gelijk."
+            return "\(spelers) · \(vorm) · \(Opmaak.datumTijd(u.datum))\n\nDit potje verdwijnt uit je uitslagen en statistieken." + extra
+        case .toernooi(let t):
+            return "Toernooi van \(Opmaak.datumTijd(t.datum))\n\nAlle potjes van dit toernooi verdwijnen ook uit je statistieken."
+        }
+    }
+
+    @MainActor
+    func verwijder(in context: ModelContext, opslag: UserDefaults = Verwijderd.standaard) throws {
+        // De sleutels vóór het verwijderen bepalen; vastleggen pas als het verwijderen gelukt is (voor de back-up).
+        let sleutels = try verwijderSleutels(in: context)
+        try Bewaren.draaiTerugBijFout(context) {
+            switch self {
+            case .potje(let u):
+                context.delete(u)
+            case .toernooi(let t):
+                let uitslagen = try context.fetch(FetchDescriptor<Uitslag>())
+                for u in uitslagen where u.toernooiID == t.id { context.delete(u) }
+                context.delete(t)
+            }
+        }
+        Verwijderd.leg(sleutels, in: opslag)
+    }
+}
+
+/// Eén bevestiging voor vegen, ingedrukt houden en de prullenbak op de detailpagina.
+struct VerwijderUitslag: ViewModifier {
     @Environment(\.modelContext) private var context
+    @Binding var keuze: UitslagItem?
+    var naVerwijderen: () -> Void = {}
+    @State private var mislukt = false
+
+    func body(content: Content) -> some View {
+        content
+            .alert(keuze?.verwijderTitel ?? "Verwijderen?", isPresented: Binding(
+                get: { keuze != nil }, set: { if !$0 { keuze = nil } }
+            ), presenting: keuze) { item in
+                Button("Annuleer", role: .cancel) {}
+                Button("Verwijderen", role: .destructive) {
+                    keuze = nil
+                    guard item.bestaatNog else { naVerwijderen(); return }
+                    do {
+                        try item.verwijder(in: context)
+                        naVerwijderen()
+                    } catch {
+                        mislukt = true
+                    }
+                }
+            } message: { item in
+                Text(item.verwijderUitleg)
+            }
+            .alert("Verwijderen mislukt", isPresented: $mislukt) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("De uitslag is bewaard. Probeer het opnieuw.")
+            }
+    }
+}
+
+struct UitslagenScherm: View {
     @Environment(ToernooiModel.self) private var toernooiModel
     @Query(sort: \Uitslag.datum, order: .reverse) private var uitslagen: [Uitslag]
     @Query(sort: \ToernooiUitslag.datum, order: .reverse) private var toernooien: [ToernooiUitslag]
-    @State private var teVerwijderen: ToernooiUitslag?
+    @State private var teVerwijderen: UitslagItem?
 
     var body: some View {
         let items = UitslagItem.lijst(uitslagen, toernooien, lopend: toernooiModel.toernooi?.id)
         List {
-            ForEach(items) { item in
-                NavigationLink(value: item) { UitslagItemRij(item: item) }
+            Section {
+                ForEach(items) { item in
+                    NavigationLink(value: item) { UitslagItemRij(item: item) }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button("Verwijderen", systemImage: "trash", role: .destructive) {
+                                teVerwijderen = item
+                            }
+                        }
+                }
+            } footer: {
+                if !items.isEmpty {
+                    Text("Veeg naar links of open een uitslag om die te verwijderen.")
+                }
             }
-            .onDelete { verwijder(items, $0) }
         }
         .overlay {
             if items.isEmpty {
@@ -56,33 +137,7 @@ struct UitslagenScherm: View {
             }
         }
         .navigationTitle("Uitslagen")
-        .confirmationDialog("Toernooi en alle potjes verwijderen?", isPresented: Binding(
-            get: { teVerwijderen != nil }, set: { if !$0 { teVerwijderen = nil } }
-        ), titleVisibility: .visible, presenting: teVerwijderen) { t in
-            Button("Verwijderen", role: .destructive) { verwijderToernooi(t) }
-            Button("Annuleer", role: .cancel) {}
-        } message: { _ in
-            Text("Ze tellen daarna ook niet meer mee in je statistieken.")
-        }
-    }
-
-    /// Een toernooi neemt zijn potjes mee, anders blijven ze onzichtbaar in de statistieken staan.
-    private func verwijder(_ items: [UitslagItem], _ rijen: IndexSet) {
-        for i in rijen {
-            switch items[i] {
-            case .potje(let u):
-                context.delete(u)
-            case .toernooi(let t):
-                teVerwijderen = t
-            }
-        }
-        try? context.save()
-    }
-
-    private func verwijderToernooi(_ t: ToernooiUitslag) {
-        for u in uitslagen where u.toernooiID == t.id { context.delete(u) }
-        context.delete(t)
-        try? context.save()
+        .modifier(VerwijderUitslag(keuze: $teVerwijderen))
     }
 }
 
@@ -97,15 +152,52 @@ struct UitslagItemRij: View {
     }
 }
 
+extension UitslagItem {
+    /// Nog bewaard? Bijwerken via iCloud kan een uitslag weghalen terwijl hij open staat.
+    var bestaatNog: Bool {
+        switch self {
+        case .potje(let u): return u.modelContext != nil
+        case .toernooi(let t): return t.modelContext != nil
+        }
+    }
+}
+
 /// Waar een regel uit de lijst naartoe leidt.
 struct UitslagBestemming: View {
+    @Environment(\.dismiss) private var sluit
+    @State private var teVerwijderen: UitslagItem?
     let item: UitslagItem
 
     var body: some View {
-        switch item {
-        case .potje(let u): UitslagDetail(uitslag: u)
-        case .toernooi(let t): ToernooiDetail(toernooi: t)
+        Group {
+            switch item {
+            case .potje(let u):
+                if u.modelContext != nil { UitslagDetail(uitslag: u) }
+            case .toernooi(let t):
+                if t.modelContext != nil { ToernooiDetail(toernooi: t) }
+            }
         }
+        .toolbar {
+            if item.bestaatNog {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Uitslag verwijderen", systemImage: "trash") {
+                        if item.bestaatNog { teVerwijderen = item } else { sluit() }
+                    }
+                        .tint(.red)
+                        .accessibilityIdentifier("verwijderUitslag")
+                }
+            }
+        }
+        .modifier(VerwijderUitslag(keuze: $teVerwijderen, naVerwijderen: { sluit() }))
+        // Bijwerken via iCloud kan deze uitslag weghalen terwijl hij open staat: dan terug naar de lijst.
+        .task(id: item.bestaatNog) { sluitAlsWeg() }
+        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in sluitAlsWeg() }
+    }
+
+    private func sluitAlsWeg() {
+        guard !item.bestaatNog else { return }
+        teVerwijderen = nil
+        sluit()
     }
 }
 
@@ -121,7 +213,7 @@ struct ToernooiRij: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Spacer()
-            Image(systemName: "trophy.fill").foregroundStyle(Color.accentColor)
+            Image(systemName: "trophy.fill").foregroundStyle(Color.goud)
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -138,7 +230,16 @@ struct UitslagRij: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
-                Text(titel).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                if uitslag.namen.count == 2 {
+                    HStack(spacing: 5) {
+                        speler(0)
+                        Text("–").foregroundStyle(.secondary)
+                        speler(1)
+                    }
+                    .accessibilityElement(children: .combine)
+                } else {
+                    Text(titel).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                }
                 Text(Opmaak.datumTijd(uitslag.datum))
                     .font(.footnote).foregroundStyle(.secondary)
             }
@@ -151,6 +252,20 @@ struct UitslagRij: View {
         .contentShape(Rectangle())
     }
 
+    private func speler(_ i: Int) -> some View {
+        let wint = uitslag.winnaar == i
+        return HStack(spacing: 3) {
+            if wint {
+                Image(systemName: "trophy.fill").font(.caption).foregroundStyle(Color.goud)
+                    .accessibilityHidden(true)
+            }
+            Text(uitslag.namen[i]).fontWeight(wint ? .bold : .regular)
+        }
+        .foregroundStyle(.primary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(uitslag.namen[i] + (wint ? " wint" : ""))
+    }
+
     /// "2–1", bij Cricket "Cricket · 2–1"; alleen gespeeld: het gemiddelde.
     private var rechts: String {
         if uitslag.isCricket { return "Cricket · \(uitslag.standTekst)" }
@@ -160,7 +275,9 @@ struct UitslagRij: View {
 
     private var titel: String {
         if uitslag.namen.count == 1 { return "\(uitslag.namen[0]) alleen" }
-        if uitslag.namen.count > 2 { return "\(uitslag.namen[uitslag.winnaar]) wint · \(uitslag.namen.count) spelers" }
+        if uitslag.namen.count > 2, let winnaar = uitslag.winnaarNaam {
+            return "\(winnaar) wint · \(uitslag.namen.count) spelers"
+        }
         return uitslag.namen.joined(separator: " – ")
     }
 }
@@ -171,8 +288,8 @@ struct UitslagDetail: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if uitslag.namen.count > 1 {
-                    Text("\(uitslag.namen[uitslag.winnaar]) wint met \(uitslag.standTekst)")
+                if uitslag.namen.count > 1, let winnaar = uitslag.winnaarNaam {
+                    Text("\(winnaar) wint met \(uitslag.standTekst)")
                         .font(.title3.weight(.semibold))
                 }
                 CijferKaart(namen: uitslag.namen, rijen: CijferRij.rijen(uitslag: uitslag))
@@ -186,12 +303,9 @@ struct UitslagDetail: View {
     }
 
     private var spelvorm: String {
-        if uitslag.isCricket {
-            return "Cricket · \(uitslag.legsPerSet) \(uitslag.legsPerSet == 1 ? "leg" : "legs") om te winnen"
-        }
-        let start = uitslag.doubleIn ? "\(uitslag.startScore) met double-in" : "\(uitslag.startScore)"
-        if uitslag.setsNodig > 1 { return "\(start) · \(uitslag.setsNodig) sets om te winnen, \(uitslag.legsPerSet) legs per set" }
-        return "\(start) · \(uitslag.legsPerSet) legs om te winnen"
+        if uitslag.isCricket { return Spelvorm.cricket(legs: uitslag.legsPerSet) }
+        return Spelvorm.x01(startScore: uitslag.startScore, doubleIn: uitslag.doubleIn,
+                            sets: uitslag.setsNodig, legsPerSet: uitslag.legsPerSet)
     }
 }
 
@@ -264,11 +378,11 @@ struct ToernooiDetail: View {
     }
 
     private var spelvorm: String {
-        var delen = ["\(toernooi.startScore)", "poule best of \(toernooi.pouleBestOf)"]
+        var delen = ["\(toernooi.startScore)", "poule " + Spelvorm.nodigVoorBestOf(toernooi.pouleBestOf)]
         if toernooi.naPoule == NaPoule.finale.rawValue {
-            delen.append("finale best of \(toernooi.knockoutBestOf)")
+            delen.append("finale " + Spelvorm.nodigVoorBestOf(toernooi.knockoutBestOf))
         } else if toernooi.naPoule == NaPoule.halveFinales.rawValue {
-            delen.append("halve finales en finale best of \(toernooi.knockoutBestOf)")
+            delen.append("halve finales en finale " + Spelvorm.nodigVoorBestOf(toernooi.knockoutBestOf))
         }
         return delen.joined(separator: " · ")
     }

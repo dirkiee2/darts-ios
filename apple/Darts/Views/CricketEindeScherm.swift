@@ -10,14 +10,25 @@ struct CricketEindeScherm: View {
     var body: some View {
         let stand = spel.stand
         let namen = spel.instellingen.spelers
+        let tabel = rijen(stand)
+        NavigationStack {
+            inhoud(stand, namen, tabel)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        DeelKnop(plaatje: deelPlaatje(stand, tabel))
+                    }
+                }
+        }
+    }
+
+    private func inhoud(_ stand: CricketStand, _ namen: [String], _ tabel: [CijferRij]) -> some View {
         ScrollView {
-            VStack(spacing: 20) {
-                Image(systemName: "trophy.fill")
-                    .font(.system(size: 56))
-                    .foregroundStyle(Color(UIColor.systemYellow))
-                    .padding(.top, 24)
-                if let w = stand.winnaar {
-                    Text("\(namen[w]) wint!")
+            VStack(spacing: 16) {
+                Prijs()
+                    .padding(.top, 4)
+                if stand.winnaar != nil {
+                    Text(titel(stand))
                         .font(.largeTitle.bold())
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("winnaar")
@@ -26,7 +37,11 @@ struct CricketEindeScherm: View {
                     .font(.title3)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
-                CijferKaart(namen: namen, rijen: rijen(stand))
+                Text(Spelvorm.cricket(legs: spel.instellingen.legs))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("eindeSpelvorm")
+                CijferKaart(namen: namen, rijen: tabel)
                 knoppen
                 Button("Laatste pijl terugdraaien", action: terug)
                     .font(.footnote)
@@ -34,6 +49,15 @@ struct CricketEindeScherm: View {
             .padding()
         }
         .dartsAchtergrond()
+    }
+
+    private func titel(_ stand: CricketStand) -> String {
+        guard let w = stand.winnaar else { return "Uitslag" }
+        return "\(spel.instellingen.spelers[w]) wint!"
+    }
+
+    private func deelPlaatje(_ stand: CricketStand, _ rijen: [CijferRij]) -> DeelPotje {
+        DeelPotje(titel: titel(stand), stand: standTekst(stand), namen: spel.instellingen.spelers, rijen: rijen)
     }
 
     private func rijen(_ stand: CricketStand) -> [CijferRij] {
@@ -47,6 +71,7 @@ struct CricketEindeScherm: View {
                 Text("Revanche").font(.headline).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color.knopGroen)
             .accessibilityIdentifier("revanche")
             Button(action: klaar) {
                 Text("Klaar").font(.headline).frame(maxWidth: .infinity)

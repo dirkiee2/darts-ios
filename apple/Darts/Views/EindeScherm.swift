@@ -14,14 +14,28 @@ struct EindeScherm: View {
     var body: some View {
         let stand = spel.stand
         let namen = spel.instellingen.spelers
+        let rijen = CijferRij.rijen(spel: spel)
+        NavigationStack {
+            inhoud(stand, namen, rijen)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar(toernooi ? .hidden : .automatic, for: .navigationBar)
+                .toolbar {
+                    if !toernooi {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            DeelKnop(plaatje: deelPlaatje(stand, rijen))
+                        }
+                    }
+                }
+        }
+    }
+
+    private func inhoud(_ stand: Stand, _ namen: [String], _ rijen: [CijferRij]) -> some View {
         ScrollView {
-            VStack(spacing: 20) {
-                Image(systemName: "trophy.fill")
-                    .font(.system(size: 56))
-                    .foregroundStyle(Color(UIColor.systemYellow))
-                    .padding(.top, 24)
-                if let w = stand.winnaar {
-                    Text(spel.aantal > 1 ? "\(namen[w]) wint!" : "Uitgegooid!")
+            VStack(spacing: 16) {
+                Prijs()
+                    .padding(.top, 4)
+                if stand.winnaar != nil {
+                    Text(titel(stand))
                         .font(.largeTitle.bold())
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("winnaar")
@@ -32,7 +46,11 @@ struct EindeScherm: View {
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
-                CijferKaart(namen: namen, rijen: CijferRij.rijen(spel: spel))
+                Text(spelvormTekst)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("eindeSpelvorm")
+                CijferKaart(namen: namen, rijen: rijen)
 
                 knoppen
 
@@ -50,6 +68,7 @@ struct EindeScherm: View {
                 Text("Terug naar het toernooi").font(.headline).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color.knopGroen)
             .buttonBorderShape(.capsule)
             .controlSize(.large)
             .accessibilityIdentifier("terugNaarToernooi")
@@ -59,6 +78,7 @@ struct EindeScherm: View {
                     Text("Revanche").font(.headline).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Color.knopGroen)
                 .accessibilityIdentifier("revanche")
                 Button(action: klaar) {
                     Text("Klaar").font(.headline).frame(maxWidth: .infinity)
@@ -69,6 +89,22 @@ struct EindeScherm: View {
             .buttonBorderShape(.capsule)
             .controlSize(.large)
         }
+    }
+
+    private var spelvormTekst: String {
+        let i = spel.instellingen
+        return Spelvorm.x01(startScore: i.startScore, doubleIn: i.doubleIn, sets: i.sets, legsPerSet: i.legsPerSet)
+    }
+
+    private func titel(_ stand: Stand) -> String {
+        guard let w = stand.winnaar else { return "Uitslag" }
+        if spel.aantal > 1 { return "\(spel.instellingen.spelers[w]) wint!" }
+        return "Uitgegooid!"
+    }
+
+    private func deelPlaatje(_ stand: Stand, _ rijen: [CijferRij]) -> DeelPotje {
+        let onderkop: String? = spel.aantal > 1 ? standTekst(stand) : nil
+        return DeelPotje(titel: titel(stand), stand: onderkop, namen: spel.instellingen.spelers, rijen: rijen)
     }
 
     private func standTekst(_ stand: Stand) -> String {

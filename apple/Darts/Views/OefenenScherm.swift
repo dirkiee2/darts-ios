@@ -155,43 +155,76 @@ struct OefenenScherm: View {
     }
 }
 
-/// Eén spel in de lijst: naam, uitleg en je beste score.
+/// Eén spel in de lijst: naam, één korte zin en je beste score; de volledige uitleg staat achter de i-knop.
 private struct SoortKaart: View {
     let soort: OefenSoort
     let beste: Int?
     /// Alleen Uitgooi-training: het bereik waar "beste" bij hoort.
     let bereik: UitgooiBereik?
     let actie: () -> Void
+    @State private var toonUitleg = false
 
     var body: some View {
-        Button(action: actie) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(soort.naam).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
-                    Spacer(minLength: 4)
-                    besteTekst
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+        ZStack(alignment: .bottomTrailing) {
+            Button(action: actie) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(soort.naam).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+                        Spacer(minLength: 4)
+                        besteTekst
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    Text(soort.kortUitleg)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                        .padding(.trailing, 36)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(soort.uitleg)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                .kaartStijl()
+                .contentShape(Rectangle())
             }
-            .kaartStijl()
-            .contentShape(Rectangle())
+            // Geen indrukeffect dat de kaart kleiner maakt: de i-knop erboven zou dan verspringen.
+            .buttonStyle(.plain)
+            .tint(.primary)
+            .accessibilityIdentifier("oefen-\(soort.rawValue)")
+            .accessibilityAction(named: "Uitleg") { toonUitleg = true }
+            uitlegKnop
         }
-        .buttonStyle(DrukStijl())
-        .tint(.primary)
-        .accessibilityIdentifier("oefen-\(soort.rawValue)")
+    }
+
+    private var uitlegKnop: some View {
+        Button {
+            toonUitleg = true
+        } label: {
+            Image(systemName: "info.circle")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.trailing, 6)
+        .padding(.bottom, 2)
+        .accessibilityLabel("Uitleg over \(soort.naam)")
+        .accessibilityIdentifier("oefenUitleg-\(soort.rawValue)")
+        .popover(isPresented: $toonUitleg) {
+            Text(soort.uitleg)
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding()
+                .frame(width: 300)
+                .presentationCompactAdaptation(.popover)
+        }
     }
 
     @ViewBuilder private var besteTekst: some View {
         if let beste {
             VStack(alignment: .trailing, spacing: 0) {
                 Text("beste \(Opmaak.oefenScore(soort, beste))")
-                    .font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
+                    .font(.subheadline.weight(.bold)).monospacedDigit().lineLimit(1)
+                    .foregroundStyle(Color.accentColor)
                 if let bereik {
                     Text(bereik.titel).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }

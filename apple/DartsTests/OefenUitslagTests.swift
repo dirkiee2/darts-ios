@@ -50,7 +50,7 @@ final class OefenUitslagTests: XCTestCase {
     @MainActor
     private func context() throws -> ModelContext {
         let container = try ModelContainer(for: OefenUitslag.self,
-                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         return ModelContext(container)
     }
 

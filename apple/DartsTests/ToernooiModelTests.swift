@@ -78,22 +78,22 @@ final class ToernooiModelTests: XCTestCase {
     }
 
     func testSpelModelToernooiWedstrijdBewaard() {
-        let model = SpelModel(opslag: opslag)
+        let model = SpelModel(opslag: opslag, tikRust: .zero)
         XCTAssertNil(model.toernooiWedstrijd)
         model.start(Instellingen(spelers: ["A", "B"]), toernooiWedstrijd: 3)
         XCTAssertEqual(model.toernooiWedstrijd, 3)
-        XCTAssertEqual(SpelModel(opslag: opslag).toernooiWedstrijd, 3)
+        XCTAssertEqual(SpelModel(opslag: opslag, tikRust: .zero).toernooiWedstrijd, 3)
         model.stop()
         XCTAssertNil(model.toernooiWedstrijd)
-        XCTAssertNil(SpelModel(opslag: opslag).toernooiWedstrijd)
+        XCTAssertNil(SpelModel(opslag: opslag, tikRust: .zero).toernooiWedstrijd)
         model.start(Instellingen(spelers: ["A", "B"]))
-        XCTAssertNil(SpelModel(opslag: opslag).toernooiWedstrijd)
+        XCTAssertNil(SpelModel(opslag: opslag, tikRust: .zero).toernooiWedstrijd)
     }
 
     func testOudLopendPotjeZonderToernooiWedstrijdLaadtMetNil() throws {
         let spel = Spel(Instellingen(spelers: ["A", "B"]))
         opslag.set(try JSONEncoder().encode(spel), forKey: SpelModel.sleutel)
-        let model = SpelModel(opslag: opslag)
+        let model = SpelModel(opslag: opslag, tikRust: .zero)
         XCTAssertNotNil(model.spel)
         XCTAssertNil(model.toernooiWedstrijd)
     }
@@ -185,7 +185,7 @@ final class ToernooiModelTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: map) }
         let url = map.appendingPathComponent("oud.store")
         do {
-            let oud = try ModelContainer(for: Uitslag.self, configurations: ModelConfiguration(url: url))
+            let oud = try ModelContainer(for: Uitslag.self, configurations: ModelConfiguration(url: url, cloudKitDatabase: .none))
             var s = Spel(Instellingen(spelers: ["Jan", "Piet"], legsPerSet: 1, sets: 1))
             leg(&s, voor: 0)
             let u = try XCTUnwrap(Uitslag.van(s))
@@ -193,7 +193,7 @@ final class ToernooiModelTests: XCTestCase {
             try oud.mainContext.save()
         }
         let nieuw = try ModelContainer(for: Uitslag.self, ToernooiUitslag.self,
-                                       configurations: ModelConfiguration(url: url))
+                                       configurations: ModelConfiguration(url: url, cloudKitDatabase: .none))
         let rijen = try nieuw.mainContext.fetch(FetchDescriptor<Uitslag>())
         XCTAssertEqual(rijen.count, 1)
         XCTAssertEqual(rijen.first?.namen, ["Jan", "Piet"])

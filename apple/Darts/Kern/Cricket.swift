@@ -8,6 +8,9 @@ struct CricketInstellingen: Codable, Equatable, Sendable {
     /// Aantal legs om het potje te winnen (eerste tot).
     var legs: Int = 1
     var beginner: Int = 0
+    /// Niveau (1…10) van Dartbot als speler 2 (index 1); nil = geen Dartbot. Alleen met precies 2 spelers.
+    /// Oude opgeslagen potjes hebben dit veld niet en lezen als nil.
+    var dartbot: Int? = nil
 }
 
 /// Eén gegooide pijl. `doel` is 15…20 of 25 (bull); nil is mis (dan is `keer` 0).
@@ -40,12 +43,14 @@ struct CricketSpel: Codable, Equatable, Sendable {
     private(set) var pijlen: [CricketPijl] = []
 
     init(_ i: CricketInstellingen) {
-        precondition(Self.geldig(i), "Cricket: 2 tot 4 spelers, 1 tot 5 legs, beginner bestaat")
+        precondition(Self.geldig(i), "Cricket: 2 tot 4 spelers, 1 tot 5 legs, beginner bestaat, Dartbot alleen 1…10 met 2 spelers")
         instellingen = i
     }
 
     private static func geldig(_ i: CricketInstellingen) -> Bool {
-        (2...4).contains(i.spelers.count) && (1...5).contains(i.legs) && i.spelers.indices.contains(i.beginner)
+        guard (2...4).contains(i.spelers.count), (1...5).contains(i.legs), i.spelers.indices.contains(i.beginner) else { return false }
+        guard let niveau = i.dartbot else { return true }
+        return (1...10).contains(niveau) && i.spelers.count == 2
     }
 
     private static func geldig(_ p: CricketPijl, spelers: Int) -> Bool {

@@ -1,7 +1,8 @@
 import Foundation
 import SwiftData
 
-/// Voorbeeldgegevens voor tests en schermafbeeldingen: `-dartsProef leeg|twee|een|vier|doublein|einde|eindevier|toernooi|toernooiklaar`.
+/// Voorbeeldgegevens voor tests en schermafbeeldingen: `-dartsProef leeg|opnieuw|twee|een|vier|doublein|einde|eindevier|cricket-bot|cricket-bot-denkt|toernooi|toernooiklaar`.
+/// Met `-dartsScherm over` of `privacy` (het scherm Over Darts) is `leeg` genoeg.
 /// Gebruikt een eigen opslag, zodat echte gegevens nooit geraakt worden.
 enum Proef {
     static var modus: String? { UserDefaults.standard.string(forKey: "dartsProef") }
@@ -11,6 +12,8 @@ enum Proef {
         let naam = "darts.proef"
         let d = UserDefaults(suiteName: naam)!
         d.removePersistentDomain(forName: naam)
+        // Ook de losse opslag van Back-up en iCloud (verwijderlijst, toestel), zodat die niet over testrondes ophoopt.
+        UserDefaults(suiteName: "darts.proef.gegevens")?.removePersistentDomain(forName: "darts.proef.gegevens")
         let legs = UserDefaults.standard.integer(forKey: "dartsLegs")
         if legs > 0 { d.set(legs, forKey: "darts.legsPerSet") }
         if UserDefaults.standard.string(forKey: "dartsScherm")?.hasPrefix("oefen") == true {
@@ -21,6 +24,13 @@ enum Proef {
             let v = Voorkeuren(opslag: d)
             v.onthoud(["Jan", "Piet"])
             v.laatsteIsCricket = true
+            v.cricketLegs = 3
+        }
+        if UserDefaults.standard.string(forKey: "dartsScherm") == "nieuw-cricket-bot" {
+            let v = Voorkeuren(opslag: d)
+            v.onthoud(["Jan"])
+            v.laatsteIsCricket = true
+            v.cricketSpelers = 1
             v.cricketLegs = 3
         }
         if UserDefaults.standard.string(forKey: "dartsScherm") == "nieuw-bot" {
@@ -34,6 +44,10 @@ enum Proef {
             v.onthoud(["Jan", "Piet", "Klaas", "Kees"])
             v.aantalSpelers = 4
             v.doubleIn = true
+        }
+        if modus == "opnieuw" {
+            Voorkeuren(opslag: d).bewaarLaatste(
+                Instellingen(spelers: ["Jan", "Piet"], legsPerSet: 2, sets: 1, beginner: 0))
         }
         if modus?.hasPrefix("toernooi") == true {
             Voorkeuren(opslag: d).onthoud(["Jan", "Piet", "Klaas", "Mark", "Kees", "Bartholomeus"])
@@ -86,7 +100,7 @@ enum Proef {
     }
 
     /// `bot` en `bot-denkt` kijken niet naar de klok: Dartbot wacht een uur, zodat de schermafbeelding niet verandert.
-    static func isBotModus(_ modus: String) -> Bool { modus == "bot" || modus == "bot-denkt" || modus == "bot-uitgooi" }
+    static func isBotModus(_ modus: String) -> Bool { modus == "cricket-bot-denkt" || modus == "bot" || modus == "bot-denkt" || modus == "bot-uitgooi" }
 
     /// De pijlen die bij de proefstand `bot` op de kaart van Dartbot staan (samen 85).
     static let botBeurt = ["T20", "20", "5"]
@@ -103,6 +117,8 @@ enum Proef {
         case "cricket-drie": return cricketDrie()
         case "cricket-vier": return cricketVier()
         case "cricket-einde": return cricketEinde()
+        case "cricket-bot": return cricketBot()
+        case "cricket-bot-denkt": return cricketBotDenkt()
         default: return nil
         }
     }
@@ -115,6 +131,29 @@ enum Proef {
             [(20, 3), (19, 2), (18, 1)], [(20, 1), (20, 2), (19, 1)], // Piet, Jan
             [(19, 3), (18, 1), (18, 1)], [(17, 2), (17, 1), (17, 3)],
             [(17, 2), (16, 1), (16, 2)], [(15, 1)],
+        ]
+        speelCricket(&s, beurten)
+        return s
+    }
+
+    /// Jan tegen Dartbot (niveau 5), halverwege een leg: Jan heeft 20, 19 en 18 open gegooid, Dartbot heeft er ook wat
+    /// van geraakt en Jan is weer aan de beurt.
+    private static func cricketBot() -> CricketSpel {
+        var s = CricketSpel(CricketInstellingen(spelers: ["Jan", "Dartbot"], legs: 3, beginner: 0, dartbot: 5))
+        let beurten: [[Dart]] = [
+            [(20, 3), (19, 2), (18, 1)], [(20, 1), (20, 1), (19, 1)], // Jan, Dartbot
+            [(19, 1), (18, 2), (17, 3)], [(20, 1), (18, 1), (nil, 0)],
+        ]
+        speelCricket(&s, beurten)
+        return s
+    }
+
+    /// Dartbot is aan de beurt, heeft één pijl gegooid en wacht (de wachttijd is hier een uur).
+    private static func cricketBotDenkt() -> CricketSpel {
+        var s = CricketSpel(CricketInstellingen(spelers: ["Jan", "Dartbot"], legs: 3, beginner: 0, dartbot: 5))
+        let beurten: [[Dart]] = [
+            [(20, 3), (19, 2), (18, 1)], [(20, 1), (20, 1), (19, 1)], // Jan, Dartbot
+            [(19, 1), (18, 2), (17, 3)], [(20, 1)],
         ]
         speelCricket(&s, beurten)
         return s
@@ -151,6 +190,63 @@ enum Proef {
         cricketLeg(&s, wint: 0, tegen: [(20, 1), (nil, 0), (19, 1)])
         cricketLeg(&s, wint: 1, tegen: [(20, 1), (19, 1), (nil, 0)])
         cricketLeg(&s, wint: 0, tegen: [(nil, 0), (20, 1), (18, 1), (nil, 0)])
+        return s
+    }
+
+    /// `killer`: zes spelers midden in een potje, `killer-einde`: Klaas heeft gewonnen.
+    static func killer(_ modus: String) -> KillerSpel? {
+        switch modus {
+        case "killer": return killerMidden()
+        case "killer-einde": return killerEinde()
+        default: return nil
+        }
+    }
+
+    private static func killerInstellingen() -> KillerInstellingen {
+        KillerInstellingen(spelers: ["Jan", "Piet", "Klaas", "Kees", "Mark", "Wim"],
+                           nummers: [20, 3, 11, 7, 16, 9], levens: 3, beginner: 0)
+    }
+
+    /// Gooit de pijlen achter elkaar; `nil` is mis.
+    private static func speelKiller(_ s: inout KillerSpel, _ pijlen: [Int?]) {
+        for p in pijlen { s.gooi(p) }
+    }
+
+    /// Gooit `beurten` volle beurten mis.
+    private static func killerMis(_ s: inout KillerSpel, _ beurten: Int) {
+        for _ in 0..<(3 * beurten) { s.gooi(nil) }
+    }
+
+    /// Jan en Klaas zijn killer, Piet heeft nog 1 leven, Kees is uit; Mark is aan de beurt bij pijl 2.
+    private static func killerMidden() -> KillerSpel {
+        var s = KillerSpel(killerInstellingen())
+        speelKiller(&s, [0, nil, nil])  // Jan wordt killer
+        killerMis(&s, 1)                // Piet
+        speelKiller(&s, [2, nil, nil])  // Klaas wordt killer
+        killerMis(&s, 3)                // Kees, Mark, Wim
+        speelKiller(&s, [3, 3, 3])      // Jan maakt Kees uit
+        killerMis(&s, 1)                // Piet
+        speelKiller(&s, [1, 1, nil])    // Klaas: Piet houdt 1 leven over
+        killerMis(&s, 5)                // Mark, Wim, Jan, Piet, Klaas
+        speelKiller(&s, [nil])          // Mark gooit zijn eerste pijl
+        return s
+    }
+
+    /// Klaas wordt killer en maakt daarna de anderen één voor één uit.
+    private static func killerEinde() -> KillerSpel {
+        var s = KillerSpel(killerInstellingen())
+        killerMis(&s, 2)                // Jan, Piet
+        speelKiller(&s, [2, nil, nil])  // Klaas wordt killer
+        killerMis(&s, 5)                // Kees, Mark, Wim, Jan, Piet
+        speelKiller(&s, [0, 0, 0])      // Klaas: Jan uit
+        killerMis(&s, 4)                // Kees, Mark, Wim, Piet
+        speelKiller(&s, [1, 1, 1])      // Klaas: Piet uit
+        killerMis(&s, 3)                // Kees, Mark, Wim
+        speelKiller(&s, [3, 3, 3])      // Klaas: Kees uit
+        killerMis(&s, 2)                // Mark, Wim
+        speelKiller(&s, [4, 4, 4])      // Klaas: Mark uit
+        killerMis(&s, 1)                // Wim
+        speelKiller(&s, [5, 5, 5])      // Klaas: Wim uit, Klaas wint
         return s
     }
 
@@ -377,5 +473,102 @@ enum Proef {
             if over > 170 || Uitgooi.kanUitgooien(over) { return c }
         }
         return 26
+    }
+}
+
+// MARK: Toernooi op meerdere borden
+
+/// Een hele "tweede telefoon" voor de proefstanden van het toernooi op meerdere borden, zonder netwerk:
+/// alles loopt over een `NepNet` in het geheugen. Houdt het net en de nagebootste telefoons in leven
+/// (de kanalen verwijzen alleen zwak naar het net).
+/// `-dartsProef borden`: leider met twee telefoons. `borden-deelnemer`: deelnemer, verbinding kwijt.
+/// `-dartsScherm meedoen`: een leider adverteert "Jan, Piet, Klaas, Kees · 501"; `meedoen-leeg`: niemand.
+@MainActor
+final class BordenProef {
+    /// Het model van de telefoon waarop de app "draait".
+    let model: BordenModel
+    /// Een potje dat de getoonde telefoon zelf speelt (alleen bij `borden-deelnemer`).
+    private(set) var eigenPotje: (spel: Spel, wedstrijd: Int)?
+
+    private let net: NepNet
+    private var anderen: [(model: BordenModel, toernooi: ToernooiModel)] = []
+    private let doos: KanaalDoos
+
+    /// Het laatste deelnemerskanaal dat het getoonde model gemaakt heeft, om de verbinding te kunnen knippen.
+    @MainActor
+    private final class KanaalDoos {
+        var kanaal: DeelnemerKanaal?
+    }
+
+    init(modus: String, scherm: String?, opslag: UserDefaults, toernooi: ToernooiModel) {
+        let net = NepNet()
+        let doos = KanaalDoos()
+        self.net = net
+        self.doos = doos
+        model = BordenModel(opslag: opslag, toernooi: toernooi,
+                            maakLeider: { net.leider() },
+                            maakDeelnemer: { let k = net.deelnemer(); doos.kanaal = k; return k })
+        switch modus {
+        case "borden": leiderMetAnderBord()
+        case "borden-deelnemer": deelnemerKwijt()
+        default: if scherm == "meedoen" { adverteer() }
+        }
+    }
+
+    static let spelers = ["Jan", "Piet", "Klaas", "Kees"]
+
+    private static func toernooi() -> Toernooi {
+        Toernooi(spelers: spelers, startScore: 501, pouleBestOf: 3, naPoule: .finale, knockoutBestOf: 5)
+    }
+
+    /// Een andere nagebootste telefoon met een eigen opslag.
+    private func telefoon(_ naam: String) -> (model: BordenModel, toernooi: ToernooiModel) {
+        let opslag = UserDefaults(suiteName: naam)!
+        opslag.removePersistentDomain(forName: naam)
+        let toernooi = ToernooiModel(opslag: opslag)
+        let net = self.net
+        let m = BordenModel(opslag: opslag, toernooi: toernooi,
+                            maakLeider: { net.leider() }, maakDeelnemer: { net.deelnemer() })
+        anderen.append((m, toernooi))
+        return (m, toernooi)
+    }
+
+    /// Het eerste potje van het programma, met een paar beurten gespeeld: Jan wint de eerste leg, in de tweede staat Jan op 261.
+    private func eerstePotje(_ t: Toernooi) -> (spel: Spel, wedstrijd: Int) {
+        let a = t.wedstrijden[0].a ?? 0
+        var spel = Spel(t.instellingen(0, beginner: a))
+        Proef.speel(&spel, [180, 100, 180, 60, 141, 100, 140, 60, 100])
+        return (spel, 0)
+    }
+
+    private func leiderMetAnderBord() {
+        let t = BordenProef.toernooi()
+        model.begin(t)
+        let (tel, _) = telefoon("darts.proef.telefoon2")
+        tel.zoek()
+        guard let g = tel.gevonden.first else { return }
+        tel.meedoen(g)
+        let potje = eerstePotje(t)
+        tel.vraagStart(potje.wedstrijd) { _ in }
+        tel.tussenstand(potje.wedstrijd, potje.spel)
+    }
+
+    private func deelnemerKwijt() {
+        let t = BordenProef.toernooi()
+        let (leider, _) = telefoon("darts.proef.leider")
+        leider.begin(t)
+        model.zoek()
+        guard let g = model.gevonden.first else { return }
+        model.meedoen(g)
+        let potje = eerstePotje(t)
+        model.vraagStart(potje.wedstrijd) { _ in }
+        model.tussenstand(potje.wedstrijd, potje.spel)
+        eigenPotje = potje
+        if let k = doos.kanaal { net.knip(k) }
+    }
+
+    private func adverteer() {
+        let (leider, _) = telefoon("darts.proef.leider")
+        leider.begin(BordenProef.toernooi())
     }
 }

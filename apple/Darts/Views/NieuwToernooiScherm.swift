@@ -11,7 +11,8 @@ struct NieuwToernooiScherm: View {
     static let minSpelers = 3
 
     let voorkeuren: Voorkeuren
-    let start: (Toernooi) -> Void
+    /// Het toernooi en of het op meerdere borden (met andere telefoons) gespeeld wordt.
+    let start: (Toernooi, Bool) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var deelnemers: [Deelnemer]
@@ -21,8 +22,9 @@ struct NieuwToernooiScherm: View {
     @State private var naPouleGekozen = false
     @State private var knockoutBestOf = 5
     @State private var knockoutGekozen = false
+    @State private var opMeerdereBorden = false
 
-    init(voorkeuren: Voorkeuren, start: @escaping (Toernooi) -> Void) {
+    init(voorkeuren: Voorkeuren, start: @escaping (Toernooi, Bool) -> Void) {
         self.voorkeuren = voorkeuren
         self.start = start
         let bekend = voorkeuren.namen
@@ -36,6 +38,7 @@ struct NieuwToernooiScherm: View {
                 spelSectie
                 pouleSectie
                 naPouleSectie
+                bordenSectie
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Nieuw toernooi")
@@ -47,6 +50,7 @@ struct NieuwToernooiScherm: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Start") { begin() }
+                        .tint(Color.knopGroen)
                         .disabled(!geldig)
                         .accessibilityIdentifier("toernooiStart")
                 }
@@ -128,6 +132,15 @@ struct NieuwToernooiScherm: View {
             Text("Na de poule")
         } footer: {
             Text(avondUitleg)
+        }
+    }
+
+    private var bordenSectie: some View {
+        Section {
+            Toggle("Op meerdere borden", isOn: $opMeerdereBorden)
+                .accessibilityIdentifier("toernooiBorden")
+        } footer: {
+            Text("Andere telefoons met de app in deze ruimte kunnen meedoen en tegelijk een potje bijhouden.")
         }
     }
 
@@ -221,7 +234,7 @@ struct NieuwToernooiScherm: View {
         guard geldig else { return }
         voorkeuren.onthoud(ingevuld)
         start(Toernooi(spelers: ingevuld, startScore: startScore, pouleBestOf: pouleBestOf,
-                       naPoule: naPoule, knockoutBestOf: knockoutBestOf))
+                       naPoule: naPoule, knockoutBestOf: knockoutBestOf), opMeerdereBorden)
         dismiss()
     }
 }

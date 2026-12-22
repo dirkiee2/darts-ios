@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Na afloop: je score, je beste en, als het zo is, een nieuw record. Bewaren gebeurt pas bij
-/// "Nog een keer" of "Klaar"; met "Laatste invoer ongedaan maken" ga je terug en wordt niets bewaard.
+/// "Nog een keer" of "Klaar"; met "Laatste … terugdraaien" ga je terug en wordt niets bewaard.
 struct OefenEindeScherm: View {
     let einde: OefenEinde
     let opnieuw: () -> Void
@@ -27,13 +27,14 @@ struct OefenEindeScherm: View {
                     Text("Nog een keer").font(.headline).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Color.knopGroen)
                 .accessibilityIdentifier("nogEenKeer")
                 Button(action: klaar) {
                     Text("Klaar").font(.headline).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("oefenKlaar")
-                Button("Laatste invoer ongedaan maken", action: ongedaan)
+                Button(einde.soort.terugdraaien, action: ongedaan)
                     .font(.subheadline)
                     .accessibilityIdentifier("oefenEindeOngedaan")
             }
@@ -52,8 +53,12 @@ struct OefenEindeScherm: View {
     @ViewBuilder private var besteRegel: some View {
         if einde.isRecord, let eerder = einde.eerder {
             VStack(spacing: 4) {
-                Text("Nieuw record!").font(.title2.bold()).foregroundStyle(Color.accentColor)
-                    .accessibilityIdentifier("nieuwRecord")
+                HStack(spacing: 6) {
+                    Image(systemName: "medal.fill").foregroundStyle(Color.goud).accessibilityHidden(true)
+                    Text("Nieuw record!").foregroundStyle(Color.accentColor)
+                        .accessibilityIdentifier("nieuwRecord")
+                }
+                .font(.title2.bold())
                 Text("Vorige beste: \(Opmaak.oefenScore(einde.soort, eerder))")
                     .font(.subheadline).foregroundStyle(.secondary)
             }

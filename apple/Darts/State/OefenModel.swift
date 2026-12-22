@@ -178,14 +178,13 @@ final class OefenModel {
     // MARK: Bewaren
 
     /// Bewaart de score van een afgemaakte oefening, precies één keer. Geeft `true` als hij nu is bewaard.
-    @discardableResult
+    /// Lukt het niet, dan blijft `opgeslagen` uit en kan het nog eens.
     func bewaar(in context: ModelContext) -> Bool {
         guard klaar, !opgeslagen else { return false }
-        opgeslagen = true
-        context.insert(OefenUitslag(naam: naam, soort: soort.rawValue, score: score,
-                                    bereik: soort == .uitgooi ? bereik.rawValue : nil))
-        try? context.save()
-        return true
+        let uitslag = OefenUitslag(naam: naam, soort: soort.rawValue, score: score,
+                                   bereik: soort == .uitgooi ? bereik.rawValue : nil)
+        opgeslagen = Bewaren.voer(context, bijFout: .terugdraaien) { context.insert(uitslag) }
+        return opgeslagen
     }
 
     /// Een nieuwe oefening van hetzelfde spel en dezelfde naam (Uitgooi-training met nieuwe opgaven).

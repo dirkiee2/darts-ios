@@ -33,7 +33,8 @@ struct StatistiekenScherm: View {
             VStack(alignment: .leading, spacing: 16) {
                 kiezer(namen, naam: naam)
                 if cijfers.potjes > 0 {
-                    GrafiekKaart(cijfers: cijfers)
+                    Kerncijfers(cijfers: cijfers)
+                    GrafiekKaart(cijfers: cijfers).id(naam)
                     OverzichtKaart(cijfers: cijfers)
                 } else if cricket == nil {
                     Text("Nog geen potjes gespeeld.").foregroundStyle(.secondary)
@@ -62,26 +63,87 @@ struct StatistiekenScherm: View {
     }
 }
 
+private struct Kerncijfers: View {
+    let cijfers: SpelerStatistiek
+    @Environment(\.dynamicTypeSize) private var tekstgrootte
+
+    var body: some View {
+        let kolom = GridItem(.flexible(), spacing: 10, alignment: .top)
+        LazyVGrid(columns: tekstgrootte.isAccessibilitySize ? [kolom] : [kolom, kolom], spacing: 10) {
+            cijfer("Gemiddelde", Opmaak.gemiddelde(cijfers.gemiddelde), "chart.line.uptrend.xyaxis")
+            cijfer("Uitgooi", cijfers.uitgooiPercentage.map { "\(Int($0.rounded()))%" } ?? "–", "target")
+            cijfer("180's", "\(cijfers.honderdTachtigs)", "bolt.fill")
+            cijfer("Hoogste uitgooi", cijfers.hoogsteUitgooi > 0 ? "\(cijfers.hoogsteUitgooi)" : "–", "flag.checkered")
+        }
+    }
+
+    private func cijfer(_ naam: String, _ waarde: String, _ symbool: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Text(waarde).font(.system(.largeTitle, design: .rounded).bold()).monospacedDigit()
+                Spacer(minLength: 0)
+                Image(systemName: symbool).foregroundStyle(Color.accentColor)
+                    .accessibilityHidden(true)
+            }
+            Text(naam).font(.subheadline).foregroundStyle(.secondary)
+                .lineLimit(tekstgrootte.isAccessibilitySize ? 3 : 1).minimumScaleFactor(0.75)
+        }
+        .kaartStijl(14)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(naam)
+        .accessibilityValue(waarde)
+    }
+}
+
 private struct GrafiekKaart: View {
     let cijfers: SpelerStatistiek
+    @State private var keuze: Int?
+
+    private var selectie: Int? {
+        guard let keuze, keuze > 0, keuze <= cijfers.verloop.count else { return nil }
+        return keuze
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Bovenkop("Gemiddelde")
-                if cijfers.verloop.count >= 2 {
-                    Text(cijfers.verloop.count == 1 ? "Laatste potje" : "Laatste \(cijfers.verloop.count) potjes")
-                        .font(.subheadline).foregroundStyle(Color.secondary)
-                }
-            }
+            Bovenkop("Gemiddelde per potje")
             if cijfers.verloop.count < 2 {
                 Text("Speel nog een potje, dan zie je hier hoe je gemiddelde verloopt.")
                     .foregroundStyle(.secondary)
             } else {
+                if let verschil = cijfers.vormverschil {
+                    vergelijking(verschil)
+                }
                 grafiek
+                if let i = selectie {
+                    let punt = cijfers.verloop[i - 1]
+                    HStack {
+                        Text(Opmaak.datumTijd(punt.datum))
+                        Spacer()
+                        Text(Opmaak.gemiddelde(punt.gemiddelde)).bold()
+                    }
+                    .font(.subheadline).monospacedDigit()
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("gekozenPotje")
+                } else {
+                    Text("Laatste \(cijfers.verloop.count) potjes · Tik op de lijn voor details")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
             }
         }
         .kaartStijl()
+    }
+
+    private func vergelijking(_ verschil: Double) -> some View {
+        let delta = (verschil * 10).rounded() / 10
+        let pijl = delta == 0 ? "arrow.right" : (delta > 0 ? "arrow.up.right" : "arrow.down.right")
+        let kleur = delta == 0 ? Color.secondary : (delta > 0 ? Color.accentColor : Color.red)
+        let richting = delta == 0 ? "Gelijk" : Opmaak.decimaal(abs(delta)) + (delta > 0 ? " hoger" : " lager")
+        return HStack {
+            Label(richting, systemImage: pijl).fontWeight(.semibold).foregroundStyle(kleur)
+            Text("Laatste 10 vergeleken met de 10 ervoor").foregroundStyle(.secondary)
+        }
+        .font(.footnote)
     }
 
     private var grafiek: some View {
@@ -94,6 +156,12 @@ private struct GrafiekKaart: View {
                     .symbolSize(24)
                     .foregroundStyle(.tint)
             }
+            if let i = selectie {
+                RuleMark(x: .value("Potje", i))
+                    .foregroundStyle(Color.secondary.opacity(0.5))
+                PointMark(x: .value("Potje", i), y: .value("Gemiddelde", cijfers.verloop[i - 1].gemiddelde))
+                    .symbolSize(110).foregroundStyle(Color.accentColor)
+            }
             RuleMark(y: .value("Totaal", cijfers.gemiddelde))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                 .foregroundStyle(Color.secondary)
@@ -103,6 +171,12 @@ private struct GrafiekKaart: View {
                 }
         }
         .chartXAxis(.hidden)
+        .chartXSelection(value: $keuze)
+        .chartGesture { proxy in
+            SpatialTapGesture().onEnded { tik in
+                proxy.selectXValue(at: tik.location.x)
+            }
+        }
         .chartYScale(domain: .automatic(includesZero: false))
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { _ in
@@ -122,12 +196,8 @@ private struct OverzichtKaart: View {
         VStack(alignment: .leading, spacing: 0) {
             Bovenkop("Overzicht").padding(.bottom, 8)
             rij("Potjes", "\(cijfers.potjes) · \(cijfers.gewonnen) gewonnen", eerste: true)
-            rij("Gemiddelde", Opmaak.gemiddelde(cijfers.gemiddelde))
             rij("Beste gemiddelde", Opmaak.gemiddelde(cijfers.besteGemiddelde))
             rij("Eerste 9", cijfers.eersteNegen > 0 ? Opmaak.gemiddelde(cijfers.eersteNegen) : "–")
-            rij("Uitgooi", cijfers.uitgooiPercentage.map { "\(Int($0.rounded()))%" } ?? "–")
-            rij("180's", "\(cijfers.honderdTachtigs)")
-            rij("Hoogste uitgooi", cijfers.hoogsteUitgooi > 0 ? "\(cijfers.hoogsteUitgooi)" : "–")
             rij("Beste leg", cijfers.besteLeg.map { Opmaak.besteLeg($0) } ?? "–")
         }
         .kaartStijl()

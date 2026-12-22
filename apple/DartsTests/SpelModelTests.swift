@@ -14,19 +14,141 @@ final class SpelModelTests: XCTestCase {
         for c in tekst { model.tik(Int(String(c))!) }
     }
 
+    func testFinishInvoerPerSpelerEnNaOngedaan() {
+        let model = SpelModel(opslag: opslag, tikRust: .zero)
+        model.start(Instellingen(spelers: ["A", "B"], startScore: 301))
+        model.zetScoreInvoer(.finish)
+        XCTAssertFalse(model.perPijl)
+        model.snel(141) // A heeft 160
+        model.snel(132) // B heeft 169, geen finish
+        XCTAssertTrue(model.perPijl)
+        model.gooiPijl(20, keer: 1) // 140 kan niet meer met twee pijlen
+        XCTAssertTrue(model.perPijl)
+        model.gooiPijl(20, keer: 1)
+        let terug = SpelModel(opslag: opslag, tikRust: .zero)
+        XCTAssertEqual(terug.scoreInvoer, .finish)
+        XCTAssertTrue(terug.perPijl)
+        terug.gooiPijl(20, keer: 1)
+        XCTAssertFalse(terug.perPijl)
+        XCTAssertTrue(terug.corrigeertPijl)
+        terug.ongedaan()
+        XCTAssertTrue(terug.perPijl)
+        XCTAssertEqual(terug.spel?.worpen.count, 2)
+        terug.gooiPijl(20, keer: 3)
+        terug.snel(60)
+        XCTAssertTrue(terug.perPijl)
+        XCTAssertFalse(terug.corrigeertPijl)
+        terug.ongedaan()
+        XCTAssertFalse(terug.perPijl)
+        XCTAssertEqual(terug.spel?.stand.rest, [60, 169])
+    }
+
+    func testFinishNaUitgooiEnBijBot() {
+        let model = SpelModel(opslag: opslag, tikRust: .zero)
+        model.zetScoreInvoer(.finish)
+        model.start(Instellingen(spelers: ["A"], startScore: 301))
+        model.snel(131)
+        XCTAssertTrue(model.perPijl)
+        model.gooiPijl(20, keer: 3)
+        model.gooiPijl(20, keer: 3)
+        model.gooiPijl(25, keer: 2)
+        XCTAssertFalse(model.perPijl)
+        XCTAssertEqual(model.spel?.stand.legNummer, 1)
+        model.ongedaan()
+        XCTAssertTrue(model.perPijl)
+        XCTAssertEqual(model.spel?.stand.rest, [50])
+        model.start(Instellingen(spelers: ["A", "Dartbot"], beginner: 1, startScore: 40, dartbot: 5))
+        XCTAssertFalse(model.perPijl)
+        model.start(Instellingen(spelers: ["A"], startScore: 40, doubleIn: true))
+        XCTAssertFalse(model.perPijl)
+    }
+
+    func testOudePijlVoorkeurBlijftBewaard() {
+        opslag.set(true, forKey: "darts.perPijl")
+        let model = SpelModel(opslag: opslag, tikRust: .zero)
+        XCTAssertEqual(model.scoreInvoer, .perPijl)
+        model.zetScoreInvoer(.totaal)
+        XCTAssertEqual(SpelModel(opslag: opslag, tikRust: .zero).scoreInvoer, .totaal)
+    }
+
+    func testPijlenBewarenEnWisselen() {
+        let model = SpelModel(opslag: opslag, tikRust: .zero)
+        model.start(Instellingen(spelers: ["A", "B"]))
+        XCTAssertFalse(model.perPijl)
+        model.snel(60)
+        model.zetPerPijl(true)
+        model.keer = 3
+        model.gooiPijl(20, keer: model.keer)
+        XCTAssertEqual(model.keer, 1)
+        let terug = SpelModel(opslag: opslag, tikRust: .zero)
+        XCTAssertTrue(terug.perPijl)
+        XCTAssertEqual(terug.spel?.stand.rest, [441, 441])
+        terug.zetPerPijl(false)
+        XCTAssertTrue(terug.perPijl)
+        terug.zetPerPijl(false, wisInvoer: true)
+        XCTAssertEqual(terug.spel?.stand.rest, [441, 501])
+        terug.tik(6)
+        terug.zetPerPijl(true)
+        XCTAssertFalse(terug.perPijl)
+        terug.zetPerPijl(true, wisInvoer: true)
+        XCTAssertTrue(terug.invoer.isEmpty)
+        terug.snel(180)
+        XCTAssertEqual(terug.spel?.beurten.count, 1)
+        terug.stop()
+        XCTAssertTrue(SpelModel(opslag: opslag, tikRust: .zero).perPijl)
+    }
+
+    func testUitPerPijlVraagtGeenAantal() {
+        let model = SpelModel(opslag: opslag, tikRust: .zero)
+        model.start(Instellingen(spelers: ["A"], legsPerSet: 1, startScore: 40))
+        model.zetPerPijl(true)
+        model.gooiPijl(0, keer: 1)
+        model.gooiPijl(20, keer: 2)
+        XCTAssertNil(model.vraagPijlen)
+        XCTAssertEqual(model.spel?.stand.winnaar, 0)
+        XCTAssertEqual(model.spel?.besteLeg(0), 2)
+        model.ongedaan()
+        XCTAssertNil(model.spel?.stand.winnaar)
+        XCTAssertEqual(model.spel?.worpen.count, 1)
+        XCTAssertTrue(model.kanOngedaan)
+        model.ongedaan()
+        XCTAssertFalse(model.kanOngedaan)
+    }
+
+    func testBotWachtOpHeleBeurtEnCorrigeertPerPijl() async {
+        let model = botModel(botSpel())
+        model.zetPerPijl(true)
+        model.gooiPijl(20, keer: 3)
+        model.gooiPijl(5, keer: 1)
+        XCTAssertNil(model.botTaak)
+        model.gooiPijl(20, keer: 1)
+        XCTAssertTrue(model.botDenkt)
+        model.gooiPijl(20, keer: 3)
+        XCTAssertEqual(model.spel?.worpen.count, 0)
+        await model.botTaak?.value
+        model.gooiPijl(1, keer: 1)
+        model.ongedaan()
+        XCTAssertEqual(model.spel?.beurten.count, 2)
+        model.ongedaan()
+        XCTAssertEqual(model.spel?.beurten.count, 0)
+        XCTAssertEqual(model.spel?.beurtTotaal, 65)
+        XCTAssertEqual(model.spel?.stand.aanBeurt, 0)
+        XCTAssertNil(model.botTaak)
+    }
+
     func testOpslaanEnTerugladen() {
-        let model = SpelModel(opslag: opslag)
+        let model = SpelModel(opslag: opslag, tikRust: .zero)
         model.start(Instellingen(spelers: ["A", "B"]))
         tik(model, "85"); model.bevestig()
-        let terug = SpelModel(opslag: opslag)
+        let terug = SpelModel(opslag: opslag, tikRust: .zero)
         XCTAssertEqual(terug.spel, model.spel)
         XCTAssertEqual(terug.spel?.stand.rest, [416, 501])
         terug.stop()
-        XCTAssertNil(SpelModel(opslag: opslag).spel)
+        XCTAssertNil(SpelModel(opslag: opslag, tikRust: .zero).spel)
     }
 
     func testInvoerMaxDrieCijfers() {
-        let model = SpelModel(opslag: opslag)
+        let model = SpelModel(opslag: opslag, tikRust: .zero)
         model.start(Instellingen(spelers: ["A"]))
         tik(model, "1234")
         XCTAssertEqual(model.invoer, "123")
@@ -39,7 +161,7 @@ final class SpelModelTests: XCTestCase {
     }
 
     func testOngeldigeInvoerWisNiet() {
-        let model = SpelModel(opslag: opslag)
+        let model = SpelModel(opslag: opslag, tikRust: .zero)
         model.start(Instellingen(spelers: ["A"]))
         tik(model, "179"); model.bevestig()
         XCTAssertEqual(model.invoer, "179", "foute invoer blijft staan zodat je hem kunt verbeteren")
@@ -49,7 +171,7 @@ final class SpelModelTests: XCTestCase {
     }
 
     func testLeegIsNul() {
-        let model = SpelModel(opslag: opslag)
+        let model = SpelModel(opslag: opslag, tikRust: .zero)
         model.start(Instellingen(spelers: ["A", "B"]))
         model.bevestig()
         XCTAssertEqual(model.spel?.beurten.last?.score, 0)
@@ -59,7 +181,7 @@ final class SpelModelTests: XCTestCase {
     func testUitgooiVraagtPijlen() {
         var i = Instellingen(spelers: ["A"], legsPerSet: 1, sets: 1)
         i.startScore = 40
-        let model = SpelModel(opslag: opslag)
+        let model = SpelModel(opslag: opslag, tikRust: .zero)
         model.start(i)
         tik(model, "40"); model.bevestig()
         XCTAssertEqual(model.vraagPijlen?.minst, 1)
@@ -91,6 +213,63 @@ final class SpelModelTests: XCTestCase {
         XCTAssertEqual(u.honderdTachtigs, [2, 0])
     }
 
+    /// Direct na een spelerwissel wordt een tik op OK of een snelknop genegeerd; na de rusttijd telt hij weer.
+    func testTikRustNegeertDubbeleTik() async throws {
+        let model = SpelModel(opslag: opslag, tikRust: .milliseconds(150))
+        model.start(Instellingen(spelers: ["A", "B"], startScore: 501))
+        model.snel(60)
+        XCTAssertEqual(model.spel?.beurten.count, 1)
+        model.snel(0)
+        model.bevestig()
+        XCTAssertEqual(model.spel?.beurten.count, 1, "binnen de rusttijd telt de tik niet")
+        XCTAssertEqual(model.fouten, 0)
+        try await Task.sleep(for: .milliseconds(300))
+        model.snel(45)
+        XCTAssertEqual(model.spel?.beurten.count, 2, "na de rusttijd telt de tik weer")
+    }
+
+    /// Na het laatste cijfer wissen (en na OK en ongedaan) blijft de wis-toets even in rust; daarna kan hij terug worden.
+    func testWisRustBlijftEvenActief() async throws {
+        let model = SpelModel(opslag: opslag, tikRust: .zero, wisRust: .milliseconds(150))
+        model.start(Instellingen(spelers: ["A", "B"], startScore: 501))
+        model.tik(1)
+        model.tik(4)
+        model.wis()
+        XCTAssertFalse(model.wisBlok, "er staat nog een cijfer")
+        model.wis()
+        XCTAssertTrue(model.wisBlok, "het laatste cijfer is gewist")
+        model.wis()
+        XCTAssertEqual(model.invoer, "")
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertFalse(model.wisBlok)
+        model.snel(60)
+        XCTAssertTrue(model.wisBlok, "na een beurt")
+        model.ongedaan()
+        XCTAssertTrue(model.wisBlok, "na ongedaan")
+        let zonder = SpelModel(opslag: opslag, tikRust: .zero, wisRust: .zero)
+        zonder.start(Instellingen(spelers: ["A", "B"], startScore: 501))
+        zonder.snel(60)
+        XCTAssertFalse(zonder.wisBlok)
+    }
+
+    /// De eerste pijl van een nieuwe speler (per pijl) telt niet direct na de vorige beurt; dezelfde speler wel.
+    func testEerstePijlInRust() {
+        let model = SpelModel(opslag: opslag, tikRust: .seconds(5))
+        model.start(Instellingen(spelers: ["A", "B"], startScore: 501))
+        model.zetPerPijl(true)
+        for _ in 0..<3 { model.gooiPijl(20, keer: 1) }
+        XCTAssertEqual(model.spel?.beurten.count, 1)
+        model.gooiPijl(20, keer: 1)
+        XCTAssertEqual(model.spel?.worpen.count, 0, "binnen de rusttijd telt de eerste pijl niet")
+        let alleen = SpelModel(opslag: opslag, tikRust: .seconds(5))
+        alleen.start(Instellingen(spelers: ["A"], startScore: 501))
+        // De opslag onthoudt "per pijl" van het eerste model; snelknoppen werken alleen bij totaal.
+        alleen.zetPerPijl(false)
+        alleen.snel(60)
+        alleen.snel(45)
+        XCTAssertEqual(alleen.spel?.beurten.count, 2, "dezelfde speler: geen rusttijd")
+    }
+
     // MARK: Dartbot
 
     private func botSpel(beginner: Int = 0, legs: Int = 3) -> Spel {
@@ -99,7 +278,7 @@ final class SpelModelTests: XCTestCase {
 
     /// Een model waarin de bot meteen (zonder wachttijd) gooit.
     private func botModel(_ spel: Spel? = nil, wachtijd: Duration = .zero) -> SpelModel {
-        let model = SpelModel(opslag: opslag, wachtijd: wachtijd)
+        let model = SpelModel(opslag: opslag, tikRust: .zero, wachtijd: wachtijd)
         model.hervatBot() // het spelscherm is in beeld
         if let spel { model.zet(spel) }
         return model
@@ -201,7 +380,7 @@ final class SpelModelTests: XCTestCase {
     func testBotGooitNaHerstartPasAlsHetSchermErIs() async {
         let eerste = botModel(botSpel(beginner: 1), wachtijd: .seconds(3600))
         eerste.pauzeBot()
-        let terug = SpelModel(opslag: opslag, wachtijd: .milliseconds(50))
+        let terug = SpelModel(opslag: opslag, tikRust: .zero, wachtijd: .milliseconds(50))
         XCTAssertEqual(terug.spel?.instellingen.dartbot, 5)
         XCTAssertFalse(terug.botDenkt)
         try? await Task.sleep(for: .milliseconds(150))
@@ -215,7 +394,7 @@ final class SpelModelTests: XCTestCase {
 
     /// Een nieuw potje waarin de bot begint, wacht tot het scherm er is.
     func testNieuwPotjeBotBegintPasMetScherm() async {
-        let model = SpelModel(opslag: opslag, wachtijd: .zero)
+        let model = SpelModel(opslag: opslag, tikRust: .zero, wachtijd: .zero)
         model.zet(botSpel(beginner: 1))
         XCTAssertFalse(model.botDenkt)
         model.hervatBot()
@@ -285,6 +464,15 @@ final class SpelModelTests: XCTestCase {
         XCTAssertEqual(model.spel?.instellingen.beginner, 1)
         XCTAssertTrue(model.botDenkt, "de bot begint de revanche")
         model.stop()
+    }
+
+    func testRevancheBewaartDeNieuweBeginnerAlsLaatste() {
+        let model = SpelModel(opslag: opslag, tikRust: .zero)
+        model.start(Instellingen(spelers: ["Jan", "Piet"], beginner: 0))
+        model.revanche()
+        XCTAssertEqual(Voorkeuren(opslag: opslag).laatsteX01?.beginner, 1)
+        model.revanche()
+        XCTAssertEqual(Voorkeuren(opslag: opslag).laatsteX01?.beginner, 0)
     }
 
     func testBotGooitEenKeerPerBeurt() async {

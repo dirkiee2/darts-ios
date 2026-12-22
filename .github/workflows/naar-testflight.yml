@@ -2,6 +2,7 @@ name: Naar TestFlight
 
 # Bouwt, ondertekent en uploadt de app naar App Store Connect / TestFlight (zelfde werkwijze als Poule en Skikaart).
 # Starten: tabblad Actions → "Naar TestFlight" → Run workflow.
+# Met "alleen_controleren" aan wordt er alleen gebouwd en de iCloud-controle gedaan, zonder te uploaden.
 # Vereiste GitHub-geheimen (Settings › Secrets and variables › Actions):
 #   - ASC_KEY_ID       (App Store Connect API Key ID)
 #   - ASC_ISSUER_ID    (App Store Connect Issuer ID)
@@ -9,6 +10,11 @@ name: Naar TestFlight
 #   - APPLE_TEAM_ID    (Team ID van 10 tekens)
 on:
   workflow_dispatch:
+    inputs:
+      alleen_controleren:
+        description: "Alleen bouwen en de iCloud-controle doen, niet uploaden"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,7 +25,7 @@ concurrency:
 
 jobs:
   upload:
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -38,16 +44,25 @@ jobs:
             fi
           done
 
+      - name: Toegang bij Apple controleren
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 scripts/controleer-apple.py
+
       - run: python3 tools/liquid-glass/check_glass.py apple --target 26.0 --strict
 
-      - name: XcodeGen
+      - name: Xcode 27.2 kiezen & XcodeGen
         run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
           xcodebuild -version
           brew install xcodegen
           cd apple && xcodegen generate
 
-      - name: Archiveren en uploaden naar TestFlight
+      - name: Archiveren, iCloud controleren en uploaden naar TestFlight
         env:
+          ALLEEN_CONTROLEREN: ${{ inputs.alleen_controleren }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -56,6 +71,7 @@ jobs:
           set -euo pipefail
           KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
           EXPORT_PLIST="$RUNNER_TEMP/ExportOptions.plist"
+          CONTROLE_PLIST="$RUNNER_TEMP/ExportOptionsControle.plist"
           printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
 
@@ -78,6 +94,9 @@ jobs:
           </plist>
           PLIST
 
+          # Dezelfde opties, maar alleen exporteren (voor de iCloud-controle hieronder).
+          sed 's#<string>upload</string>#<string>export</string>#' "$EXPORT_PLIST" > "$CONTROLE_PLIST"
+
           # Archiveren zonder ondertekening (anders eist Xcode een geregistreerd testtoestel).
           # Ondertekenen (door Apple beheerd) en uploaden gebeuren in -exportArchive hieronder.
           xcodebuild archive \
@@ -94,18 +113,59 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             2>&1 | tail -n 80
 
-          xcodebuild -exportArchive \
+          # Het archief is niet ondertekend, dus het heeft geen rechten (entitlements). Het ondertekenen bij het
+          # exporteren neemt die over uit de bestaande handtekening: zonder dit valt iCloud er stilletjes uit.
+          APP="$RUNNER_TEMP/Darts.xcarchive/Products/Applications/Darts.app"
+          find "$APP" -mindepth 2 \( -name '*.framework' -o -name '*.appex' -o -name '*.dylib' \) -print \
+            | while read -r deel; do codesign --force --sign - "$deel"; done
+          codesign --force --sign - --entitlements apple/Darts/Darts.entitlements "$APP"
+
+          # Eerst alleen exporteren en kijken of iCloud erin zit.
+          if ! xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/Darts.xcarchive" \
-            -exportOptionsPlist "$EXPORT_PLIST" \
+            -exportOptionsPlist "$CONTROLE_PLIST" \
             -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            2>&1 | tail -n 80
+            2>&1 | tail -n 80; then
+            echo "::error::Exporteren met iCloud lukte niet: zet iCloud aan bij App ID nl.dirkdarts.app en koppel container iCloud.nl.dirkdarts.app"
+            exit 1
+          fi
+
+          rm -rf "$RUNNER_TEMP/ipa-controle"
+          mkdir -p "$RUNNER_TEMP/ipa-controle"
+          unzip -q "$RUNNER_TEMP"/export/*.ipa -d "$RUNNER_TEMP/ipa-controle"
+          RECHTEN="$(codesign -d --entitlements - --xml "$RUNNER_TEMP/ipa-controle/Payload/Darts.app" 2>&1 || true)"
+          echo "Rechten (entitlements) van de app:"
+          echo "$RECHTEN"
+          if ! grep -q "iCloud.nl.dirkdarts.app" <<<"$RECHTEN"; then
+            echo "::error::iCloud-entitlement ontbreekt: zet iCloud aan bij de App ID nl.dirkdarts.app (container iCloud.nl.dirkdarts.app)"
+            exit 1
+          fi
+          echo "iCloud-controle gelukt: de app heeft de container iCloud.nl.dirkdarts.app." >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$ALLEEN_CONTROLEREN" = "true" ]; then
+            echo "Alleen gecontroleerd, niet geüpload (alleen_controleren staat aan)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if ! xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Darts.xcarchive" \
+            -exportOptionsPlist "$EXPORT_PLIST" \
+            -exportPath "$RUNNER_TEMP/upload" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tail -n 80; then
+            echo "::error::Uploaden naar TestFlight lukte niet"
+            exit 1
+          fi
 
           echo "Klaar. Over 5 tot 15 minuten staat build ${{ github.run_number }} in TestFlight." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Tijdelijke API-sleutel opruimen
         if: always()
-        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/ExportOptions.plist"
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/ExportOptions.plist" "$RUNNER_TEMP/ExportOptionsControle.plist"

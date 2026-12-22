@@ -11,7 +11,7 @@ struct ProefUitslag: View {
 
     var body: some View {
         if let u = uitslagen.first(where: { $0.isCricket == cricket }) {
-            UitslagDetail(uitslag: u)
+            UitslagBestemming(item: .potje(u))
         } else {
             Color.clear
         }

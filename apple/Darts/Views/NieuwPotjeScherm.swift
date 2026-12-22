@@ -15,6 +15,7 @@ struct NieuwPotjeScherm: View {
     @State private var sets: Int
     @State private var beginner = 0
     @State private var startScore: Int
+    @State private var scoreInvoer: ScoreInvoer
     @State private var doubleIn: Bool
     @State private var metBot: Bool
     @State private var niveau: Int
@@ -29,8 +30,9 @@ struct NieuwPotjeScherm: View {
         _cricket = State(initialValue: metCricket)
         _cricketLegs = State(initialValue: voorkeuren.cricketLegs)
         _aantal = State(initialValue: metCricket ? voorkeuren.cricketSpelers : voorkeuren.aantalSpelers)
-        _namen = State(initialValue: (0..<4).map { i in i < bekend.count ? bekend[i] : "Speler \(i + 1)" })
+        _namen = State(initialValue: Namen.voorgevuld(bekend, aantal: 4))
         _startScore = State(initialValue: voorkeuren.startScore)
+        _scoreInvoer = State(initialValue: voorkeuren.scoreInvoer)
         _doubleIn = State(initialValue: voorkeuren.doubleIn)
         _metBot = State(initialValue: voorkeuren.dartbotAan)
         _niveau = State(initialValue: voorkeuren.dartbotNiveau)
@@ -48,11 +50,23 @@ struct NieuwPotjeScherm: View {
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("spelSoort")
+                    if !cricket {
+                        Picker("Invoer", selection: $scoreInvoer) {
+                            ForEach(ScoreInvoer.allCases, id: \.self) { keuze in
+                                Text(keuze.titel).tag(keuze)
+                            }
+                        }
+                        .accessibilityIdentifier("scoreInvoerNieuw")
+                        if scoreInvoer == .finish {
+                            Text("Voer het totaal in. Kun je uitgooien, dan voer je elke pijl apart in.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                 }
 
-                Section("Spelers") {
+                Section {
                     Picker("Aantal spelers", selection: $aantal) {
-                        ForEach(cricket ? 2...4 : 1...4, id: \.self) { Text("\($0)").tag($0) }
+                        ForEach(1...4, id: \.self) { Text("\($0)").tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("aantalSpelers")
@@ -62,9 +76,9 @@ struct NieuwPotjeScherm: View {
                                 .textInputAutocapitalization(.words)
                                 .autocorrectionDisabled()
                                 .accessibilityIdentifier("naam\(i)")
-                            if !voorkeuren.namen.isEmpty {
+                            if !naamOpties.isEmpty {
                                 Menu {
-                                    ForEach(voorkeuren.namen, id: \.self) { n in
+                                    ForEach(naamOpties, id: \.self) { n in
                                         Button(n) { namen[i] = n }
                                     }
                                 } label: {
@@ -74,6 +88,10 @@ struct NieuwPotjeScherm: View {
                             }
                         }
                     }
+                } header: {
+                    Text("Spelers")
+                } footer: {
+                    if dubbel { Text("Elke speler heeft een eigen naam nodig.") }
                 }
 
                 if botKeuze { tegenstander }
@@ -107,10 +125,6 @@ struct NieuwPotjeScherm: View {
             .onChange(of: metBot) { _, _ in
                 if beginner >= aantalDeelnemers { beginner = 0 }
             }
-            .onChange(of: cricket) { _, metCricket in
-                // Cricket kent geen 1 speler.
-                if metCricket && aantal < 2 { aantal = 2 }
-            }
             .navigationTitle("Nieuw potje")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -120,16 +134,18 @@ struct NieuwPotjeScherm: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Start") { begin() }
+                        .tint(Color.knopGroen)
+                        .disabled(dubbel)
                         .accessibilityIdentifier("start")
                 }
             }
         }
     }
 
-    /// Tegen Dartbot spelen kan alleen bij X01 en 1 speler.
-    private var botKeuze: Bool { !cricket && aantal == 1 }
+    /// Tegen Dartbot spelen kan met 1 speler. Bij Cricket is Dartbot dan de enige tegenstander.
+    private var botKeuze: Bool { aantal == 1 }
 
-    private var bot: Bool { botKeuze && metBot }
+    private var bot: Bool { botKeuze && (cricket || metBot) }
 
     /// Aantal spelers aan het bord, Dartbot meegeteld.
     private var aantalDeelnemers: Int { bot ? 2 : aantal }
@@ -150,28 +166,51 @@ struct NieuwPotjeScherm: View {
             })
     }
 
-    private var tegenstander: some View {
-        Section {
-            Picker("Tegenstander", selection: $metBot) {
-                Text("Niemand").tag(false)
-                Text("Dartbot").tag(true)
+    @ViewBuilder private var tegenstander: some View {
+        if cricket {
+            // Cricket alleen kan niet: met 1 speler is Dartbot de tegenstander.
+            Section {
+                LabeledContent("Tegenstander", value: "Dartbot")
+                botNiveauRij
+            } footer: {
+                Text("Hoe hoger het niveau, hoe beter Dartbot gooit.")
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("tegenstander")
-            if metBot {
-                Stepper(value: $niveau, in: 1...10) {
-                    Text("Niveau \(niveau) · gem. ±\(Dartbot.verwachtGemiddelde(niveau))")
-                        .monospacedDigit()
+        } else {
+            Section {
+                Picker("Tegenstander", selection: $metBot) {
+                    Text("Niemand").tag(false)
+                    Text("Dartbot").tag(true)
                 }
-                .accessibilityIdentifier("botNiveau")
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("tegenstander")
+                if bot { botNiveauRij }
+            } header: {
+                Text("Tegenstander")
+            } footer: {
+                Text(bot
+                     ? (cricket ? "Hoe hoger het niveau, hoe beter Dartbot gooit. Marks zijn per ronde van drie pijlen."
+                                : "Hoe hoger het niveau, hoe beter Dartbot gooit.")
+                     : "Wil je tegen de computer spelen? Kies dan Dartbot.")
             }
-        } header: {
-            Text("Tegenstander")
-        } footer: {
-            Text(metBot
-                 ? "Hoe hoger het niveau, hoe beter Dartbot gooit."
-                 : "Wil je tegen de computer spelen? Kies dan Dartbot.")
         }
+    }
+
+    private var botNiveauRij: some View {
+        Stepper(value: $niveau, in: 1...10) {
+            Text(niveauTekst)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .accessibilityIdentifier("botNiveau")
+    }
+
+    /// X01: het gemiddelde per beurt van drie pijlen; Cricket: de marks per ronde.
+    private var niveauTekst: String {
+        if cricket {
+            return "Niveau \(niveau) · ±\(Opmaak.decimaal(CricketBot.verwachtMarks(niveau)))\u{00A0}marks"
+        }
+        return "Niveau \(niveau) · gem.\u{00A0}±\(Dartbot.verwachtGemiddelde(niveau))"
     }
 
     @ViewBuilder private var x01Potje: some View {
@@ -237,22 +276,44 @@ struct NieuwPotjeScherm: View {
     }
 
     private func naam(_ i: Int) -> String {
-        let n = namen[i].trimmingCharacters(in: .whitespaces)
-        return n.isEmpty ? "Speler \(i + 1)" : n
+        Namen.gebruikt(namen[i], plek: i)
+    }
+
+    /// Twee keer dezelfde naam (Dartbot telt mee): dan kan Start niet.
+    private var dubbel: Bool {
+        Namen.dubbel((0..<aantal).map(naam) + (bot ? ["Dartbot"] : []))
+    }
+
+    /// Bewaarde namen die nog niet gekozen zijn.
+    private var naamOpties: [String] {
+        let gekozen = Set((0..<aantal).map { Namen.sleutel(naam($0)) })
+        return Namen.uniek(voorkeuren.namen).filter { !gekozen.contains(Namen.sleutel($0)) }
+    }
+
+    private func beginCricket(_ spelers: [String]) {
+        voorkeuren.cricketLegs = cricketLegs
+        voorkeuren.cricketSpelers = aantal
+        var instellingen = CricketInstellingen(spelers: spelers, legs: cricketLegs, beginner: beginner)
+        if bot {
+            voorkeuren.dartbotNiveau = niveau
+            instellingen.spelers.append("Dartbot")
+            instellingen.dartbot = niveau
+        }
+        startCricket(instellingen)
+        dismiss()
     }
 
     private func begin() {
+        guard !dubbel else { return }
         let spelers = (0..<aantal).map(naam)
         voorkeuren.onthoud(spelers)
-        if botKeuze { voorkeuren.dartbotAan = metBot }
+        if botKeuze && !cricket { voorkeuren.dartbotAan = metBot }
         voorkeuren.laatsteIsCricket = cricket
         if cricket {
-            voorkeuren.cricketLegs = cricketLegs
-            voorkeuren.cricketSpelers = aantal
-            startCricket(CricketInstellingen(spelers: spelers, legs: cricketLegs, beginner: beginner))
-            dismiss()
+            beginCricket(spelers)
             return
         }
+        voorkeuren.scoreInvoer = scoreInvoer
         voorkeuren.legsPerSet = legs
         voorkeuren.sets = sets
         voorkeuren.aantalSpelers = aantal

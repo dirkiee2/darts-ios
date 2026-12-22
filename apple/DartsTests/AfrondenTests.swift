@@ -9,13 +9,15 @@ final class AfrondenTests: XCTestCase {
     private var container: ModelContainer!
     private var x01: SpelModel!
     private var cricket: CricketModel!
+    private var killer: KillerModel!
     private var toernooi: ToernooiModel!
 
     override func setUpWithError() throws {
         opslag = UserDefaults(suiteName: "darts.tests.\(UUID().uuidString)")
         container = try Opslag.inGeheugen()
-        x01 = SpelModel(opslag: opslag, stem: nil)
+        x01 = SpelModel(opslag: opslag, tikRust: .zero, stem: nil)
         cricket = CricketModel(opslag: opslag, stem: nil)
+        killer = KillerModel(opslag: opslag, stem: nil)
         toernooi = ToernooiModel(opslag: opslag)
     }
 
@@ -39,7 +41,7 @@ final class AfrondenTests: XCTestCase {
     }
 
     private func startNieuw() {
-        OpenPotje.startX01(Instellingen(spelers: ["Kees", "Klaas"]), x01: x01, cricket: cricket,
+        OpenPotje.startX01(Instellingen(spelers: ["Kees", "Klaas"]), x01: x01, cricket: cricket, killer: killer,
                            toernooi: toernooi, context: context)
     }
 
@@ -55,6 +57,18 @@ final class AfrondenTests: XCTestCase {
         XCTAssertEqual(x01.spel?.instellingen.spelers, ["Kees", "Klaas"])
         // Nog een keer starten bewaart niets extra: het nieuwe potje is nog bezig.
         startNieuw()
+        XCTAssertEqual(try rijen().count, 1)
+    }
+
+    /// "Stoppen en meedoen" bewaart het open potje; daarna mag het niet nog eens bewaard kunnen worden.
+    func testBewaardPotjeGaatDichtEnTeltMaarEenKeer() throws {
+        var spel = Spel(Instellingen(spelers: ["Jan", "Piet"], legsPerSet: 1, sets: 1))
+        wint(&spel)
+        x01.zet(spel)
+        for _ in 0..<2 {
+            XCTAssertTrue(Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context))
+        }
+        XCTAssertNil(x01.spel)
         XCTAssertEqual(try rijen().count, 1)
     }
 

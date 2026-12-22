@@ -11,25 +11,28 @@ struct ToernooiEindeScherm: View {
 
     var body: some View {
         let volgorde = ToernooiUitslag.van(toernooi)?.volgorde ?? toernooi.stand.map(\.speler)
+        let punten = Hoogtepunten(toernooi)
         NavigationStack {
-            inhoud(volgorde)
+            inhoud(volgorde, punten)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Terug naar het toernooi", action: terug)
                             .accessibilityIdentifier("toernooiTerug")
                     }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        DeelKnop(plaatje: DeelToernooi(
+                            titel: "\(winnaar(volgorde)) wint het toernooi!", onderkop: onderkop,
+                            namen: toernooi.spelers, volgorde: volgorde, punten: punten))
+                    }
                 }
         }
     }
 
-    private func inhoud(_ volgorde: [Int]) -> some View {
+    private func inhoud(_ volgorde: [Int], _ punten: Hoogtepunten) -> some View {
         ScrollView {
             VStack(spacing: 20) {
-                Image(systemName: "trophy.fill")
-                    .font(.system(size: 64))
-                    .foregroundStyle(Color(UIColor.systemYellow))
-                    .symbolEffect(.bounce, options: .nonRepeating, value: getoond)
+                Prijs(grootte: 64)
                     .padding(.top, 24)
                 Text("\(winnaar(volgorde)) wint het toernooi!")
                     .font(.largeTitle.bold())
@@ -39,21 +42,21 @@ struct ToernooiEindeScherm: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 EindstandKaart(namen: toernooi.spelers, volgorde: volgorde)
-                HoogtepuntenKaart(punten: Hoogtepunten(toernooi))
+                HoogtepuntenKaart(punten: punten)
             }
             .padding()
         }
         .dartsAchtergrond()
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaBar(edge: .bottom) {
             Button(action: klaar) {
                 Text("Klaar").font(.headline).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color.knopGroen)
             .buttonBorderShape(.capsule)
             .controlSize(.large)
             .padding(.horizontal)
             .padding(.vertical, 8)
-            .background(Color(UIColor.systemGroupedBackground))
             .accessibilityIdentifier("toernooiKlaar")
         }
         .onAppear { getoond = true }
@@ -75,6 +78,7 @@ struct ToernooiEindeScherm: View {
 struct EindstandKaart: View {
     let namen: [String]
     let volgorde: [Int]
+    var id: String = "toernooiEindstandKaart"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -98,7 +102,7 @@ struct EindstandKaart: View {
         }
         .kaartStijl()
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("toernooiEindstandKaart")
+        .accessibilityIdentifier(id)
     }
 }
 
@@ -135,7 +139,7 @@ struct Hoogtepunten {
     }
 }
 
-private struct HoogtepuntenKaart: View {
+struct HoogtepuntenKaart: View {
     let punten: Hoogtepunten
 
     var body: some View {

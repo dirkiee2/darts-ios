@@ -24,17 +24,85 @@ jobs:
       - uses: actions/checkout@v4
       - name: Liquid Glass-controle (SwiftUI)
         run: python3 tools/liquid-glass/check_glass.py apple --target 26.0 --strict
+      - name: Privacytekst in app en docs gelijk
+        run: python3 scripts/controleer-privacy.py
 
-  native:
+  # Tests en schermafbeeldingen lopen tegelijk op twee Macs: samen ± 30 minuten in plaats van ± 45.
+  # (Tests over twee simulators verdelen liep hier vast: de Xcode 27-simulator laat zich niet goed klonen.)
+  tests:
     needs: check
-    runs-on: macos-latest
-    timeout-minutes: 60
+    runs-on: xcode-27
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Privacy-manifest controleren
         run: plutil -lint apple/Darts/PrivacyInfo.xcprivacy
-      - name: Xcode-versie & XcodeGen
+      - name: Xcode 27.2 kiezen & XcodeGen
         run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcodebuild -version
+          brew install xcodegen
+          cd apple && xcodegen generate
+      - name: Simulator kiezen
+        run: |
+          SIM_UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          data = json.load(sys.stdin)["devices"]
+          def versie(rt):
+              m = re.search(r"iOS-([0-9-]+)$", rt)
+              return tuple(int(x) for x in m.group(1).split("-")) if m else ()
+          runtimes = sorted((rt for rt in data if versie(rt)), key=versie)
+          devs = [d for rt in runtimes for d in data[rt]]
+          uit = ("Plus", "Max", "SE", "Duo")
+          pick = []
+          for rt in reversed(runtimes):
+              pick = [d for d in data[rt] if d["name"].startswith("iPhone") and not any(w in d["name"] for w in uit)]
+              if pick: break
+          gekozen = (pick or devs)[-1]
+          rt = next((r for r in runtimes if gekozen in data[r]), "?")
+          print("Gekozen:", gekozen["name"], rt.split(".")[-1], file=sys.stderr)
+          print(gekozen["udid"])
+          ')
+          echo "Test-simulator: $SIM_UDID"
+          echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
+      - name: Tests in de simulator
+        run: |
+          set -o pipefail
+          # Eerst de simulator helemaal opstarten: de Xcode 27-simulator haalt anders soms de starttijd van de tests niet.
+          xcrun simctl boot "$SIM_UDID" || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          test_ronde() {
+            xcodebuild test -project apple/Darts.xcodeproj -scheme Darts \
+              -destination "platform=iOS Simulator,id=$SIM_UDID" \
+              -derivedDataPath build-native > test.log 2>&1
+          }
+          # Mislukt de hele ronde (vaak een haperende simulator), dan één keer helemaal opnieuw; alles moet dan slagen.
+          test_ronde || { echo "Eerste testronde mislukt, nog één keer:"; grep -E "error:|FOUT|timed out|process ID" test.log | sort -u | head -n 20; rm -rf build-native/Logs/Test; test_ronde; } || {
+              grep -E "\.swift:[0-9]+:[0-9]+: error|error:|recorded an issue|✘|failed" test.log | grep -v "^ *-" | sort -u | head -n 80
+              tail -n 80 test.log
+              R=$(ls -d build-native/Logs/Test/*.xcresult 2>/dev/null | tail -n 1)
+              if [ -n "$R" ]; then
+                echo "=== Samenvatting van de mislukte tests ==="
+                xcrun xcresulttool get test-results summary --path "$R" --compact 2>/dev/null | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)
+          for f in d.get("testFailures", []):
+              print("FOUT:", f.get("testIdentifierString", f.get("testName")), "-", f.get("failureText"))
+          ' || true
+              fi
+              exit 1
+            }
+          grep -E "✔|✘|Test run|Executed|passed|failed" test.log | tail -n 40
+
+  schermen:
+    needs: check
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode 27.2 kiezen & XcodeGen
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
           xcodebuild -version
           brew install xcodegen
           cd apple && xcodegen generate
@@ -50,27 +118,6 @@ jobs:
                 --platform iOS --rendition "$mode" --width 512 --height 512 --scale 2
             done
           fi
-      - name: Simulator kiezen
-        run: |
-          SIM_UDID=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          devs = [d for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS" in rt for d in ds]
-          pick = [d for d in devs if d["name"].startswith("iPhone") and "Plus" not in d["name"] and "Max" not in d["name"] and "SE" not in d["name"]]
-          print((pick or devs)[-1]["udid"])
-          ')
-          echo "Test-simulator: $SIM_UDID"
-          echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
-      - name: Tests in de simulator
-        run: |
-          set -o pipefail
-          xcodebuild test -project apple/Darts.xcodeproj -scheme Darts \
-            -destination "platform=iOS Simulator,id=$SIM_UDID" \
-            -derivedDataPath build-native > test.log 2>&1 || {
-              grep -E "\.swift:[0-9]+:[0-9]+: error|error:|recorded an issue|✘|failed" test.log | grep -v "^ *-" | sort -u | head -n 80
-              tail -n 80 test.log
-              exit 1
-            }
-          grep -E "✔|✘|Test run|Executed|passed|failed" test.log | tail -n 40
       - name: App bouwen voor de simulator
         run: |
           set -o pipefail

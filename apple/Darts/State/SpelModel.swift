@@ -12,6 +12,22 @@ final class SpelModel {
     private(set) var toernooiWedstrijd: Int?
     /// Wat er nu op het cijferblok is ingetikt.
     private(set) var invoer = ""
+    private(set) var scoreInvoer: ScoreInvoer = .totaal
+    var perPijl: Bool {
+        // Maak de beurt altijd af, ook als na een misser geen finish meer mogelijk is.
+        if spel?.worpen.isEmpty == false { return true }
+        switch scoreInvoer {
+        case .totaal: return false
+        case .perPijl: return true
+        case .finish:
+            guard let spel else { return false }
+            let stand = spel.stand
+            let wie = stand.aanBeurt
+            return stand.winnaar == nil && (spel.instellingen.dartbot == nil || wie != 1)
+                && stand.isIn[wie] && Uitgooi.kanUitgooien(stand.rest[wie])
+        }
+    }
+    var keer = 1
     /// Wacht op het antwoord "met hoeveel pijlen uitgegooid?" (score en het minste aantal pijlen).
     private(set) var vraagPijlen: (score: Int, minst: Int)?
     /// Telt op bij elke geweigerde invoer (voor de trilling).
@@ -24,6 +40,10 @@ final class SpelModel {
     private var eigenStemAan = true
     /// De stem-instelling staat in de gedeelde `Stem`, zodat X01 en Cricket dezelfde waarde zien.
     var stemAan: Bool { stem?.aan ?? eigenStemAan }
+    /// Praat de stem nu? (De spraakinvoer luistert dan niet mee.)
+    var praat: Bool { stem?.praat ?? false }
+    /// De gedeelde stem, zodat de spraakinvoer de audio-sessie met hem kan delen.
+    var stemObject: Stem? { stem }
 
     /// Dartbot is aan de beurt en wacht even voordat hij gooit: de invoer staat dan uit.
     private(set) var botDenkt = false
@@ -38,7 +58,15 @@ final class SpelModel {
     var wachtijd: Duration
     /// Hoe lang zijn pijlen in beeld blijven nadat hij gegooid heeft.
     var zichttijd: Duration
-
+    /// Na een spelerwissel telt een tik op OK of een snelknop zo lang niet (een dubbele tik wordt dan geen 0
+    /// voor de volgende speler). Tests en proefstanden zetten `.zero`.
+    var tikRust: Duration
+    /// Na het laatste cijfer wissen, na OK en na ongedaan blijft de wis-toets nog even een (dove) wis-toets, daarna
+    /// wordt hij de terug-toets. Zo maakt een extra tik op wis geen beurt ongedaan. Tests en proefstanden zetten `.zero`.
+    var wisRust: Duration
+    /// De wis-toets is nog in rust: hij doet niets en wordt nog geen terug-toets.
+    private(set) var wisBlok = false
+    @ObservationIgnored private var wisTaak: Task<Void, Never>?
     @ObservationIgnored private let opslag: UserDefaults
     @ObservationIgnored private let stem: Stem?
     /// De lopende bot-beurt (wachten, dan gooien); `nil` als hij niets te doen heeft.
@@ -46,14 +74,20 @@ final class SpelModel {
     @ObservationIgnored private var zichtTaak: Task<Void, Never>?
     /// Dartbot plant en gooit alleen zolang het spelscherm in beeld is.
     @ObservationIgnored private var zichtbaar = false
+    /// Het moment waarop de laatste beurt is afgerond (voor `tikRust`).
+    @ObservationIgnored private var laatsteWissel: ContinuousClock.Instant?
     @ObservationIgnored var toeval = VasteToeval(zaad: UInt64.random(in: 0...UInt64.max))
 
-    init(opslag: UserDefaults = .standard, stem: Stem? = nil,
-         wachtijd: Duration = .milliseconds(1500), zichttijd: Duration = .seconds(2)) {
+    init(opslag: UserDefaults = .standard, tikRust: Duration = .milliseconds(400), stem: Stem? = nil,
+         wachtijd: Duration = .milliseconds(1500), zichttijd: Duration = .seconds(2),
+         wisRust: Duration = .seconds(1)) {
         self.opslag = opslag
         self.stem = stem
         self.wachtijd = wachtijd
         self.zichttijd = zichttijd
+        self.tikRust = tikRust
+        self.wisRust = wisRust
+        scoreInvoer = Voorkeuren(opslag: opslag).scoreInvoer
         eigenStemAan = Voorkeuren(opslag: opslag).stem
         stem?.aan = eigenStemAan
         if let data = opslag.data(forKey: SpelModel.sleutel),
@@ -77,7 +111,11 @@ final class SpelModel {
         stem?.stil()
         stopBot()
         botPijlen = nil
+        laatsteWissel = nil
+        beeindigWisRust()
         spel = nieuw
+        keer = 1
+        scoreInvoer = Voorkeuren(opslag: opslag).scoreInvoer
         self.toernooiWedstrijd = nieuw == nil ? nil : toernooiWedstrijd
         invoer = ""
         vraagPijlen = nil
@@ -102,19 +140,102 @@ final class SpelModel {
 
     func revanche() {
         guard let spel else { return }
-        zet(spel.revanche())
+        let nieuw = spel.revanche()
+        let gewoon = toernooiWedstrijd == nil
+        zet(nieuw)
+        // Een gewoon potje: "Nog een keer" op het beginscherm moet de beginner van deze revanche kennen.
+        if gewoon {
+            Voorkeuren(opslag: opslag).bewaarLaatste(nieuw.instellingen)
+        }
+    }
+
+    // MARK: Per pijl
+
+    var heeftInvoer: Bool { !invoer.isEmpty || spel?.worpen.isEmpty == false }
+
+    func zetPerPijl(_ aan: Bool, wisInvoer: Bool = false) {
+        zetScoreInvoer(aan ? .perPijl : .totaal, wisInvoer: wisInvoer)
+    }
+
+    func zetScoreInvoer(_ keuze: ScoreInvoer, wisInvoer: Bool = false) {
+        guard keuze != scoreInvoer, vraagPijlen == nil, !heeftInvoer || wisInvoer else { return }
+        spel?.wisLopendePijlen()
+        invoer = ""
+        keer = 1
+        scoreInvoer = keuze
+        Voorkeuren(opslag: opslag).scoreInvoer = keuze
+        bewaar()
+    }
+
+    func gooiPijl(_ vak: Int, keer: Int) {
+        guard perPijl, var spel, !botDenkt, !botIsAanBeurt, vraagPijlen == nil else { return }
+        // De eerste pijl van een nieuwe speler telt pas na de rusttijd (een dubbele tik op de derde pijl).
+        if spel.worpen.isEmpty, inRust { return }
+        let voor = spel.stand
+        do {
+            let resultaat = try spel.gooiPijl(vak, keer: keer)
+            self.keer = 1
+            if let resultaat {
+                verwerkBeurt(spel, resultaat, voor: voor)
+            } else {
+                self.spel = spel
+                botPijlen = nil
+                bewaar()
+            }
+        } catch let fout as Invoerfout {
+            laatsteFout = fout
+            fouten += 1
+        } catch {}
+    }
+
+    /// Dezelfde opslag, omroep en tegenstander voor een beurt in beide invoerstanden.
+    private func verwerkBeurt(_ spel: Spel, _ resultaat: Gebeurtenis, voor: Stand) {
+        self.spel = spel
+        invoer = ""
+        botPijlen = nil
+        if voor.aanBeurt != spel.stand.aanBeurt { laatsteWissel = .now }
+        startWisRust()
+        meld(resultaat)
+        omroep(resultaat, score: spel.beurten.last?.score ?? 0, voor: voor)
+        bewaar()
+        planBot()
     }
 
     // MARK: Cijferblok
 
     func tik(_ cijfer: Int) {
-        guard invoer.count < 3, !botDenkt else { return }
+        guard !perPijl, invoer.count < 3, !botDenkt else { return }
         if invoer == "0" { invoer = "" }
         invoer += String(cijfer)
     }
 
     func wis() {
-        if !botDenkt, !invoer.isEmpty { invoer.removeLast() }
+        guard !botDenkt, !invoer.isEmpty else { return }
+        invoer.removeLast()
+        if invoer.isEmpty { startWisRust() }
+    }
+
+    /// Zet de wis-toets een tijdje op slot (zie `wisRust`).
+    private func startWisRust() {
+        wisTaak?.cancel()
+        wisTaak = nil
+        guard wisRust > .zero else {
+            wisBlok = false
+            return
+        }
+        wisBlok = true
+        let rust = wisRust
+        wisTaak = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: rust) } catch { return }
+            self?.wisBlok = false
+            self?.wisTaak = nil
+        }
+    }
+
+    private func beeindigWisRust() {
+        wisTaak?.cancel()
+        wisTaak = nil
+        wisBlok = false
     }
 
     /// OK: de ingetikte score (leeg = 0) als beurt.
@@ -127,8 +248,14 @@ final class SpelModel {
         gooi(score)
     }
 
+    /// Valt een tik binnen de rusttijd na de vorige beurt? Dan telt hij niet.
+    private var inRust: Bool {
+        guard let laatsteWissel else { return false }
+        return ContinuousClock.now < laatsteWissel.advanced(by: tikRust)
+    }
+
     func gooi(_ score: Int) {
-        guard var spel, !botDenkt, !botIsAanBeurt else { return }
+        guard !perPijl, var spel, !botDenkt, !botIsAanBeurt, !inRust else { return }
         let stand = spel.stand
         let rest = stand.rest[stand.aanBeurt]
         if score == rest, let minst = Uitgooi.minstePijlen(rest), minst < 3 {
@@ -137,13 +264,7 @@ final class SpelModel {
         }
         do {
             let g = try spel.gooi(score)
-            self.spel = spel
-            invoer = ""
-            botPijlen = nil
-            meld(g)
-            omroep(g, score: score, voor: stand)
-            bewaar()
-            planBot()
+            verwerkBeurt(spel, g, voor: stand)
         } catch let fout as Invoerfout {
             laatsteFout = fout
             fouten += 1
@@ -157,21 +278,23 @@ final class SpelModel {
         vraagPijlen = nil
         guard let pijlen else { return }
         if let g = try? spel.gooi(vraag.score, pijlen: pijlen) {
-            self.spel = spel
-            invoer = ""
-            botPijlen = nil
-            meld(g)
-            omroep(g, score: vraag.score, voor: stand)
-            bewaar()
-            planBot()
+            verwerkBeurt(spel, g, voor: stand)
         }
     }
 
     /// Kan er iets ongedaan gemaakt worden? Tegen Dartbot pas als jij zelf gegooid hebt.
     var kanOngedaan: Bool {
         guard let spel else { return false }
+        if !spel.worpen.isEmpty { return true }
         if spel.instellingen.dartbot == nil { return !spel.beurten.isEmpty }
         return spel.beurten.contains { $0.speler == 0 }
+    }
+
+    var corrigeertPijl: Bool {
+        guard let spel, scoreInvoer != .totaal || !spel.worpen.isEmpty else { return false }
+        if !spel.worpen.isEmpty { return true }
+        let laatste = spel.beurten.last { spel.instellingen.dartbot == nil || $0.speler == 0 }
+        return laatste?.worpen != nil
     }
 
     func ongedaan() {
@@ -179,15 +302,15 @@ final class SpelModel {
         stopBot()
         botPijlen = nil
         stem?.stil()
-        if spel.instellingen.dartbot == nil {
-            spel.ongedaan()
-        } else {
-            // Haal beurten weg tot en met jouw laatste beurt (en dus ook die van de bot erna).
-            while let laatste = spel.beurten.last {
-                spel.ongedaan()
-                if laatste.speler == 0 { break }
-            }
+        keer = 1
+        laatsteWissel = nil
+        startWisRust()
+        // Bij een nieuwe, nog onvoltooide beurt blijft het antwoord van de bot staan.
+        if spel.worpen.isEmpty, spel.instellingen.dartbot != nil {
+            while spel.beurten.last?.speler == 1 { spel.ongedaan() }
         }
+        // De volgende speler kan in totaalstand staan, terwijl de vorige per pijl gooide.
+        spel.ongedaan(perPijl: corrigeertPijl)
         self.spel = spel
         invoer = ""
         melding = nil
@@ -270,6 +393,7 @@ final class SpelModel {
         botPijlen = beurt.pijlen
         botScore = bust ? 0 : beurt.score
         botBust = bust
+        laatsteWissel = .now
         meld(gebeurtenis, bot: true)
         omroep(gebeurtenis, score: beurt.score, voor: stand)
         bewaar()
