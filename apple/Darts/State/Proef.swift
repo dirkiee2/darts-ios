@@ -2,6 +2,7 @@ import Foundation
 import SwiftData
 
 /// Voorbeeldgegevens voor tests en schermafbeeldingen: `-dartsProef leeg|opnieuw|twee|een|vier|doublein|einde|eindevier|cricket-bot|cricket-bot-denkt|toernooi|toernooiklaar`.
+/// Met `-dartsScherm over` of `privacy` (het scherm Over Darts) is `leeg` genoeg.
 /// Gebruikt een eigen opslag, zodat echte gegevens nooit geraakt worden.
 enum Proef {
     static var modus: String? { UserDefaults.standard.string(forKey: "dartsProef") }

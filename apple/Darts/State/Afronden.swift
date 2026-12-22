@@ -18,8 +18,7 @@ enum Afronden {
             borden.stopPotje(wedstrijd)
         }
         if let spel = cricket.spel, let u = Uitslag.van(spel) {
-            context.insert(u)
-            try? context.save()
+            Bewaren.voer(context, bijFout: .wachten) { context.insert(u) }
         }
     }
 
@@ -36,8 +35,7 @@ enum Afronden {
         } else if wedstrijd != nil {
             // Het toernooi is weg (bijvoorbeeld door de leider gestopt): de leider heeft de uitslag, hier niets bewaren.
         } else if let u = Uitslag.van(spel) {
-            context.insert(u)
-            try? context.save()
+            Bewaren.voer(context, bijFout: .wachten) { context.insert(u) }
         }
     }
 }

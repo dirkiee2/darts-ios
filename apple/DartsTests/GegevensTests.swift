@@ -56,7 +56,7 @@ final class GegevensTests: XCTestCase {
 
     func testBackupBevatAllesEnHetToestelBlijftGelijk() throws {
         _ = try vul()
-        let b = Gegevens.backup(context: context, opslag: opslag)
+        let b = try Gegevens.backup(context: context, opslag: opslag)
         XCTAssertEqual(b.uitslagen.count, 2)
         XCTAssertEqual(b.toernooien.count, 1)
         XCTAssertEqual(b.oefeningen.count, 1)
@@ -89,7 +89,7 @@ final class GegevensTests: XCTestCase {
 
     func testKapotOfVreemdBestandLaatAllesStaan() throws {
         _ = try vul()
-        let voor = Gegevens.backup(context: context, opslag: opslag)
+        let voor = try Gegevens.backup(context: context, opslag: opslag)
         XCTAssertEqual(Gegevens.importeer(Data("geen json".utf8), context: context, opslag: opslag),
                        "Dit bestand is geen back-up van Darts.")
         XCTAssertEqual(Gegevens.importeer(Data("{\"versie\":1}".utf8), context: context, opslag: opslag),
@@ -202,8 +202,8 @@ final class GegevensTests: XCTestCase {
         _ = try vul()
         context.insert(Proef.uitslagen()[2])
         try context.save()
-        var a = Gegevens.backup(context: context, opslag: opslag)
-        var b = Gegevens.backup(context: context, opslag: opslag)
+        var a = try Gegevens.backup(context: context, opslag: opslag)
+        var b = try Gegevens.backup(context: context, opslag: opslag)
         a.gemaakt = Date(timeIntervalSince1970: 0)
         b.gemaakt = Date(timeIntervalSince1970: 0)
         XCTAssertEqual(try BackupCodec.codeer(a), try BackupCodec.codeer(b))

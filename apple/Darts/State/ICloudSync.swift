@@ -195,7 +195,11 @@ final class ICloudSync {
             guard aan else { return }
             for daar in gelezen.backups {
                 // Geen await tussen `hier`, de samenvoeging en het toepassen: anders kan het resultaat verouderd zijn.
-                let hier = Gegevens.backup(context: context, opslag: opslag)
+                // Niet te lezen? Dan niet samenvoegen en niets schrijven.
+                guard let hier = try? Gegevens.backup(context: context, opslag: opslag) else {
+                    status = .nietBereikbaar
+                    return
+                }
                 let s = Samenvoegen.sync(hier: hier, daar: daar)
                 guard Self.heeftWerk(s) else { continue }
                 // Mislukt het toepassen, dan is er niets veranderd; dan gaat het met het volgende bestand verder.
@@ -210,7 +214,10 @@ final class ICloudSync {
         }
 
         guard aan else { return }
-        let eigen = Gegevens.backup(context: context, opslag: opslag)
+        guard let eigen = try? Gegevens.backup(context: context, opslag: opslag) else {
+            status = .nietBereikbaar
+            return
+        }
         let vorige = laatsteInhoud
         let uitkomst = await Task.detached { () -> (gelukt: Bool, inhoud: Data?) in
             do {

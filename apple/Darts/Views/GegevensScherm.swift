@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct GegevensScherm: View {
     @Environment(\.modelContext) private var context
     @Environment(ICloudSync.self) private var sync
+    @Environment(\.opslagWerkt) private var opslagWerkt
     @State private var exportURL: URL?
     @State private var exportMislukt = false
     @State private var bezigMetImport = false
@@ -15,8 +16,11 @@ struct GegevensScherm: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if !opslagWerkt { GeenOpslagKaart() }
                 icloudKaart
+                    .disabled(!opslagWerkt)
                 bestandKaart
+                    .disabled(!opslagWerkt)
                 if bezigMetImport { ProgressView().frame(maxWidth: .infinity) }
                 if let uitkomst { uitkomstKaart(uitkomst) }
                 if exportMislukt {
@@ -36,22 +40,22 @@ struct GegevensScherm: View {
         .dartsAchtergrond()
         .navigationTitle("Back-up en iCloud")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await maakExport() }
+        .task { if opslagWerkt { await maakExport() } }
         .fileImporter(isPresented: $kiesBestand, allowedContentTypes: [.json]) { resultaat in
             leesBestand(resultaat)
         }
     }
 
     private var statusTekst: String? {
-        sync.aan ? sync.status.tekst : ICloudStatus.uit.tekst
+        opslagWerkt && sync.aan ? sync.status.tekst : ICloudStatus.uit.tekst
     }
 
     private var icloudKaart: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Toggle("Bewaar in iCloud", isOn: Binding(get: { sync.aan }, set: { sync.zetAan($0) }))
+            Toggle("Bewaar in iCloud", isOn: Binding(get: { opslagWerkt && sync.aan }, set: { sync.zetAan($0) }))
                 .font(.headline)
                 .accessibilityIdentifier("icloudSchakelaar")
-            Text(sync.aan ? "Je uitslagen staan op al je apparaten met hetzelfde Apple ID."
+            Text(opslagWerkt && sync.aan ? "Je uitslagen staan op al je apparaten met hetzelfde Apple ID."
                           : "Je uitslagen blijven alleen op deze iPhone.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -133,7 +137,11 @@ struct GegevensScherm: View {
 
     /// Schrijft het bestand klaar voor het deelblad. Het zware werk (coderen en schrijven) gebeurt niet op de hoofdlijn.
     private func maakExport() async {
-        let backup = Gegevens.backup(context: context, opslag: Verwijderd.standaard)
+        guard let backup = try? Gegevens.backup(context: context, opslag: Verwijderd.standaard) else {
+            exportURL = nil
+            exportMislukt = true
+            return
+        }
         let naam = "Darts back-up \(Opmaak.bestandsdatum(.now)).json"
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(naam)
         let gelukt = await Task.detached(priority: .userInitiated) { () -> Bool in

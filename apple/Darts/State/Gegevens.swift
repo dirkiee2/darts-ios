@@ -174,11 +174,11 @@ enum Gegevens {
         #endif
     }
 
-    /// Alles wat bewaard is, als back-upbestand.
-    static func backup(context: ModelContext, opslag: UserDefaults) -> Backup {
-        let uitslagen = (try? context.fetch(FetchDescriptor<Uitslag>())) ?? []
-        let toernooien = (try? context.fetch(FetchDescriptor<ToernooiUitslag>())) ?? []
-        let oefeningen = (try? context.fetch(FetchDescriptor<OefenUitslag>())) ?? []
+    /// Alles wat bewaard is, als back-upbestand. Lukt het lezen niet, dan een fout: nooit een half bestand.
+    static func backup(context: ModelContext, opslag: UserDefaults) throws -> Backup {
+        let uitslagen = try context.fetch(FetchDescriptor<Uitslag>())
+        let toernooien = try context.fetch(FetchDescriptor<ToernooiUitslag>())
+        let oefeningen = try context.fetch(FetchDescriptor<OefenUitslag>())
         return Backup(versie: Backup.huidigeVersie, gemaakt: .now, toestel: toestel(opslag),
                       uitslagen: uitslagen.map { UitslagGegevens($0) }.sorted { $0.sleutel < $1.sleutel },
                       toernooien: toernooien.map { ToernooiGegevens($0) }.sorted { $0.sleutel < $1.sleutel },
@@ -189,13 +189,7 @@ enum Gegevens {
 
     /// Past een samenvoeging toe. Eén keer bewaren aan het eind; bij een fout niets veranderd.
     static func pasToe(_ s: Samenvoeging, context: ModelContext, opslag: UserDefaults) throws {
-        do {
-            try wijzig(s, context: context)
-            try context.save()
-        } catch {
-            context.rollback()
-            throw error
-        }
+        try Bewaren.draaiTerugBijFout(context) { try wijzig(s, context: context) }
         Verwijderd.bewaar(s.nieuweVerwijderingen, in: opslag)
         Verwijderd.bewaarTeruggezet(s.nieuweTeruggezet, in: opslag)
         Verwijderd.vergeet(s.vergeten, in: opslag)
@@ -251,9 +245,10 @@ enum Gegevens {
         if bestand.uitslagen.isEmpty && bestand.toernooien.isEmpty && bestand.oefeningen.isEmpty {
             return ImportUitkomst(tekst: "Dit back-upbestand is leeg.", gelukt: false)
         }
-        let hier = backup(context: context, opslag: opslag)
-        let s = Samenvoegen.terugzetten(hier: hier, bestand: bestand, nu: .now)
+        let s: Samenvoeging
         do {
+            let hier = try backup(context: context, opslag: opslag)
+            s = Samenvoegen.terugzetten(hier: hier, bestand: bestand, nu: .now)
             try pasToe(s, context: context, opslag: opslag)
         } catch {
             return ImportUitkomst(tekst: "Terugzetten is niet gelukt. Er is niets veranderd.", gelukt: false)

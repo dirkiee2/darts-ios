@@ -37,9 +37,9 @@ shot() {
   local name="$1" mode="$2"; shift 2
   xcrun simctl ui "$DEVICE" appearance "$mode" || true
   xcrun simctl terminate "$DEVICE" "$BUNDLE" 2>/dev/null || true
-  xcrun simctl launch "$DEVICE" "$BUNDLE" "$@"
+  xcrun simctl launch "$DEVICE" "$BUNDLE" "$@" || return 1
   sleep "${SLAAP:-5}"
-  xcrun simctl io "$DEVICE" screenshot "$OUT/$name.png"
+  xcrun simctl io "$DEVICE" screenshot "$OUT/$name.png" || return 1
   # Een leeg scherm (alleen de statusbalk) is een heel klein bestand: de app was nog niet klaar. Dan één keer opnieuw, langer wachten.
   if [ "$(wc -c < "$OUT/$name.png")" -lt 100000 ]; then
     echo "  $name lijkt leeg, nog een keer"
@@ -97,6 +97,10 @@ shot 7i-meedoen light -dartsProef leeg -dartsScherm meedoen
 shot 7i2-meedoen-leeg light -dartsProef leeg -dartsScherm meedoen-leeg
 shot 8g-gegevens light -dartsProef leeg -dartsScherm gegevens
 shot 8g2-gegevens-donker dark -dartsProef leeg -dartsScherm gegevens
+shot 8j-over light -dartsProef leeg -dartsScherm over
+shot 8j2-over-donker dark -dartsProef leeg -dartsScherm over
+shot 8j3-privacy light -dartsProef leeg -dartsScherm privacy
+shot 8j4-privacy-donker dark -dartsProef leeg -dartsScherm privacy
 shot 1d-start-groot light -dartsProef twee -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
 shot 8-oefenen light -dartsProef twee -dartsScherm oefenen
 shot 8b-bobs27 light -dartsProef twee -dartsScherm oefen-bobs27
@@ -142,3 +146,66 @@ shot 9o-cricket-bot light -dartsProef cricket-bot -dartsScherm cricket
 shot 9o2-cricket-bot-donker dark -dartsProef cricket-bot -dartsScherm cricket
 shot 9o3-cricket-bot-denkt light -dartsProef cricket-bot-denkt -dartsScherm cricket
 shot 9p-nieuw-cricket-bot light -dartsProef leeg -dartsScherm nieuw-cricket-bot
+
+# Korte reeks op andere toestellen: de kleinste iPhone (k-…) en een iPad, waarop de iPhone-app in een venster draait (p-…).
+# Lukt iets niet (geen toestel, of de app mag er niet op), dan staat dat in de log en gaat de rest gewoon door.
+
+# kies <klein|ipad>: de udid van het toestel, of niets.
+kies() {
+  xcrun simctl list devices available -j | python3 -c '
+import json, re, sys
+data = json.load(sys.stdin)["devices"]
+def versie(rt):
+    m = re.search(r"iOS-([0-9-]+)$", rt)
+    return tuple(int(x) for x in m.group(1).split("-")) if m else ()
+runtimes = sorted((rt for rt in data if versie(rt) >= (26,)), key=versie, reverse=True)
+devs = [d for rt in runtimes for d in data[rt]]
+if sys.argv[1] == "klein":
+    iphones = [d for d in devs if d["name"].startswith("iPhone")]
+    wensen = (r"\bSE\b", r"\bmini\b", r"\d+e$")
+    lijst = next((l for l in ([d for d in iphones if re.search(w, d["name"])] for w in wensen) if l), [])
+else:
+    ipads = [d for d in devs if d["name"].startswith("iPad")]
+    lijst = [d for d in ipads if "mini" in d["name"] or "(A" in d["name"]] or ipads
+if lijst:
+    print("Gekozen:", lijst[0]["name"], file=sys.stderr)
+    print(lijst[0]["udid"])
+' "$1"
+}
+
+# korte_reeks <voorvoegsel> <klein|ipad> <omschrijving>
+korte_reeks() {
+  local p="$1" wat="$3" toestel
+  toestel=$(kies "$2") || toestel=""
+  if [ -z "$toestel" ]; then
+    echo "OVERGESLAGEN: geen $wat beschikbaar, dus geen $p-schermafbeeldingen."
+    return 0
+  fi
+  xcrun simctl shutdown "$DEVICE" 2>/dev/null || true
+  DEVICE="$toestel"
+  xcrun simctl boot "$DEVICE" 2>/dev/null || true
+  if ! { xcrun simctl bootstatus "$DEVICE" -b && xcrun simctl install "$DEVICE" "$APP"; }; then
+    echo "OVERGESLAGEN: de app kan niet op de $wat, dus geen $p-schermafbeeldingen."
+    return 0
+  fi
+  xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+  # Eerst een wegwerpopname: de eerste start op een vers toestel is traag.
+  SLAAP=12 shot "$p-wegwerp" light -dartsProef leeg || true
+  rm -f "$OUT/$p-wegwerp.png"
+  kort "$p-1-begin" -dartsProef twee
+  kort "$p-2-x01-twee" -dartsProef twee -dartsScherm spel
+  kort "$p-3-x01-vier" -dartsProef vier -dartsScherm spel
+  kort "$p-4-per-pijl-vier" -dartsProef vier -dartsScherm spel -dartsPerPijl YES
+  kort "$p-5-cricket-vier" -dartsProef cricket-vier -dartsScherm cricket
+  kort "$p-6-killer" -dartsProef killer -dartsScherm killer
+  SLAAP=9 kort "$p-7-nieuw-toernooi" -dartsProef toernooi -dartsScherm toernooinieuw
+  kort "$p-8-over" -dartsProef leeg -dartsScherm over
+}
+
+kort() {
+  local name="$1"; shift
+  shot "$name" light "$@" || echo "OVERGESLAGEN: $name is niet gelukt."
+}
+
+korte_reeks k klein "kleine iPhone"
+korte_reeks p ipad "iPad"

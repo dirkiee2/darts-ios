@@ -13,6 +13,8 @@ struct DartsApp: App {
     @Environment(\.scenePhase) private var scenePhase
     /// Alleen in proefmodus: houdt het nep-net en de nagebootste telefoons in leven.
     private let bordenProef: BordenProef?
+    /// `false` als de opslag niet open ging en we alleen in het geheugen werken.
+    private let opslagWerkt: Bool
     private let voorkeuren: Voorkeuren
     private let container: ModelContainer
 
@@ -71,6 +73,7 @@ struct DartsApp: App {
             _icloud = State(initialValue: ICloudSync(opslag: Verwijderd.standaard, actief: false))
             // swiftlint:disable:next force_try
             container = try! Opslag.inGeheugen()
+            opslagWerkt = true
             if modus != "leeg" {
                 for u in Proef.uitslagen() { container.mainContext.insert(u) }
                 for u in Proef.cricketUitslagen() { container.mainContext.insert(u) }
@@ -99,6 +102,7 @@ struct DartsApp: App {
             // Viel het openen terug op alleen geheugen, dan blijft iCloud uit: anders overschrijft een bijna lege
             // opslag het enige exemplaar buiten de telefoon.
             let echt = opslagContainer.configurations.first?.isStoredInMemoryOnly != true
+            opslagWerkt = echt
             let icloud = ICloudSync(opslag: Verwijderd.standaard, actief: echt)
             _icloud = State(initialValue: icloud)
             if echt { icloud.start(context: opslagContainer.mainContext) }
@@ -115,6 +119,7 @@ struct DartsApp: App {
                 .environment(bordenModel)
                 .environment(bordenBewaarder)
                 .environment(icloud)
+                .environment(\.opslagWerkt, opslagWerkt)
                 .environment(\.locale, Opmaak.nl)
                 .onChange(of: scenePhase) { _, nieuw in
                     if nieuw == .active { icloud.appActief() }

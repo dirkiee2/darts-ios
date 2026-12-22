@@ -68,7 +68,7 @@ struct Voorkeuren {
         for naam in nieuwe.reversed() {
             let n = naam.trimmingCharacters(in: .whitespaces)
             guard !n.isEmpty else { continue }
-            lijst.removeAll { $0 == n }
+            lijst.removeAll { Namen.sleutel($0) == Namen.sleutel(n) }
             lijst.insert(n, at: 0)
         }
         opslag.set(Array(lijst.prefix(8)), forKey: "darts.namen")
@@ -84,7 +84,8 @@ struct Voorkeuren {
     func voegNaamToe(_ naam: String) {
         let n = naam.trimmingCharacters(in: .whitespaces)
         var lijst = namen
-        guard !n.isEmpty, !lijst.contains(n), lijst.count < 8 else { return }
+        let bestaatAl = lijst.contains { Namen.sleutel($0) == Namen.sleutel(n) }
+        guard !n.isEmpty, !bestaatAl, lijst.count < 8 else { return }
         lijst.append(n)
         opslag.set(lijst, forKey: "darts.namen")
     }

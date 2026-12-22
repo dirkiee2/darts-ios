@@ -152,8 +152,11 @@ struct BordenMelding: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .bottom) { balk }
-            .animation(.easeOut(duration: 0.2), value: model.melding)
+            .overlay(alignment: .bottom) {
+                // Alleen de melding zelf vervaagt; de inhoud erachter beweegt niet mee.
+                ZStack { balk }
+                    .animation(.easeOut(duration: 0.2), value: model.melding)
+            }
             .task(id: model.melding) {
                 guard model.melding != nil else { return }
                 do { try await Task.sleep(for: .seconds(4)) } catch { return }

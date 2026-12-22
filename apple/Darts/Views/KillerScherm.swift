@@ -239,7 +239,7 @@ struct KillerScherm: View {
         }
         guard let tekst = Omroep.killer(g, namen: namen) else { return }
         meldingSymbool = symbool
-        withAnimation(.spring(duration: 0.35)) { meldingTekst = tekst }
+        withAnimation(minderBeweging ? .easeOut : .spring(duration: 0.35)) { meldingTekst = tekst }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))
             if meldingTekst == tekst { withAnimation { meldingTekst = nil } }

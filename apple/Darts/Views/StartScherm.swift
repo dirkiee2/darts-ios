@@ -10,6 +10,7 @@ struct StartScherm: View {
     @Environment(BordenModel.self) private var borden
     @Environment(BordenUitslagBewaarder.self) private var bordenBewaarder
     @Environment(\.modelContext) private var context
+    @Environment(\.opslagWerkt) private var opslagWerkt
     @Query(StartVragen.uitslagen) private var uitslagen: [Uitslag]
     @Query(StartVragen.toernooien) private var toernooien: [ToernooiUitslag]
     let voorkeuren: Voorkeuren
@@ -30,6 +31,8 @@ struct StartScherm: View {
     @State private var teVerwijderen: UitslagItem?
     @State private var toonStatistieken = false
     @State private var toonGegevens = false
+    @State private var toonOver = false
+    @State private var proefPrivacy = false
     @State private var toonToernooi = false
     @State private var toonNieuwToernooi = false
     @State private var toernooiNaVenster = false
@@ -40,6 +43,7 @@ struct StartScherm: View {
     @State private var toonOefenen = false
     @State private var proefOefening: String?
     @State private var statistiekNaam: String?
+    @State private var toernooiBewaarMislukt = false
 
     var body: some View {
         NavigationStack {
@@ -53,6 +57,7 @@ struct StartScherm: View {
                             Dartbord().frame(width: 40, height: 40)
                         }
                     }
+                    if !opslagWerkt { GeenOpslagKaart() }
                     if let spel = model.spel {
                         let stand = spel.stand
                         let vorm = "\(spel.instellingen.startScore)" + (spel.instellingen.doubleIn ? " double-in" : "")
@@ -121,6 +126,7 @@ struct StartScherm: View {
             .navigationDestination(isPresented: $toonUitslagen) { UitslagenScherm() }
             .navigationDestination(isPresented: $toonProefUitslag) { ProefUitslag(cricket: proefUitslagCricket) }
             .navigationDestination(isPresented: $toonGegevens) { GegevensScherm() }
+            .navigationDestination(isPresented: $toonOver) { OverScherm(proefPrivacy: proefPrivacy) }
             .navigationDestination(isPresented: $toonStatistieken) { StatistiekenScherm(naam: statistiekNaam) }
             .navigationDestination(isPresented: $toonOefenen) {
                 OefenenScherm(voorkeuren: voorkeuren, proefRoute: proefOefening)
@@ -141,6 +147,7 @@ struct StartScherm: View {
             }
             .sheet(item: $eindToernooi) { t in
                 ToernooiEindeScherm(toernooi: t, klaar: { rondAf(t) }, terug: { eindToernooi = nil })
+                    .bewaarMislukt($toernooiBewaarMislukt)
             }
             .sheet(isPresented: $toonNieuw, onDismiss: {
                 if startNaVenster {
@@ -192,6 +199,7 @@ struct StartScherm: View {
         }
         .modifier(MeedoenBlad(toon: $toonMeedoen, naVenster: $meedoenNaVenster, openToernooi: { toonToernooi = true }))
         .bordenMelding(borden)
+        .bewaarMislukt(wachtendeMelding)
         .confirmationDialog("Je eigen toernooi stoppen?", isPresented: $vraagEigenToernooi, titleVisibility: .visible) {
             Button("Stoppen en meedoen", role: .destructive) { stopEigenEnMeedoen() }
                 .accessibilityIdentifier("stoppenEnMeedoen")
@@ -201,6 +209,16 @@ struct StartScherm: View {
         }
         .onChange(of: borden.toestand?.volgnummer, initial: true) { _, _ in bewaarBordenUitslagen() }
         .onChange(of: borden.rol, initial: true) { oud, nieuw in houdSchermAan(oud, nieuw) }
+    }
+
+    /// Bewaren mislukte op een plek zonder eindscherm: pas melden als er geen venster meer open is of komt.
+    private var wachtendeMelding: Binding<Bool> {
+        let wacht = BewaarMelding.gedeeld.wacht
+        let vensters: [Bool] = [toonNieuw, toonSpel, toonCricket, toonKiller, toonNieuwKiller, toonNieuwToernooi,
+                        toonMeedoen, eindToernooi != nil, startNaVenster, cricketNaVenster, killerNaVenster]
+        let vrij = !vensters.contains(true)
+        return Binding(get: { wacht && vrij },
+                       set: { if !$0 { BewaarMelding.gedeeld.wacht = false } })
     }
 
     /// Het toernooi dat getoond wordt: bij meedoen op een ander bord komt het van de leider.
@@ -217,12 +235,14 @@ struct StartScherm: View {
         Afronden.bewaarAfgerondPotje(x01: model, cricket: cricketModel, toernooi: toernooiModel,
                                      context: context, borden: borden)
         if let t = toernooiModel.toernooi {
+            var bewaard = true
             if t.klaar, let u = ToernooiUitslag.van(t) {
-                context.insert(u)
-                try? context.save()
+                bewaard = Bewaren.voer(context, bijFout: .wachten) { context.insert(u) }
             }
             if model.toernooiWedstrijd != nil { model.stop() }
             toernooiModel.stop()
+            // Mislukt: eerst de melding; meedoen kan daarna gewoon met de knop.
+            if !bewaard { return }
         }
         // De vraag moet eerst weg zijn voordat het blad kan verschijnen.
         Task { @MainActor in
@@ -231,16 +251,28 @@ struct StartScherm: View {
         }
     }
 
-    /// Onderaan: naar het scherm Back-up en iCloud.
+    /// Onderaan: naar de schermen Back-up en iCloud en Over Darts, samen in één kaart.
     private var gegevensRij: some View {
-        Button { toonGegevens = true } label: {
+        VStack(spacing: 0) {
+            onderRij("Back-up en iCloud", symbool: "icloud", id: "gegevensKnop") { toonGegevens = true }
+            Divider().padding(.leading, 58)
+            onderRij("Over Darts", symbool: "info.circle", id: "overKnop") {
+                proefPrivacy = false
+                toonOver = true
+            }
+        }
+        .background(Color.kaart, in: RoundedRectangle(cornerRadius: KaartHoek.buiten, style: .continuous))
+    }
+
+    private func onderRij(_ titel: String, symbool: String, id: String, actie: @escaping () -> Void) -> some View {
+        Button(action: actie) {
             HStack(spacing: 14) {
-                Image(systemName: "icloud")
+                Image(systemName: symbool)
                     .font(.title3)
                     .foregroundStyle(Color.accentColor)
                     .frame(width: 28)
                     .accessibilityHidden(true)
-                Text("Back-up en iCloud").font(.headline)
+                Text(titel).font(.headline)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
@@ -249,10 +281,10 @@ struct StartScherm: View {
             }
             .foregroundStyle(.primary)
             .padding(16)
-            .background(Color.kaart, in: RoundedRectangle(cornerRadius: KaartHoek.buiten, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(DrukStijl())
-        .accessibilityIdentifier("gegevensKnop")
+        .accessibilityIdentifier(id)
     }
 
     private var meedoenKnop: some View {
@@ -349,17 +381,21 @@ struct StartScherm: View {
             borden.wisEindstand()
             return
         }
-        eindToernooi = nil
-        toonToernooi = false
         if borden.rol == .deelnemer {
             // Alleen de leider bewaart de uitslag.
+            eindToernooi = nil
+            toonToernooi = false
             borden.verlaat()
             return
         }
-        if let u = ToernooiUitslag.van(t) {
-            context.insert(u)
-            try? context.save()
+        if let u = ToernooiUitslag.van(t),
+           !Bewaren.voer(context, bijFout: .terugdraaien, { context.insert(u) }) {
+            // Niets kwijtraken: het toernooi blijft open op het eindscherm.
+            toernooiBewaarMislukt = true
+            return
         }
+        eindToernooi = nil
+        toonToernooi = false
         if borden.rol == .leider, let echt = borden.toestand?.toernooi { bordenBewaarder.bewaar(echt, in: context) }
         // Eerst de borden stoppen: anders haalt de volgende start van de app het toernooi weer terug.
         borden.stopToernooi()
@@ -413,7 +449,7 @@ struct StartScherm: View {
         }
     }
 
-    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|cricket|killer|killer-nieuw|nieuw|nieuw-bot|nieuw-vier|nieuw-cricket|nieuw-cricket-bot|uitslag|uitslag-cricket|uitslagen|statistieken|statistieken-cricket|gegevens|toernooi|toernooinieuw|toernooieinde|meedoen|meedoen-leeg|oefenen|oefen-bobs27|oefen-shanghai|oefen-halveit`.
+    /// Voor tests en schermafbeeldingen: `-dartsScherm spel|cricket|killer|killer-nieuw|nieuw|nieuw-bot|nieuw-vier|nieuw-cricket|nieuw-cricket-bot|uitslag|uitslag-cricket|uitslagen|statistieken|statistieken-cricket|gegevens|over|privacy|toernooi|toernooinieuw|toernooieinde|meedoen|meedoen-leeg|oefenen|oefen-bobs27|oefen-shanghai|oefen-halveit`.
     private func opstartScherm() {
         switch UserDefaults.standard.string(forKey: "dartsScherm") {
         case "spel": toonSpel = model.spel != nil
@@ -429,6 +465,10 @@ struct StartScherm: View {
         case "uitslagen": toonUitslagen = true
         case "statistieken": toonStatistieken = true
         case "gegevens": toonGegevens = true
+        case "over": toonOver = true
+        case "privacy":
+            proefPrivacy = true
+            toonOver = true
         case "toernooi": toonToernooi = toernooi != nil
         case "meedoen", "meedoen-leeg": toonMeedoen = true
         case "toernooinieuw": toonNieuwToernooi = true

@@ -77,6 +77,20 @@ final class DartsUITests: UITestBasis {
     }
 
     @MainActor
+    func testOverScherm() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "leeg"]
+        app.launch()
+        let over = app.buttons["overKnop"]
+        XCTAssertTrue(over.waitForExistence(timeout: 8))
+        over.tap()
+        XCTAssertTrue(app.staticTexts["versie"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["contactLink"].exists)
+        app.buttons["privacyKnop"].tap()
+        XCTAssertTrue(app.staticTexts["In het kort"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testDeelUitslagOpEindscherm() {
         let app = XCUIApplication()
         app.launchArguments = ["-dartsProef", "einde", "-dartsScherm", "spel"]

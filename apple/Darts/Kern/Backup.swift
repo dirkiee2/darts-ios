@@ -123,6 +123,15 @@ extension Backup {
     }
 }
 
+extension Backup {
+    /// De winnaar en de eindstand van een toernooi wijzen altijd naar een naam in de lijst; onze eigen
+    /// uitslagen halen dat allemaal (ook oude, alleen spelen en Cricket). Zo niet, dan is het bestand beschadigd.
+    var namenGeldig: Bool {
+        uitslagen.allSatisfy { $0.namen.indices.contains($0.winnaar) }
+            && toernooien.allSatisfy { t in !t.namen.isEmpty && t.volgorde.allSatisfy { t.namen.indices.contains($0) } }
+    }
+}
+
 enum BackupFout: Error, Equatable {
     case onleesbaar
     case andereVersie
@@ -145,7 +154,7 @@ enum BackupCodec {
         guard let kop = try? decoder.decode(Kop.self, from: d) else { throw BackupFout.onleesbaar }
         guard kop.versie == Backup.huidigeVersie else { throw BackupFout.andereVersie }
         guard let b = try? decoder.decode(Backup.self, from: d) else { throw BackupFout.onleesbaar }
-        guard b.datumsGeldig else { throw BackupFout.onleesbaar }
+        guard b.datumsGeldig, b.namenGeldig else { throw BackupFout.onleesbaar }
         return b
     }
 }

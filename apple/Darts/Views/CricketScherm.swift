@@ -14,6 +14,7 @@ struct CricketScherm: View {
     /// "Later verder" is ingedrukt: Dartbot mag niet meer beginnen terwijl het scherm wegschuift.
     @State private var gaatWeg = false
     @State private var meldingTekst: String?
+    @State private var bewaarMislukt = false
 
     var body: some View {
         NavigationStack {
@@ -74,6 +75,7 @@ struct CricketScherm: View {
         }
         .sheet(isPresented: Binding(get: { stand.winnaar != nil }, set: { _ in })) {
             CricketEindeScherm(spel: spel, revanche: revanche, klaar: klaar, terug: { model.ongedaan() })
+                .bewaarMislukt($bewaarMislukt)
                 .zachtInvloeien()
                 .interactiveDismissDisabled()
         }
@@ -118,23 +120,22 @@ struct CricketScherm: View {
 
     /// Revanche: de uitslag bewaren en opnieuw beginnen. Een tweede tik tijdens het wegschuiven doet niets meer.
     private func revanche() {
-        guard let spel = model.spel, spel.stand.winnaar != nil else { return }
-        bewaarUitslag(spel)
+        guard let spel = model.spel, spel.stand.winnaar != nil, bewaarUitslag(spel) else { return }
         model.revanche()
     }
 
     /// Klaar: de uitslag bewaren en het potje sluiten (ook maar één keer).
     private func klaar() {
-        guard let spel = model.spel, spel.stand.winnaar != nil else { return }
-        bewaarUitslag(spel)
+        guard let spel = model.spel, spel.stand.winnaar != nil, bewaarUitslag(spel) else { return }
         model.stop()
     }
 
-    private func bewaarUitslag(_ spel: CricketSpel) {
-        if let u = Uitslag.van(spel) {
-            context.insert(u)
-            try? context.save()
-        }
+    /// Lukt bewaren niet, dan blijft het potje open en komt de melding.
+    private func bewaarUitslag(_ spel: CricketSpel) -> Bool {
+        guard let u = Uitslag.van(spel) else { return true }
+        let gelukt = Bewaren.voer(context, bijFout: .terugdraaien) { context.insert(u) }
+        if !gelukt { bewaarMislukt = true }
+        return gelukt
     }
 
     // MARK: Melding
@@ -156,7 +157,7 @@ struct CricketScherm: View {
     private func toonMelding(_ spel: CricketSpel) {
         guard case .legGewonnen(let i) = model.melding, spel.instellingen.spelers.indices.contains(i) else { return }
         let tekst = "\(spel.instellingen.spelers[i]) wint de leg"
-        withAnimation(.spring(duration: 0.35)) { meldingTekst = tekst }
+        withAnimation(minderBeweging ? .easeOut : .spring(duration: 0.35)) { meldingTekst = tekst }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))
             if meldingTekst == tekst { withAnimation { meldingTekst = nil } }

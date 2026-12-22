@@ -24,6 +24,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Liquid Glass-controle (SwiftUI)
         run: python3 tools/liquid-glass/check_glass.py apple --target 26.0 --strict
+      - name: Privacytekst in app en docs gelijk
+        run: python3 scripts/controleer-privacy.py
 
   # Tests en schermafbeeldingen lopen tegelijk op twee Macs: samen ± 30 minuten in plaats van ± 45.
   # (Tests over twee simulators verdelen liep hier vast: de Xcode 27-simulator laat zich niet goed klonen.)

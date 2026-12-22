@@ -281,7 +281,9 @@ struct UitslagRij: View {
 
     private var titel: String {
         if uitslag.namen.count == 1 { return "\(uitslag.namen[0]) alleen" }
-        if uitslag.namen.count > 2 { return "\(uitslag.namen[uitslag.winnaar]) wint · \(uitslag.namen.count) spelers" }
+        if uitslag.namen.count > 2, let winnaar = uitslag.winnaarNaam {
+            return "\(winnaar) wint · \(uitslag.namen.count) spelers"
+        }
         return uitslag.namen.joined(separator: " – ")
     }
 }
@@ -292,8 +294,8 @@ struct UitslagDetail: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if uitslag.namen.count > 1 {
-                    Text("\(uitslag.namen[uitslag.winnaar]) wint met \(uitslag.standTekst)")
+                if uitslag.namen.count > 1, let winnaar = uitslag.winnaarNaam {
+                    Text("\(winnaar) wint met \(uitslag.standTekst)")
                         .font(.title3.weight(.semibold))
                 }
                 CijferKaart(namen: uitslag.namen, rijen: CijferRij.rijen(uitslag: uitslag))

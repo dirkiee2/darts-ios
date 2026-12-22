@@ -284,4 +284,44 @@ final class BackupTests: XCTestCase {
         XCTAssertFalse(tekst.contains("teruggezet"))
         XCTAssertEqual(try! BackupCodec.decodeer(Data(tekst.utf8)), b)
     }
+
+    private func toernooi(namen: [String], volgorde: [Int]) -> ToernooiGegevens {
+        ToernooiGegevens(id: toernooiID, datum: Date(timeIntervalSince1970: 1_700_000_000), namen: namen,
+                         volgorde: volgorde, startScore: 501, pouleBestOf: 3, naPoule: "niets",
+                         knockoutBestOf: 5, aantalWedstrijden: 3)
+    }
+
+    private func leest(_ b: Backup) -> Bool {
+        (try? BackupCodec.decodeer(try! BackupCodec.codeer(b))) != nil
+    }
+
+    func testBeschadigdeNamenOfWinnaarWordtAfgekeurd() {
+        let goed = uitslag(1_700_000_000_000)
+        XCTAssertTrue(leest(backup(uitslagen: [goed])))
+        var leeg = goed
+        leeg.namen = []
+        XCTAssertFalse(leest(backup(uitslagen: [leeg])))
+        for winnaar in [-1, 2] {
+            var fout = goed
+            fout.winnaar = winnaar
+            XCTAssertFalse(leest(backup(uitslagen: [fout])), "winnaar \(winnaar)")
+        }
+    }
+
+    func testAlleenSpelenEnOudeLegeVeldenBlijvenGeldig() {
+        var alleen = uitslag(1_700_000_000_000, namen: ["Jan"])
+        alleen.eersteNegen = []
+        alleen.besteLeg = []
+        XCTAssertTrue(leest(backup(uitslagen: [alleen])))
+    }
+
+    func testBeschadigdToernooiWordtAfgekeurd() {
+        var b = backup()
+        b.toernooien = [toernooi(namen: ["Jan", "Piet"], volgorde: [1, 0])]
+        XCTAssertTrue(leest(b))
+        b.toernooien = [toernooi(namen: ["Jan", "Piet"], volgorde: [0, 2])]
+        XCTAssertFalse(leest(b))
+        b.toernooien = [toernooi(namen: [], volgorde: [])]
+        XCTAssertFalse(leest(b))
+    }
 }

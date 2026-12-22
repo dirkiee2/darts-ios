@@ -8,12 +8,14 @@ struct OefenSpelScherm: View {
     @Environment(BordenModel.self) private var borden
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var minderBeweging
     @State private var model: OefenModel
     @State private var einde: OefenEinde?
     @State private var recordTik = 0
     @State private var vraagStop = false
     @State private var foutTekst: String?
     @State private var feestTekst: String?
+    @State private var bewaarMislukt = false
 
     init(start: OefenStart) {
         _model = State(initialValue: OefenModel(soort: start.soort, naam: start.naam, bereik: start.bereik,
@@ -41,6 +43,7 @@ struct OefenSpelScherm: View {
             }
             .sheet(item: $einde) { e in
                 OefenEindeScherm(einde: e, opnieuw: nogEenKeer, klaar: rondAf, ongedaan: laatsteOngedaan)
+                    .bewaarMislukt($bewaarMislukt)
                     .zachtInvloeien()
                     .interactiveDismissDisabled()
             }
@@ -99,15 +102,22 @@ struct OefenSpelScherm: View {
     private func nogEenKeer() {
         // Een tweede tik tijdens het wegschuiven van het venster mag geen nieuw spel starten.
         guard einde != nil, model.klaar else { return }
-        model.bewaar(in: context)
+        guard bewaard() else { return }
         einde = nil
         model = model.opnieuw()
         foutTekst = nil
     }
 
     private func rondAf() {
-        model.bewaar(in: context)
+        guard bewaard() else { return }
         dismiss()
+    }
+
+    /// Bewaart de score als dat nog niet gebeurd is; lukt het niet, dan komt de melding.
+    private func bewaard() -> Bool {
+        model.bewaar(in: context)
+        if !model.opgeslagen { bewaarMislukt = true }
+        return model.opgeslagen
     }
 
     /// De laatste invoer was een vergissing: het venster sluit, er wordt niets bewaard.
@@ -189,7 +199,7 @@ struct OefenSpelScherm: View {
 
     private func toonFeest() {
         let tekst = "Shanghai! +100 punten"
-        withAnimation(.spring(duration: 0.35)) { feestTekst = tekst }
+        withAnimation(minderBeweging ? .easeOut : .spring(duration: 0.35)) { feestTekst = tekst }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))
             if feestTekst == tekst { withAnimation { feestTekst = nil } }
@@ -204,7 +214,7 @@ struct OefenSpelScherm: View {
                 .padding(.vertical, 12)
                 .glassEffect(.regular, in: .capsule)
                 .padding(.top, 8)
-                .transition(.move(edge: .top).combined(with: .opacity))
+                .transition(minderBeweging ? .opacity : .move(edge: .top).combined(with: .opacity))
         }
     }
 }
@@ -212,6 +222,7 @@ struct OefenSpelScherm: View {
 /// Bovenin: voortgang en score klein, het doel groot genoeg om vanaf twee meter te lezen.
 private struct OefenDoelKaart: View {
     let model: OefenModel
+    @Environment(\.accessibilityReduceMotion) private var minderBeweging
 
     var body: some View {
         VStack(spacing: 10) {
@@ -237,8 +248,8 @@ private struct OefenDoelKaart: View {
             .font(.title3.weight(.semibold))
             .monospacedDigit()
             .lineLimit(1)
-            .contentTransition(.numericText(value: Double(model.score)))
-            .animation(.snappy, value: model.score)
+            .contentTransition(minderBeweging ? .opacity : .numericText(value: Double(model.score)))
+            .animation(minderBeweging ? nil : .snappy, value: model.score)
             .accessibilityIdentifier("oefenScore")
     }
 

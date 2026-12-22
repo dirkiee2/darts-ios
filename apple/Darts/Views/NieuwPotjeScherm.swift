@@ -30,7 +30,7 @@ struct NieuwPotjeScherm: View {
         _cricket = State(initialValue: metCricket)
         _cricketLegs = State(initialValue: voorkeuren.cricketLegs)
         _aantal = State(initialValue: metCricket ? voorkeuren.cricketSpelers : voorkeuren.aantalSpelers)
-        _namen = State(initialValue: (0..<4).map { i in i < bekend.count ? bekend[i] : "Speler \(i + 1)" })
+        _namen = State(initialValue: Namen.voorgevuld(bekend, aantal: 4))
         _startScore = State(initialValue: voorkeuren.startScore)
         _scoreInvoer = State(initialValue: voorkeuren.scoreInvoer)
         _doubleIn = State(initialValue: voorkeuren.doubleIn)
@@ -64,7 +64,7 @@ struct NieuwPotjeScherm: View {
                     }
                 }
 
-                Section("Spelers") {
+                Section {
                     Picker("Aantal spelers", selection: $aantal) {
                         ForEach(1...4, id: \.self) { Text("\($0)").tag($0) }
                     }
@@ -76,9 +76,9 @@ struct NieuwPotjeScherm: View {
                                 .textInputAutocapitalization(.words)
                                 .autocorrectionDisabled()
                                 .accessibilityIdentifier("naam\(i)")
-                            if !voorkeuren.namen.isEmpty {
+                            if !naamOpties.isEmpty {
                                 Menu {
-                                    ForEach(voorkeuren.namen, id: \.self) { n in
+                                    ForEach(naamOpties, id: \.self) { n in
                                         Button(n) { namen[i] = n }
                                     }
                                 } label: {
@@ -88,6 +88,10 @@ struct NieuwPotjeScherm: View {
                             }
                         }
                     }
+                } header: {
+                    Text("Spelers")
+                } footer: {
+                    if dubbel { Text("Elke speler heeft een eigen naam nodig.") }
                 }
 
                 if botKeuze { tegenstander }
@@ -131,6 +135,7 @@ struct NieuwPotjeScherm: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Start") { begin() }
                         .tint(Color.knopGroen)
+                        .disabled(dubbel)
                         .accessibilityIdentifier("start")
                 }
             }
@@ -271,8 +276,18 @@ struct NieuwPotjeScherm: View {
     }
 
     private func naam(_ i: Int) -> String {
-        let n = namen[i].trimmingCharacters(in: .whitespaces)
-        return n.isEmpty ? "Speler \(i + 1)" : n
+        Namen.gebruikt(namen[i], plek: i)
+    }
+
+    /// Twee keer dezelfde naam (Dartbot telt mee): dan kan Start niet.
+    private var dubbel: Bool {
+        Namen.dubbel((0..<aantal).map(naam) + (bot ? ["Dartbot"] : []))
+    }
+
+    /// Bewaarde namen die nog niet gekozen zijn.
+    private var naamOpties: [String] {
+        let gekozen = Set((0..<aantal).map { Namen.sleutel(naam($0)) })
+        return Namen.uniek(voorkeuren.namen).filter { !gekozen.contains(Namen.sleutel($0)) }
     }
 
     private func beginCricket(_ spelers: [String]) {
@@ -289,6 +304,7 @@ struct NieuwPotjeScherm: View {
     }
 
     private func begin() {
+        guard !dubbel else { return }
         let spelers = (0..<aantal).map(naam)
         voorkeuren.onthoud(spelers)
         if botKeuze && !cricket { voorkeuren.dartbotAan = metBot }

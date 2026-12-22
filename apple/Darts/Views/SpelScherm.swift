@@ -18,6 +18,7 @@ struct SpelScherm: View {
     /// "Later verder" is ingedrukt: Dartbot mag niet meer beginnen terwijl het scherm wegschuift.
     @State private var gaatWeg = false
     @State private var vraagPijlen = false
+    @State private var bewaarMislukt = false
     @State private var meldingTekst: String?
     @State private var foutTekst: String?
     @State private var spraak = Spraak()
@@ -133,11 +134,12 @@ struct SpelScherm: View {
         .sheet(isPresented: Binding(get: { stand.winnaar != nil }, set: { _ in })) {
             EindeScherm(spel: spel,
                         toernooi: model.toernooiWedstrijd != nil,
-                        revanche: { bewaarUitslag(spel); model.revanche() },
-                        klaar: { bewaarUitslag(spel); model.stop() },
+                        revanche: revanche,
+                        klaar: klaar,
                         terug: { model.ongedaan() },
                         terugTekst: terugTekst(spel),
-                        naarToernooi: { terugNaarToernooi(spel) })
+                        naarToernooi: terugNaarToernooi)
+                .bewaarMislukt($bewaarMislukt)
                 .zachtInvloeien()
                 .interactiveDismissDisabled()
         }
@@ -434,12 +436,18 @@ struct SpelScherm: View {
 
     /// Bewaart het potje bij het toernooi en gaat terug naar het toernooischerm.
     /// Alleen de leider bewaart de uitslag; een meedoende telefoon stuurt hem naar de leider.
-    private func terugNaarToernooi(_ spel: Spel) {
+    private func terugNaarToernooi() {
+        // Een tweede tik tijdens het wegschuiven doet niets meer.
+        guard let spel = model.spel, spel.stand.winnaar != nil else { return }
         if let id = model.toernooiWedstrijd {
             if borden.rol == .deelnemer {
                 borden.potjeKlaar(id, spel)
             } else if let t = toernooiModel.toernooi {
-                Uitslag.bewaarToernooipotje(spel, toernooi: t.id, wedstrijd: id, in: context)
+                guard Uitslag.bewaarToernooipotje(spel, toernooi: t.id, wedstrijd: id, in: context,
+                                                  bijFout: .terugdraaien) else {
+                    bewaarMislukt = true
+                    return
+                }
                 toernooiModel.verwerk(id, spel)
                 if borden.rol == .leider { borden.potjeKlaar(id, spel) }
             }
@@ -459,11 +467,24 @@ struct SpelScherm: View {
         model.stop()
     }
 
-    private func bewaarUitslag(_ spel: Spel) {
-        if let u = Uitslag.van(spel) {
-            context.insert(u)
-            try? context.save()
-        }
+    /// Revanche: de uitslag bewaren en opnieuw beginnen. Een tweede tik doet niets meer.
+    private func revanche() {
+        guard let spel = model.spel, spel.stand.winnaar != nil, bewaarUitslag(spel) else { return }
+        model.revanche()
+    }
+
+    /// Klaar: de uitslag bewaren en het potje sluiten (ook maar één keer).
+    private func klaar() {
+        guard let spel = model.spel, spel.stand.winnaar != nil, bewaarUitslag(spel) else { return }
+        model.stop()
+    }
+
+    /// Lukt bewaren niet, dan blijft het potje open en komt de melding.
+    private func bewaarUitslag(_ spel: Spel) -> Bool {
+        guard let u = Uitslag.van(spel) else { return true }
+        let gelukt = Bewaren.voer(context, bijFout: .terugdraaien) { context.insert(u) }
+        if !gelukt { bewaarMislukt = true }
+        return gelukt
     }
 }
 
