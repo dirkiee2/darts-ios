@@ -83,7 +83,7 @@ dartbord,scoren,score,teller,301,701,killer,uitgooien,checkout,180,oefenen,oche,
 | Copyright | 2026 en je eigen naam |
 | Inloggen nodig | Nee |
 
-De twee links werken pas als de laatste versie op `main` staat. Op de hulppagina moet eerst nog een e-mailadres komen.
+De twee links werken pas als de laatste versie op `main` staat.
 
 ## Notities voor de beoordelaar van Apple
 
