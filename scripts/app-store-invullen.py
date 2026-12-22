@@ -136,7 +136,13 @@ class Stand:
         b = api.lees("v1/builds", **{"filter[app]": self.app["id"], "filter[version]": build})
         self.build = b[0] if b else None
         self.prijs = api.lees(a + "appPriceSchedule")
-        self.prijzen = api.doe("GET", f"v1/appPriceSchedules/{self.prijs['id']}/manualPrices", include="appPricePoint") if self.prijs else {}
+        self.prijzen = {}
+        if self.prijs:
+            try:
+                self.prijzen = api.doe("GET", f"v1/appPriceSchedules/{self.prijs['id']}/manualPrices", include="appPricePoint")
+            except urllib.error.HTTPError as e:
+                if e.code != 404:  # 404: er is nog nooit een prijs gekozen
+                    raise
         self.landen = api.lees(a + "appAvailabilityV2")
         self.sets = {t["id"]: api.lees(f"v1/appStoreVersionLocalizations/{t['id']}/appScreenshotSets") for t in self.versie_talen}
 
