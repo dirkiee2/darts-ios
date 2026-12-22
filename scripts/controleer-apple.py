@@ -92,4 +92,5 @@ def main():
                  "developer.apple.com (Identifiers) en koppel container iCloud.nl.dirkdarts.app.")
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -15,6 +15,15 @@ on:
         description: "Alleen bouwen en de iCloud-controle doen, niet uploaden"
         type: boolean
         default: false
+      app_store:
+        description: "App Store Connect: alleen kijken, of lege velden invullen (dient nooit in; er wordt dan niets geüpload)"
+        type: choice
+        options: ["nee", "kijken", "invullen"]
+        default: "nee"
+      build:
+        description: "Buildnummer voor de App Store-versie"
+        type: string
+        default: "18"
 
 permissions:
   contents: read
@@ -24,7 +33,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  app-store:
+    if: inputs.app_store == 'kijken' || inputs.app_store == 'invullen'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          STAND: ${{ inputs.app_store }}
+          BUILD: ${{ inputs.build }}
+        run: python3 -u scripts/app-store-invullen.py "$STAND" "$BUILD"
+
   upload:
+    if: inputs.app_store != 'kijken' && inputs.app_store != 'invullen'
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
