@@ -5,6 +5,8 @@ enum ICloudStatus: Equatable {
     case uit
     case nietIngelogd
     case nietBereikbaar
+    /// De eigen opslag liet zich niet lezen; aan iCloud ligt het dan niet.
+    case nietGelezen
     case bijgewerkt(Date)
     case bezig
 
@@ -14,6 +16,7 @@ enum ICloudStatus: Equatable {
         case .uit: return nil
         case .nietIngelogd: return "Log in bij iCloud en zet iCloud Drive aan in Instellingen om dit te gebruiken"
         case .nietBereikbaar: return "iCloud is nu niet bereikbaar"
+        case .nietGelezen: return "Je uitslagen konden nu niet worden gelezen"
         case .bijgewerkt(let d): return "Bijgewerkt om \(Opmaak.tijd(d))"
         case .bezig: return "Bezig met bijwerken…"
         }
@@ -23,7 +26,7 @@ enum ICloudStatus: Equatable {
     var icoon: String {
         switch self {
         case .uit: return "icloud.slash"
-        case .nietIngelogd, .nietBereikbaar: return "exclamationmark.icloud"
+        case .nietIngelogd, .nietBereikbaar, .nietGelezen: return "exclamationmark.icloud"
         case .bijgewerkt: return "checkmark.icloud"
         case .bezig: return "arrow.triangle.2.circlepath.icloud"
         }

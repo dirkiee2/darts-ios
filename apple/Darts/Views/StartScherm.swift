@@ -44,6 +44,9 @@ struct StartScherm: View {
     @State private var proefOefening: String?
     @State private var statistiekNaam: String?
     @State private var toernooiBewaarMislukt = false
+    /// Een nieuw potje (of meedoen) ging niet door omdat het vorige niet bewaard kon worden.
+    @State private var startBewaarMislukt = false
+    @State private var meldNaVenster = false
 
     var body: some View {
         NavigationStack {
@@ -58,6 +61,9 @@ struct StartScherm: View {
                         }
                     }
                     if !opslagWerkt { GeenOpslagKaart() }
+                    if BewaarMelding.gedeeld.wacht {
+                        WachtendeUitslagKaart { Bewaren.probeerOpnieuw(context) }
+                    }
                     if let spel = model.spel {
                         let stand = spel.stand
                         let vorm = "\(spel.instellingen.startScore)" + (spel.instellingen.doubleIn ? " double-in" : "")
@@ -158,15 +164,24 @@ struct StartScherm: View {
                     cricketNaVenster = false
                     toonCricket = true
                 }
+                meldNaStart()
             }) {
                 NieuwPotjeScherm(voorkeuren: voorkeuren, start: { instellingen in
-                    OpenPotje.startX01(instellingen, x01: model, cricket: cricketModel, killer: killerModel,
-                                       toernooi: toernooiModel, context: context, borden: borden)
+                    let gestart = OpenPotje.startX01(instellingen, x01: model, cricket: cricketModel, killer: killerModel,
+                                                     toernooi: toernooiModel, context: context, borden: borden)
+                    guard gestart else {
+                        meldNaVenster = true
+                        return
+                    }
                     voorkeuren.bewaarLaatste(instellingen)
                     startNaVenster = true
                 }, startCricket: { instellingen in
-                    OpenPotje.startCricket(instellingen, x01: model, cricket: cricketModel, killer: killerModel,
-                                           toernooi: toernooiModel, context: context, borden: borden)
+                    let gestart = OpenPotje.startCricket(instellingen, x01: model, cricket: cricketModel, killer: killerModel,
+                                                         toernooi: toernooiModel, context: context, borden: borden)
+                    guard gestart else {
+                        meldNaVenster = true
+                        return
+                    }
                     voorkeuren.bewaarLaatste(instellingen)
                     cricketNaVenster = true
                 })
@@ -176,11 +191,13 @@ struct StartScherm: View {
                     killerNaVenster = false
                     toonKiller = true
                 }
+                meldNaStart()
             }) {
                 NieuwKillerScherm(voorkeuren: voorkeuren) { instellingen in
-                    OpenPotje.startKiller(instellingen, x01: model, cricket: cricketModel, killer: killerModel,
-                                          toernooi: toernooiModel, context: context, borden: borden)
-                    killerNaVenster = true
+                    let gestart = OpenPotje.startKiller(instellingen, x01: model, cricket: cricketModel,
+                                                        killer: killerModel, toernooi: toernooiModel,
+                                                        context: context, borden: borden)
+                    if gestart { killerNaVenster = true } else { meldNaVenster = true }
                 }
             }
             .fullScreenCover(isPresented: $toonCricket) {
@@ -199,7 +216,7 @@ struct StartScherm: View {
         }
         .modifier(MeedoenBlad(toon: $toonMeedoen, naVenster: $meedoenNaVenster, openToernooi: { toonToernooi = true }))
         .bordenMelding(borden)
-        .bewaarMislukt(wachtendeMelding)
+        .bewaarMislukt($startBewaarMislukt)
         .confirmationDialog("Je eigen toernooi stoppen?", isPresented: $vraagEigenToernooi, titleVisibility: .visible) {
             Button("Stoppen en meedoen", role: .destructive) { stopEigenEnMeedoen() }
                 .accessibilityIdentifier("stoppenEnMeedoen")
@@ -211,14 +228,11 @@ struct StartScherm: View {
         .onChange(of: borden.rol, initial: true) { oud, nieuw in houdSchermAan(oud, nieuw) }
     }
 
-    /// Bewaren mislukte op een plek zonder eindscherm: pas melden als er geen venster meer open is of komt.
-    private var wachtendeMelding: Binding<Bool> {
-        let wacht = BewaarMelding.gedeeld.wacht
-        let vensters: [Bool] = [toonNieuw, toonSpel, toonCricket, toonKiller, toonNieuwKiller, toonNieuwToernooi,
-                        toonMeedoen, eindToernooi != nil, startNaVenster, cricketNaVenster, killerNaVenster]
-        let vrij = !vensters.contains(true)
-        return Binding(get: { wacht && vrij },
-                       set: { if !$0 { BewaarMelding.gedeeld.wacht = false } })
+    /// Ging het nieuwe potje niet door, dan pas melden als het venster dicht is.
+    private func meldNaStart() {
+        guard meldNaVenster else { return }
+        meldNaVenster = false
+        startBewaarMislukt = true
     }
 
     /// Het toernooi dat getoond wordt: bij meedoen op een ander bord komt het van de leider.
@@ -232,22 +246,33 @@ struct StartScherm: View {
 
     /// Een eigen (gewoon) toernooi gaat eerst dicht; een afgelopen toernooi wordt bewaard zoals bij Klaar.
     private func stopEigenEnMeedoen() {
-        Afronden.bewaarAfgerondPotje(x01: model, cricket: cricketModel, toernooi: toernooiModel,
-                                     context: context, borden: borden)
+        guard Afronden.bewaarAfgerondPotje(x01: model, cricket: cricketModel, toernooi: toernooiModel,
+                                           context: context, borden: borden) else {
+            meldNaVraag()
+            return
+        }
         if let t = toernooiModel.toernooi {
-            var bewaard = true
-            if t.klaar, let u = ToernooiUitslag.van(t) {
-                bewaard = Bewaren.voer(context, bijFout: .wachten) { context.insert(u) }
+            if t.klaar, let u = ToernooiUitslag.van(t),
+               !Bewaren.voer(context, bijFout: .terugdraaien, { context.insert(u) }) {
+                // Niets kwijtraken: het toernooi blijft staan.
+                meldNaVraag()
+                return
             }
             if model.toernooiWedstrijd != nil { model.stop() }
             toernooiModel.stop()
-            // Mislukt: eerst de melding; meedoen kan daarna gewoon met de knop.
-            if !bewaard { return }
         }
         // De vraag moet eerst weg zijn voordat het blad kan verschijnen.
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(450))
             toonMeedoen = true
+        }
+    }
+
+    /// De vraag moet eerst weg zijn voordat de melding kan verschijnen.
+    private func meldNaVraag() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(450))
+            startBewaarMislukt = true
         }
     }
 
@@ -340,13 +365,19 @@ struct StartScherm: View {
     private func nogEenKeer(_ vorige: LaatstePotje) {
         switch vorige.volgende {
         case .x01(let i):
-            OpenPotje.startX01(i, x01: model, cricket: cricketModel, killer: killerModel,
-                              toernooi: toernooiModel, context: context, borden: borden)
+            guard OpenPotje.startX01(i, x01: model, cricket: cricketModel, killer: killerModel,
+                                     toernooi: toernooiModel, context: context, borden: borden) else {
+                startBewaarMislukt = true
+                return
+            }
             voorkeuren.bewaarLaatste(i)
             toonSpel = true
         case .cricket(let i):
-            OpenPotje.startCricket(i, x01: model, cricket: cricketModel, killer: killerModel,
-                              toernooi: toernooiModel, context: context, borden: borden)
+            guard OpenPotje.startCricket(i, x01: model, cricket: cricketModel, killer: killerModel,
+                                         toernooi: toernooiModel, context: context, borden: borden) else {
+                startBewaarMislukt = true
+                return
+            }
             voorkeuren.bewaarLaatste(i)
             toonCricket = true
         }
@@ -692,32 +723,39 @@ struct OpenPotje {
     var cricket: Bool { soort == .cricket }
 
     /// Er staat hooguit één potje open: een nieuw potje vervangt de andere soorten.
+    /// Kan het vorige afgelopen potje niet bewaard worden, dan blijft het staan en begint er niets (`false`).
     /// Killer komt niet in de uitslagen, dus `Afronden` hoeft er niets voor te bewaren.
-    @MainActor
+    @MainActor @discardableResult
     static func startX01(_ i: Instellingen, x01: SpelModel, cricket: CricketModel, killer: KillerModel,
-                         toernooi: ToernooiModel, context: ModelContext, borden: BordenModel? = nil) {
-        Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context, borden: borden)
+                         toernooi: ToernooiModel, context: ModelContext, borden: BordenModel? = nil) -> Bool {
+        guard Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context,
+                                           borden: borden) else { return false }
         cricket.stop()
         killer.stop()
         x01.start(i)
+        return true
     }
 
-    @MainActor
+    @MainActor @discardableResult
     static func startCricket(_ i: CricketInstellingen, x01: SpelModel, cricket: CricketModel, killer: KillerModel,
-                             toernooi: ToernooiModel, context: ModelContext, borden: BordenModel? = nil) {
-        Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context, borden: borden)
+                             toernooi: ToernooiModel, context: ModelContext, borden: BordenModel? = nil) -> Bool {
+        guard Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context,
+                                           borden: borden) else { return false }
         x01.stop()
         killer.stop()
         cricket.start(i)
+        return true
     }
 
-    @MainActor
+    @MainActor @discardableResult
     static func startKiller(_ i: KillerInstellingen, x01: SpelModel, cricket: CricketModel, killer: KillerModel,
-                            toernooi: ToernooiModel, context: ModelContext, borden: BordenModel? = nil) {
-        Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context, borden: borden)
+                            toernooi: ToernooiModel, context: ModelContext, borden: BordenModel? = nil) -> Bool {
+        guard Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context,
+                                           borden: borden) else { return false }
         x01.stop()
         cricket.stop()
         killer.start(i)
+        return true
     }
 
     static func huidig(x01: Spel?, cricket: CricketSpel?, killer: KillerSpel?) -> OpenPotje? {

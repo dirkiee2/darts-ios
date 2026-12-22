@@ -324,4 +324,20 @@ final class BackupTests: XCTestCase {
         b.toernooien = [toernooi(namen: [], volgorde: [])]
         XCTAssertFalse(leest(b))
     }
+
+    func testKapotteRijValtWegEnIsGeenVerwijdering() {
+        let goed = uitslag(1_700_000_000_000)
+        var kapot = uitslag(1_700_000_100_000)
+        kapot.winnaar = 5
+        let data = try! BackupCodec.codeer(backup(uitslagen: [goed, kapot]))
+        XCTAssertThrowsError(try BackupCodec.decodeer(data))
+        let daar = try! BackupCodec.decodeer(data, streng: false)
+        XCTAssertEqual(daar.uitslagen, [goed])
+        // Hier staat de rij nog goed; dat hij daar wegvalt haalt hem hier niet weg.
+        var was = kapot
+        was.winnaar = 0
+        let s = Samenvoegen.sync(hier: backup(uitslagen: [goed, was]), daar: daar)
+        XCTAssertTrue(s.weg.isEmpty)
+        XCTAssertTrue(s.nieuweVerwijderingen.isEmpty)
+    }
 }

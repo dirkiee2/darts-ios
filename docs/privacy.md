@@ -24,11 +24,15 @@ De microfoon gaat alleen aan als je spraakinvoer aanzet. Wat je zegt wordt op je
 
 ## Toernooi op meerdere borden
 
-Alleen dan gebruikt de app het lokale netwerk (wifi of een directe verbinding tussen telefoons). Namen, scores en uitslagen gaan rechtstreeks naar de telefoons in de buurt die meedoen, samen met een willekeurig nummer per telefoon. De namen van het toernooi staan in de zoeklijst, dus iedereen in de buurt met de app kan ze zien en meedoen. Deze verbinding is niet versleuteld.
+Alleen dan gebruikt de app het lokale netwerk (wifi of een directe verbinding tussen telefoons). Namen, scores en uitslagen gaan rechtstreeks naar de telefoons in de buurt die meedoen, samen met een willekeurig nummer per telefoon. De namen van het toernooi staan in de zoeklijst: iedereen in de buurt, op hetzelfde wifi-netwerk of met de app, kan ze zien. Met de app kan iemand ook meedoen. Deze verbinding is niet versleuteld.
+
+De telefoon die het toernooi startte bewaart de namen en uitslagen, en zet de uitslagen in de iCloud van die telefoon als dat aan staat. Speelde je mee met je eigen telefoon, dan kun je ze daar niet zelf wissen; vraag het aan wie het toernooi startte.
 
 ## Gegevens wissen
 
 Een potje of toernooi wis je bij de uitslagen. Er blijft dan een korte aantekening achter (bij een potje: soort, tijdstip en namen), zodat je andere apparaten het ook weghalen. Een los oefenresultaat kun je niet apart wissen.
+
+Na het wissen blijven ook de laatste 8 namen en het laatst gestarte potje op je iPhone staan, tot je de app verwijdert of nieuwe ze vervangen.
 
 Verwijder je de app, dan verdwijnt wat de app op je iPhone bewaart. Wat in iCloud staat blijft bestaan, net als reservekopieën van je iPhone en back-upbestanden die je zelf hebt bewaard.
 

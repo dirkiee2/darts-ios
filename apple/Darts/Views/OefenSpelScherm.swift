@@ -109,7 +109,8 @@ struct OefenSpelScherm: View {
     }
 
     private func rondAf() {
-        guard bewaard() else { return }
+        // Een tik tijdens het wegschuiven (na terugdraaien of "Nog een keer") doet niets.
+        guard einde != nil, model.klaar, bewaard() else { return }
         dismiss()
     }
 

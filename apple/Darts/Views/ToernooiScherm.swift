@@ -29,6 +29,7 @@ struct ToernooiScherm: View {
     @State private var vraagStop = false
     @State private var vraagVerlaat = false
     @State private var vrijTeGeven: Int?
+    @State private var bewaarMislukt = false
 
     /// Het toernooi zoals het getoond wordt: bij meerdere borden uit het bord-model, anders uit `ToernooiModel`.
     private var toernooi: Toernooi? { borden.schermToernooi(toernooiModel.toernooi) }
@@ -58,6 +59,7 @@ struct ToernooiScherm: View {
         .onChange(of: weg) { _, weg in
             if weg { dismiss() }
         }
+        .bewaarMislukt($bewaarMislukt)
         .modifier(WieBegintVraag(wedstrijd: $beginVoor, toernooi: toernooi, kies: kies))
         .confirmationDialog("Uitslag aanpassen?", isPresented: Binding(
             get: { aanpassen != nil }, set: { if !$0 { aanpassen = nil } }
@@ -244,15 +246,18 @@ struct ToernooiScherm: View {
         switch a {
         case .start(let id, let beginner):
             if borden.rol == .geen {
-                Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel,
-                                             context: context, borden: borden)
+                guard Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel,
+                                                   context: context, borden: borden) else {
+                    meldMislukt()
+                    return
+                }
                 guard let t = toernooiModel.toernooi else { return }
                 startPotje(t, id, beginner)
             } else {
                 // De leider beslist eerst of dit potje nog vrij is; pas daarna wordt een ander open potje afgerond.
                 borden.vraagStart(id) { gelukt in
                     guard gelukt, let t = borden.schermToernooi(toernooiModel.toernooi) else { return }
-                    rondOpenPotjeAf(nieuweWedstrijd: id)
+                    guard rondOpenPotjeAf(nieuweWedstrijd: id) else { return }
                     startPotje(t, id, beginner)
                 }
             }
@@ -263,10 +268,24 @@ struct ToernooiScherm: View {
 
     /// Rondt een ander open potje af vlak voordat een nieuw potje start.
     /// Als dit toestel datzelfde potje nog had staan nadat het was vrijgegeven, gaat het oude weg zonder opnieuw te sturen.
-    private func rondOpenPotjeAf(nieuweWedstrijd: Int) {
+    /// Lukt bewaren niet, dan blijft het open potje staan, gaat het nieuwe weer vrij en komt de melding (`false`).
+    private func rondOpenPotjeAf(nieuweWedstrijd: Int) -> Bool {
         if model.toernooiWedstrijd == nieuweWedstrijd { model.stop() }
-        Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel,
-                                     context: context, borden: borden)
+        guard Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel,
+                                           context: context, borden: borden) else {
+            borden.stopPotje(nieuweWedstrijd)
+            meldMislukt()
+            return false
+        }
+        return true
+    }
+
+    /// Een vraag die net openstond moet eerst weg zijn voordat de melding kan verschijnen.
+    private func meldMislukt() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(450))
+            bewaarMislukt = true
+        }
     }
 
     private func startPotje(_ t: Toernooi, _ id: Int, _ beginner: Int) {
@@ -279,15 +298,18 @@ struct ToernooiScherm: View {
     /// Haalt het potje terug uit de uitslagen en zet het weer open op het moment waarop het eindigde.
     private func heropen(_ id: Int) {
         if borden.rol == .geen {
-            Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel,
-                                         context: context, borden: borden)
+            guard Afronden.bewaarAfgerondPotje(x01: model, cricket: cricket, toernooi: toernooiModel,
+                                               context: context, borden: borden) else {
+                meldMislukt()
+                return
+            }
             guard let spel = toernooiModel.heropen(id) else { return }
             zetHeropend(spel, id)
         } else {
             // De leider beslist; de oude uitslag blijft meetellen tot het potje opnieuw is uitgespeeld.
             borden.vraagHeropen(id) { spel in
                 guard let spel else { return }
-                rondOpenPotjeAf(nieuweWedstrijd: id)
+                guard rondOpenPotjeAf(nieuweWedstrijd: id) else { return }
                 zetHeropend(spel, id)
             }
         }

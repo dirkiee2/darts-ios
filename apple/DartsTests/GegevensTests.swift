@@ -208,4 +208,17 @@ final class GegevensTests: XCTestCase {
         b.gemaakt = Date(timeIntervalSince1970: 0)
         XCTAssertEqual(try BackupCodec.codeer(a), try BackupCodec.codeer(b))
     }
+
+    func testKapotteRijBlijftUitDeBackup() throws {
+        let goed = Proef.uitslagen()[0]
+        let kapot = Proef.uitslagen()[1]
+        kapot.winnaar = 9
+        context.insert(goed)
+        context.insert(kapot)
+        try context.save()
+        let data = try BackupCodec.codeer(try Gegevens.backup(context: context, opslag: opslag))
+        XCTAssertEqual(try BackupCodec.decodeer(data).uitslagen, [UitslagGegevens(goed)])
+        // De rij zelf blijft gewoon staan.
+        XCTAssertEqual(try aantal(Uitslag.self), 2)
+    }
 }

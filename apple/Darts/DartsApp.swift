@@ -122,7 +122,10 @@ struct DartsApp: App {
                 .environment(\.opslagWerkt, opslagWerkt)
                 .environment(\.locale, Opmaak.nl)
                 .onChange(of: scenePhase) { _, nieuw in
-                    if nieuw == .active { icloud.appActief() }
+                    if nieuw == .active {
+                        Bewaren.probeerOpnieuw(container.mainContext)
+                        icloud.appActief()
+                    }
                     if nieuw == .background { icloud.appAchtergrond() }
                 }
         }

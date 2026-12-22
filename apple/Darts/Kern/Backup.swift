@@ -112,23 +112,41 @@ extension Backup {
     }
 }
 
-extension Backup {
-    /// Alle datums tussen 2000 en 2200; alles daarbuiten is een kapot of verzonnen bestand.
-    var datumsGeldig: Bool {
-        let van = 946_684_800.0, tot = 7_258_118_400.0
-        var datums = [gemaakt]
-        datums += uitslagen.map(\.datum) + toernooien.map(\.datum)
-        datums += oefeningen.map(\.datum) + verwijderd.map(\.datum) + teruggezet.map(\.datum)
-        return datums.allSatisfy { $0.timeIntervalSince1970 >= van && $0.timeIntervalSince1970 < tot }
+/// Wat een geldige rij is, op één plek: voor het lezen van een bestand en voor wat er in een back-up komt.
+private func datumGeldig(_ d: Date) -> Bool {
+    d.timeIntervalSince1970 >= 946_684_800 && d.timeIntervalSince1970 < 7_258_118_400 // 2000 tot 2200
+}
+
+// De winnaar en de eindstand van een toernooi wijzen altijd naar een naam in de lijst; onze eigen
+// uitslagen halen dat allemaal (ook oude, alleen spelen en Cricket). Zo niet, dan is de rij beschadigd.
+extension UitslagGegevens {
+    var geldig: Bool { datumGeldig(datum) && namen.indices.contains(winnaar) }
+}
+
+extension ToernooiGegevens {
+    var geldig: Bool {
+        datumGeldig(datum) && !namen.isEmpty && volgorde.allSatisfy { namen.indices.contains($0) }
     }
 }
 
+extension OefenGegevens {
+    var geldig: Bool { datumGeldig(datum) }
+}
+
+extension Verwijdering {
+    var geldig: Bool { datumGeldig(datum) }
+}
+
 extension Backup {
-    /// De winnaar en de eindstand van een toernooi wijzen altijd naar een naam in de lijst; onze eigen
-    /// uitslagen halen dat allemaal (ook oude, alleen spelen en Cricket). Zo niet, dan is het bestand beschadigd.
-    var namenGeldig: Bool {
-        uitslagen.allSatisfy { $0.namen.indices.contains($0.winnaar) }
-            && toernooien.allSatisfy { t in !t.namen.isEmpty && t.volgorde.allSatisfy { t.namen.indices.contains($0) } }
+    /// Alleen de geldige rijen. Een weggelaten rij is geen verwijdering: die staan alleen in `verwijderd`.
+    var zonderKapotteRijen: Backup {
+        var b = self
+        b.uitslagen = uitslagen.filter(\.geldig)
+        b.toernooien = toernooien.filter(\.geldig)
+        b.oefeningen = oefeningen.filter(\.geldig)
+        b.verwijderd = verwijderd.filter(\.geldig)
+        b.teruggezet = teruggezet.filter(\.geldig)
+        return b
     }
 }
 
@@ -148,14 +166,18 @@ enum BackupCodec {
     }
 
     /// Eerst alleen de versie lezen: JSON van iets anders is "onleesbaar", een nieuwere versie "andereVersie".
-    static func decodeer(_ d: Data) throws -> Backup {
+    /// `streng` (handmatig terugzetten): één kapotte rij keurt het hele bestand af. Anders (iCloud) vallen
+    /// alleen de kapotte rijen weg.
+    static func decodeer(_ d: Data, streng: Bool = true) throws -> Backup {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
         guard let kop = try? decoder.decode(Kop.self, from: d) else { throw BackupFout.onleesbaar }
         guard kop.versie == Backup.huidigeVersie else { throw BackupFout.andereVersie }
         guard let b = try? decoder.decode(Backup.self, from: d) else { throw BackupFout.onleesbaar }
-        guard b.datumsGeldig, b.namenGeldig else { throw BackupFout.onleesbaar }
-        return b
+        guard datumGeldig(b.gemaakt) else { throw BackupFout.onleesbaar }
+        let goed = b.zonderKapotteRijen
+        guard !streng || goed == b else { throw BackupFout.onleesbaar }
+        return goed
     }
 }
 

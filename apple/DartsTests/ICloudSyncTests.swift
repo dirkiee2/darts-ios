@@ -128,4 +128,25 @@ final class ICloudSyncTests: XCTestCase {
         await sync.synchroniseerNu()
         XCTAssertEqual(sync.status, .nietBereikbaar)
     }
+
+    func testKapotteRijWordtOvergeslagenNietHetHeleBestand() async throws {
+        let proef = Proef.uitslagen()
+        let goed = UitslagGegevens(proef[0])
+        proef[1].winnaar = 9
+        try schrijfAnder([proef[0], proef[1]])
+        let sync = maakSync()
+        await sync.synchroniseerNu()
+        XCTAssertEqual(try context.fetch(FetchDescriptor<Uitslag>()).map { UitslagGegevens($0) }, [goed])
+    }
+
+    func testNietTeLezenOpslagSchrijftNiets() async throws {
+        struct Kapot: Error {}
+        let echt = Gegevens.leesUitslagen
+        defer { Gegevens.leesUitslagen = echt }
+        Gegevens.leesUitslagen = { _ in throw Kapot() }
+        let sync = maakSync()
+        await sync.synchroniseerNu()
+        XCTAssertEqual(sync.status, .nietGelezen)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: map.path), [])
+    }
 }

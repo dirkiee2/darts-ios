@@ -31,3 +31,28 @@ struct GeenOpslagKaart: View {
         .accessibilityIdentifier("geenOpslag")
     }
 }
+
+/// Kaart op het beginscherm zolang een uitslag nog wacht om bewaard te worden.
+struct WachtendeUitslagKaart: View {
+    let opnieuw: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(Color.orange)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Een uitslag is nog niet bewaard").font(.headline)
+                Text("Maak wat ruimte vrij op je iPhone en laat Darts open staan.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Button("Probeer opnieuw", action: opnieuw)
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .accessibilityIdentifier("opnieuwBewaren")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .kaartStijl()
+    }
+}

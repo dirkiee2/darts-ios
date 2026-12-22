@@ -197,7 +197,7 @@ final class ICloudSync {
                 // Geen await tussen `hier`, de samenvoeging en het toepassen: anders kan het resultaat verouderd zijn.
                 // Niet te lezen? Dan niet samenvoegen en niets schrijven.
                 guard let hier = try? Gegevens.backup(context: context, opslag: opslag) else {
-                    status = .nietBereikbaar
+                    status = .nietGelezen
                     return
                 }
                 let s = Samenvoegen.sync(hier: hier, daar: daar)
@@ -215,7 +215,7 @@ final class ICloudSync {
 
         guard aan else { return }
         guard let eigen = try? Gegevens.backup(context: context, opslag: opslag) else {
-            status = .nietBereikbaar
+            status = .nietGelezen
             return
         }
         let vorige = laatsteInhoud
@@ -317,7 +317,9 @@ enum ICloudBestanden {
                 uit.downloadAangevraagd = true
                 continue
             }
-            guard let data = leesGecoordineerd(url), let backup = try? BackupCodec.decodeer(data) else { continue }
+            // Een kapotte rij wordt overgeslagen, niet het hele bestand.
+            guard let data = leesGecoordineerd(url),
+                  let backup = try? BackupCodec.decodeer(data, streng: false) else { continue }
             uit.backups.append(backup)
         }
         return uit

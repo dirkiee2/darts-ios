@@ -102,4 +102,38 @@ final class BewarenTests: XCTestCase {
         voorkeuren.voegNaamToe("JAN ")
         XCTAssertEqual(voorkeuren.namen, ["Jan"])
     }
+
+    func testGeslaagdeSaveHaaltDeWachtendeMeldingWeg() throws {
+        schijfVol()
+        let u = try XCTUnwrap(Uitslag.van(gewonnen()))
+        Bewaren.voer(context, bijFout: .wachten) { context.insert(u) }
+        XCTAssertFalse(Bewaren.probeerOpnieuw(context))
+        XCTAssertTrue(BewaarMelding.gedeeld.wacht)
+        Bewaren.save = echt
+        XCTAssertTrue(Bewaren.probeerOpnieuw(context))
+        XCTAssertFalse(BewaarMelding.gedeeld.wacht)
+        // Ook een gewone save daarna (hier de save vooraf en die erna) haalt de melding weg.
+        BewaarMelding.gedeeld.wacht = true
+        XCTAssertTrue(Bewaren.voer(context, bijFout: .terugdraaien) {})
+        XCTAssertFalse(BewaarMelding.gedeeld.wacht)
+    }
+
+    func testNieuwPotjeBegintNietAlsHetVorigeNietBewaardKanWorden() throws {
+        let x01 = SpelModel(opslag: opslag, tikRust: .zero, stem: nil)
+        let cricket = CricketModel(opslag: opslag, stem: nil)
+        let killer = KillerModel(opslag: opslag, stem: nil)
+        let toernooi = ToernooiModel(opslag: opslag)
+        let oud = gewonnen()
+        x01.zet(oud)
+        let nieuw = Instellingen(spelers: ["Kees", "Klaas"])
+        schijfVol()
+        XCTAssertFalse(OpenPotje.startX01(nieuw, x01: x01, cricket: cricket, killer: killer,
+                                          toernooi: toernooi, context: context))
+        XCTAssertEqual(x01.spel, oud)
+        XCTAssertEqual(try rijen().count, 0)
+        Bewaren.save = echt
+        XCTAssertTrue(OpenPotje.startX01(nieuw, x01: x01, cricket: cricket, killer: killer,
+                                         toernooi: toernooi, context: context))
+        XCTAssertEqual(try rijen().count, 1)
+    }
 }

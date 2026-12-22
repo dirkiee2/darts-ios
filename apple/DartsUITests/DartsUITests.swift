@@ -228,6 +228,23 @@ final class DartsUITests: UITestBasis {
         XCTAssertTrue(app.buttons["toetsOK"].exists)
     }
 
+    /// Twee keer dezelfde naam: Start doet niet mee.
+    @MainActor
+    func testGelijkeNamenZettenStartUit() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dartsProef", "leeg"]
+        app.launch()
+
+        app.buttons["nieuwPotje"].tap()
+        let tweede = app.textFields["naam1"]
+        XCTAssertTrue(tweede.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["start"].isEnabled)
+        // Rechts tikken zet de cursor achter de naam.
+        tweede.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        tweede.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "speler 1")
+        XCTAssertFalse(app.buttons["start"].isEnabled)
+    }
+
     /// Bij een open potje vraagt "Nieuw potje" eerst of dat potje gestopt mag worden.
     @MainActor
     func testNieuwPotjeVraagtBijOpenPotje() {

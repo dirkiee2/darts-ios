@@ -174,9 +174,12 @@ enum Gegevens {
         #endif
     }
 
-    /// Alles wat bewaard is, als back-upbestand. Lukt het lezen niet, dan een fout: nooit een half bestand.
+    /// Leest de potjes. Alleen tests zetten hier een mislukkende functie neer.
+    static var leesUitslagen: (ModelContext) throws -> [Uitslag] = { try $0.fetch(FetchDescriptor<Uitslag>()) }
+
+    /// Alles wat bewaard is, als back-upbestand, zonder kapotte rijen (anders keurt een ander toestel het af). Lukt het lezen niet, dan een fout: nooit een half bestand.
     static func backup(context: ModelContext, opslag: UserDefaults) throws -> Backup {
-        let uitslagen = try context.fetch(FetchDescriptor<Uitslag>())
+        let uitslagen = try leesUitslagen(context)
         let toernooien = try context.fetch(FetchDescriptor<ToernooiUitslag>())
         let oefeningen = try context.fetch(FetchDescriptor<OefenUitslag>())
         return Backup(versie: Backup.huidigeVersie, gemaakt: .now, toestel: toestel(opslag),
@@ -185,6 +188,7 @@ enum Gegevens {
                       oefeningen: oefeningen.map { OefenGegevens($0) }.sorted { $0.sleutel < $1.sleutel },
                       verwijderd: Verwijderd.lijst(opslag).sorted { $0.sleutel < $1.sleutel },
                       teruggezet: Verwijderd.teruggezet(opslag).sorted { $0.sleutel < $1.sleutel })
+            .zonderKapotteRijen
     }
 
     /// Past een samenvoeging toe. Eén keer bewaren aan het eind; bij een fout niets veranderd.
@@ -196,26 +200,40 @@ enum Gegevens {
     }
 
     private static func wijzig(_ s: Samenvoeging, context: ModelContext) throws {
+        // Een kapotte rij hier (niet in de back-up) maakt plaats voor een goede met dezelfde sleutel van elders.
         let vervang = Set(s.vervangUitslagen.map(\.sleutel))
+        let nieuw = Set(s.nieuweUitslagen.map(\.sleutel) + s.nieuweToernooien.map(\.sleutel))
         let uitslagen = try context.fetch(FetchDescriptor<Uitslag>())
         for u in uitslagen {
-            let k = UitslagGegevens(u).sleutel
-            if s.weg.contains(k) || vervang.contains(k) { context.delete(u) }
+            let g = UitslagGegevens(u)
+            if s.weg.contains(g.sleutel) || vervang.contains(g.sleutel) || (!g.geldig && nieuw.contains(g.sleutel)) {
+                context.delete(u)
+            }
         }
         let toernooien = try context.fetch(FetchDescriptor<ToernooiUitslag>())
-        for t in toernooien where s.weg.contains(ToernooiGegevens(t).sleutel) { context.delete(t) }
+        var toernooiWeg = Set<String>()
+        for t in toernooien {
+            let g = ToernooiGegevens(t)
+            if s.weg.contains(g.sleutel) || (!g.geldig && nieuw.contains(g.sleutel)) {
+                context.delete(t)
+                toernooiWeg.insert(g.sleutel)
+            }
+        }
         let oefeningen = try context.fetch(FetchDescriptor<OefenUitslag>())
         for o in oefeningen where s.weg.contains(OefenGegevens(o).sleutel) { context.delete(o) }
         // Tweede slot: komt een sleutel al voor (bijvoorbeeld door een samenvoeging die verouderd was), dan niet nog eens.
         var uitslagSleutels = Set<String>()
         for u in uitslagen {
             let k = UitslagGegevens(u).sleutel
-            if !s.weg.contains(k) && !vervang.contains(k) { uitslagSleutels.insert(k) }
+            let kapot = !UitslagGegevens(u).geldig && nieuw.contains(k)
+            if !s.weg.contains(k) && !vervang.contains(k) && !kapot { uitslagSleutels.insert(k) }
         }
         for g in s.vervangUitslagen { context.insert(Uitslag(g)); uitslagSleutels.insert(g.sleutel) }
         for g in s.nieuweUitslagen where uitslagSleutels.insert(g.sleutel).inserted { context.insert(Uitslag(g)) }
         var toernooiSleutels = Set<String>()
-        for t in toernooien where !s.weg.contains(ToernooiGegevens(t).sleutel) { toernooiSleutels.insert(ToernooiGegevens(t).sleutel) }
+        for t in toernooien where !toernooiWeg.contains(ToernooiGegevens(t).sleutel) {
+            toernooiSleutels.insert(ToernooiGegevens(t).sleutel)
+        }
         for g in s.nieuweToernooien where toernooiSleutels.insert(g.sleutel).inserted { context.insert(ToernooiUitslag(g)) }
         var oefenSleutels = Set<String>()
         for o in oefeningen where !s.weg.contains(OefenGegevens(o).sleutel) { oefenSleutels.insert(OefenGegevens(o).sleutel) }
