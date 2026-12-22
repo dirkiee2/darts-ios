@@ -60,6 +60,18 @@ final class AfrondenTests: XCTestCase {
         XCTAssertEqual(try rijen().count, 1)
     }
 
+    /// "Stoppen en meedoen" bewaart het open potje; daarna mag het niet nog eens bewaard kunnen worden.
+    func testBewaardPotjeGaatDichtEnTeltMaarEenKeer() throws {
+        var spel = Spel(Instellingen(spelers: ["Jan", "Piet"], legsPerSet: 1, sets: 1))
+        wint(&spel)
+        x01.zet(spel)
+        for _ in 0..<2 {
+            XCTAssertTrue(Afronden.bewaarAfgerondPotje(x01: x01, cricket: cricket, toernooi: toernooi, context: context))
+        }
+        XCTAssertNil(x01.spel)
+        XCTAssertEqual(try rijen().count, 1)
+    }
+
     func testPotjeDatNogBezigIsWordtNietBewaard() throws {
         x01.start(Instellingen(spelers: ["Jan", "Piet"]))
         x01.snel(60)

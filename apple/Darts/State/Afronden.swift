@@ -6,8 +6,8 @@ import SwiftData
 /// voordat het sluit; daarom staat een afgerond potje dat nog openstaat altijd nog niet in de opslag.
 enum Afronden {
     /// Bewaart het open X01- en Cricket-potje als het afgelopen is. Een toernooipotje komt weer in het toernooi,
-    /// precies zoals "Terug naar het toernooi". Een potje dat nog bezig is blijft staan (een lopend potje van het toernooi
-    /// op meerdere borden wordt wel vrijgegeven: de aanroepers vervangen het).
+    /// precies zoals "Terug naar het toernooi". Een bewaard potje gaat meteen dicht.
+    /// Een potje dat nog bezig is blijft staan (een lopend potje van het toernooi op meerdere borden wordt wel vrijgegeven: de aanroepers vervangen het).
     /// `false` als bewaren niet lukte: dan is er niets veranderd en mag het open potje niet vervangen worden.
     @MainActor @discardableResult
     static func bewaarAfgerondPotje(x01: SpelModel, cricket: CricketModel, toernooi: ToernooiModel,
@@ -15,12 +15,15 @@ enum Afronden {
         if let spel = x01.spel, spel.stand.winnaar != nil {
             guard bewaarX01(spel, wedstrijd: x01.toernooiWedstrijd, toernooi: toernooi, context: context,
                             borden: borden) else { return false }
+            // Bewaard is klaar: meteen sluiten, anders kan hetzelfde potje later nog eens bewaard worden.
+            x01.stop()
         } else if let borden, borden.rol != .geen, let wedstrijd = x01.toernooiWedstrijd {
             // Een lopend potje van het toernooi op meerdere borden wordt vervangen: geef het vrij.
             borden.stopPotje(wedstrijd)
         }
         if let spel = cricket.spel, let u = Uitslag.van(spel) {
-            return Bewaren.voer(context, bijFout: .terugdraaien) { context.insert(u) }
+            guard Bewaren.voer(context, bijFout: .terugdraaien, { context.insert(u) }) else { return false }
+            cricket.stop()
         }
         return true
     }
