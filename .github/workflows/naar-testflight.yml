@@ -44,6 +44,13 @@ jobs:
             fi
           done
 
+      - name: Toegang bij Apple controleren
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 scripts/controleer-apple.py
+
       - run: python3 tools/liquid-glass/check_glass.py apple --target 26.0 --strict
 
       - name: Xcode 27.2 kiezen & XcodeGen
