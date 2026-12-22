@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Vult App Store Connect met docs/app-store (teksten en beelden) en kiest de build. Dient nooit in.
 
-Gebruik: app-store-invullen.py kijken|invullen [buildnummer]
+Gebruik: app-store-invullen.py kijken|invullen|build [buildnummer]
 - kijken: leest alleen en laat zien wat er al staat.
 - invullen: vult alleen lege velden. Staat er al iets anders, dan blijft dat staan en komt er een regel LET OP.
+- build: zet alleen de gekozen build van de versie op dit buildnummer (vervangt een eerder gekozen build).
 
 De log is openbaar: contactgegevens en copyright worden nooit getoond, alleen of ze ingevuld zijn.
 """
@@ -299,6 +300,28 @@ def vul(api, stand):
             stap(naam, werk)
 
 
+def kies_build(api, stand, nummer):
+    if stand.versie is None:
+        sys.exit("::error::Er is geen versie die nog te wijzigen is")
+    for _ in range(20):
+        b = api.lees("v1/builds", **{"filter[app]": stand.app["id"], "filter[version]": nummer})
+        staat = b[0]["attributes"]["processingState"] if b else "nog niet zichtbaar"
+        print(f"Build {nummer}: {staat}")
+        if staat not in ("nog niet zichtbaar", "PROCESSING"):
+            break
+        time.sleep(30)
+    if staat != "VALID":
+        sys.exit(f"::error::Build {nummer} is niet te kiezen: {staat}")
+    pad = f"v1/appStoreVersions/{stand.versie['id']}"
+    try:
+        api.doe("PATCH", pad + "/relationships/build", {"data": {"type": "builds", "id": b[0]["id"]}})
+    except urllib.error.HTTPError as e:
+        sys.exit("::error::Build kiezen lukte niet: " + uitleg(e))
+    nu = api.lees(pad + "/build")["attributes"]["version"]
+    if nu != nummer:
+        sys.exit(f"::error::Bij de versie staat nog build {nu}")
+
+
 def main():
     stand_, build = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "18"
     api = Api()
@@ -308,6 +331,10 @@ def main():
         sys.exit("::error::Lezen lukte niet: " + uitleg(e))
     print("=== Wat er nu staat ===")
     stand.print(api)
+    if stand_ == "build":
+        kies_build(api, stand, build)
+        print("=== Daarna ===")
+        Stand(api, build).print(api)
     if stand_ == "invullen":
         print("=== Invullen ===")
         vul(api, stand)

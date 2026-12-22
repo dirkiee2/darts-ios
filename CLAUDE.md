@@ -63,5 +63,5 @@ Alles onder `apple/Darts/`. Bewaard op het toestel: `darts.lopend` (X01), `darts
 
 Swift-compiler bij GitHub: houd uitdrukkingen klein, anders "unable to type-check".
 App Store: teksten in `docs/app-store/teksten.md`, beelden (1320 × 2868) in `docs/app-store/beelden/`; opnieuw maken met `node scripts/app-store-beelden.js` (gebruikt `shots/` van de laatste CI, bekijk ze daarna).
-App Store Connect invullen: `naar-testflight.yml` met de invoer `app_store` = `kijken` (leest alleen) of `invullen` (`scripts/app-store-invullen.py`: vult alleen lege velden uit `docs/app-store`, kiest de build, dient nooit in; alleen als Dirk erom vraagt). Privacyvragen en handelaarsstatus kunnen niet via de API; contactgegevens en copyright vult Dirk zelf in, want de log is openbaar.
+App Store Connect invullen: `naar-testflight.yml` met de invoer `app_store` = `kijken` (leest alleen) of `invullen` (`scripts/app-store-invullen.py`: vult alleen lege velden uit `docs/app-store`, kiest de build, dient nooit in) of `build` (vervangt alleen de gekozen build door invoer `build`; alleen als Dirk erom vraagt). Privacyvragen en handelaarsstatus kunnen niet via de API; contactgegevens en copyright vult Dirk zelf in, want de log is openbaar.
 Icoon opnieuw maken: `python3 scripts/maak-icoon.py apple/Darts/AppIcon.icon`.
