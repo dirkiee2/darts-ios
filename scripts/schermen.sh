@@ -209,3 +209,57 @@ kort() {
 
 korte_reeks k klein "kleine iPhone"
 korte_reeks p ipad "iPad"
+
+# App Store-reeks op een iPad van 13 inch (ipad13-…): dezelfde acht onderwerpen als scripts/app-store-beelden.js.
+app_store_ipad() {
+  local toestel
+  echo "Toestelfamilie van de app (1 = iPhone, 2 = iPad): $(/usr/libexec/PlistBuddy -c 'Print :UIDeviceFamily' "$APP/Info.plist" | tr -d '\n' || true)"
+  toestel=$(xcrun simctl list devices available -j | python3 -c '
+import json, re, sys
+data = json.load(sys.stdin)["devices"]
+def versie(rt):
+    m = re.search(r"iOS-([0-9-]+)$", rt)
+    return tuple(int(x) for x in m.group(1).split("-")) if m else ()
+devs = [d for rt in sorted((r for r in data if versie(r) >= (26,)), key=versie, reverse=True) for d in data[rt]]
+print("iPads:", sorted({d["name"] for d in devs if d["name"].startswith("iPad")}), file=sys.stderr)
+groot = [d for soort in ("iPad Pro 13", "iPad Air 13") for d in devs if d["name"].startswith(soort)]
+if groot:
+    print("Gekozen:", groot[0]["name"], file=sys.stderr)
+    print(groot[0]["udid"])
+') || toestel=""
+  if [ -z "$toestel" ]; then
+    echo "OVERGESLAGEN: geen iPad van 13 inch beschikbaar, dus geen ipad13-schermafbeeldingen."
+    return 0
+  fi
+  xcrun simctl shutdown "$DEVICE" 2>/dev/null || true
+  DEVICE="$toestel"
+  # Datum in de statusbalk in het Nederlands: taal instellen en opnieuw opstarten.
+  xcrun simctl boot "$DEVICE" 2>/dev/null || true
+  if xcrun simctl bootstatus "$DEVICE" -b; then
+    xcrun simctl spawn "$DEVICE" defaults write -g AppleLanguages -array nl-NL || true
+    xcrun simctl spawn "$DEVICE" defaults write -g AppleLocale -string nl_NL || true
+    xcrun simctl shutdown "$DEVICE" || true
+    xcrun simctl boot "$DEVICE" 2>/dev/null || true
+  fi
+  if ! { xcrun simctl bootstatus "$DEVICE" -b && xcrun simctl install "$DEVICE" "$APP"; }; then
+    echo "OVERGESLAGEN: de app kan niet op de iPad van 13 inch, dus geen ipad13-schermafbeeldingen."
+    return 0
+  fi
+  xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 || true
+  SLAAP=20 shot ipad13-wegwerp light -dartsProef leeg || true
+  rm -f "$OUT/ipad13-wegwerp.png"
+  winkel ipad13-1-scorebord light -dartsProef twee -dartsScherm spel -dartsSpraak YES
+  winkel ipad13-2-cricket light -dartsProef cricket -dartsScherm cricket
+  winkel ipad13-3-toernooi light -dartsProef toernooi -dartsScherm toernooi
+  winkel ipad13-4-borden light -dartsProef borden -dartsScherm toernooi
+  winkel ipad13-5-dartbot light -dartsProef bot-uitgooi -dartsScherm spel
+  winkel ipad13-6-killer light -dartsProef killer -dartsScherm killer
+  winkel ipad13-7-statistieken light -dartsProef twee -dartsScherm statistieken
+  winkel ipad13-8-privacy dark -dartsProef twee -dartsScherm spel
+}
+
+winkel() {
+  SLAAP=9 shot "$@" || echo "OVERGESLAGEN: $1 is niet gelukt."
+}
+
+app_store_ipad
