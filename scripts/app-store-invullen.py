@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Vult App Store Connect met docs/app-store (teksten en beelden) en kiest de build. Dient nooit in.
 
-Gebruik: app-store-invullen.py kijken|invullen|build [buildnummer]
+Gebruik: app-store-invullen.py kijken|invullen|build|uitbrengen [buildnummer]
 - kijken: leest alleen en laat zien wat er al staat.
 - invullen: vult alleen lege velden. Staat er al iets anders, dan blijft dat staan en komt er een regel LET OP.
 - build: zet alleen de gekozen build van de versie op dit buildnummer (vervangt een eerder gekozen build).
+- uitbrengen: zet de door Apple goedgekeurde versie in de App Store (alleen als die op vrijgeven wacht met dit buildnummer).
 
 De log is openbaar: contactgegevens en copyright worden nooit getoond, alleen of ze ingevuld zijn.
 """
@@ -322,6 +323,39 @@ def kies_build(api, stand, nummer):
         sys.exit(f"::error::Bij de versie staat nog build {nu}")
 
 
+def landen(api, stand):
+    """De landen waar de app te krijgen is."""
+    uit, pad = [], f"v2/appAvailabilities/{stand.landen['id']}/territoryAvailabilities"
+    d = api.doe("GET", pad, include="territory", limit=200)
+    while True:
+        uit += [x["relationships"]["territory"]["data"]["id"] for x in d["data"] if x["attributes"].get("available")]
+        volgende = d.get("links", {}).get("next")
+        if not volgende:
+            return sorted(uit)
+        d = api.doe("GET", volgende)
+
+
+def goedgekeurd(api, stand):
+    """De versie die op vrijgeven wacht, met het buildnummer dat erbij hoort."""
+    v = next((v for v in stand.versies if v["attributes"].get("appStoreState") == "PENDING_DEVELOPER_RELEASE"), None)
+    return v, api.lees(f"v1/appStoreVersions/{v['id']}/build")["attributes"]["version"] if v else None
+
+
+def breng_uit(api, stand, nummer):
+    v, build = goedgekeurd(api, stand)
+    if v is None:
+        sys.exit("::error::Er is geen versie die op vrijgeven wacht")
+    if build != nummer:
+        sys.exit(f"::error::De goedgekeurde versie heeft build {build}, niet {nummer}")
+    try:
+        api.doe("POST", "v1/appStoreVersionReleaseRequests", {"type": "appStoreVersionReleaseRequests", "relationships": {
+            "appStoreVersion": {"data": {"type": "appStoreVersions", "id": v["id"]}}}})
+    except urllib.error.HTTPError as e:
+        sys.exit("::error::Vrijgeven lukte niet: " + uitleg(e))
+    print("Vrijgegeven: versie", v["attributes"]["versionString"], "build", build)
+    time.sleep(20)
+
+
 def main():
     stand_, build = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "18"
     api = Api()
@@ -331,6 +365,14 @@ def main():
         sys.exit("::error::Lezen lukte niet: " + uitleg(e))
     print("=== Wat er nu staat ===")
     stand.print(api)
+    if stand.landen:
+        l = landen(api, stand)
+        print("Te krijgen in", len(l), "landen:", l[:20])
+    print("Wacht op vrijgeven met build:", goedgekeurd(api, stand)[1])
+    if stand_ == "uitbrengen":
+        breng_uit(api, stand, build)
+        print("=== Daarna ===")
+        Stand(api, build).print(api)
     if stand_ == "build":
         kies_build(api, stand, build)
         print("=== Daarna ===")

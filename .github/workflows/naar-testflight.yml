@@ -16,9 +16,9 @@ on:
         type: boolean
         default: false
       app_store:
-        description: "App Store Connect: alleen kijken, lege velden invullen, of alleen de build kiezen (dient nooit in; er wordt dan niets geüpload)"
+        description: "App Store Connect: alleen kijken, lege velden invullen, alleen de build kiezen, of de goedgekeurde versie uitbrengen (dient nooit in; er wordt dan niets geüpload)"
         type: choice
-        options: ["nee", "kijken", "invullen", "build"]
+        options: ["nee", "kijken", "invullen", "build", "uitbrengen"]
         default: "nee"
       build:
         description: "Buildnummer voor de App Store-versie"
@@ -34,7 +34,7 @@ concurrency:
 
 jobs:
   app-store:
-    if: inputs.app_store == 'kijken' || inputs.app_store == 'invullen' || inputs.app_store == 'build'
+    if: inputs.app_store == 'kijken' || inputs.app_store == 'invullen' || inputs.app_store == 'build' || inputs.app_store == 'uitbrengen'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -49,7 +49,7 @@ jobs:
         run: python3 -u scripts/app-store-invullen.py "$STAND" "$BUILD"
 
   upload:
-    if: inputs.app_store != 'kijken' && inputs.app_store != 'invullen' && inputs.app_store != 'build'
+    if: inputs.app_store != 'kijken' && inputs.app_store != 'invullen' && inputs.app_store != 'build' && inputs.app_store != 'uitbrengen'
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
